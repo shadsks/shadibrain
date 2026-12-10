@@ -99,9 +99,9 @@ Core stays pure engineering. Toggle opinionated workflows only if you want them 
 
 ---
 
-## 8-Track Reproducible Benchmarks
+## 9-Track Reproducible Benchmarks (8 Offline + Live Claude Code A/B)
 
-Measured live (`win32/x64`, Node `v26.13.1`, Python `3.11.15`, 16 CPUs) via `node bin/shadibrain.js bench --svg` and exported to [`bench/results/latest.json`](bench/results/latest.json).
+Tracks 1-8 measured live (`win32/x64`, Node `v26.13.1`, Python `3.11.15`, 16 CPUs) via `npx shadibrain bench --svg` ([`bench/results/latest.json`](bench/results/latest.json)). Track 9 measured live via hermetic `claude -p --output-format json` A/B runs on `claude-sonnet-5-5` across 10 self-contained engineering issues ([`bench/results/e2e-traces.json`](bench/results/e2e-traces.json)).
 
 <p align="center">
   <img src="docs/assets/chart-budget.svg" alt="shadibrain session and MCP token budget chart" width="100%">
@@ -119,6 +119,10 @@ Measured live (`win32/x64`, Node `v26.13.1`, Python `3.11.15`, 16 CPUs) via `nod
   <img src="docs/assets/chart-economics.svg" alt="shadibrain 100-turn session and prompt-cache economics chart" width="100%">
 </p>
 
+<p align="center">
+  <img src="docs/assets/chart-e2e-traces.svg" alt="shadibrain live 10-issue Claude Code A/B trace results" width="100%">
+</p>
+
 | Track | Benchmark | Real Measured Result | Key Takeaway |
 | :--- | :--- | :--- | :--- |
 | **1** | **Context Injection Budget** | `8,347` -> `652` est. tokens (**-92.2%** std / **-94.8%** min) | Saves **769,500 tokens** per 100-turn session |
@@ -129,6 +133,7 @@ Measured live (`win32/x64`, Node `v26.13.1`, Python `3.11.15`, 16 CPUs) via `nod
 | **6** | **Live MCP Protocol & Schema Tax** | **2 tools = 206 tokens** vs 48 tools (`11,200` tok) | **-98.2% MCP schema tax**, `139.9 ms` 3-call JSON-RPC RT |
 | **7** | **Blind Behavioral Sign Test** | **12/12 wins**, `0` losses, `0` ties | Exact two-sided **`p = 0.000488`** (significant) |
 | **8** | **Atomic Ledger & Lockfile Stress** | **50 locked writes in `49.2 ms`** (**1,016 ops/s**) | `0` secret leaks, `1,497 / 1,500` cap verified |
+| **9** | **Live 10-Issue Claude Code A/B** | **`$0.6314` -> `$0.5039` (-20.2%)** | **10/10 pass** (`claude-sonnet-5-5`) | **10/10 cost wins (`p = 0.00195`)**, **-16.0%** input tokens, **-9.8%** turns, **-13.7%** wall-clock |
 
 ---
 

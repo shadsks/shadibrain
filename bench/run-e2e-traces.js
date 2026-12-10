@@ -86,7 +86,7 @@ function runVerifier(armDir) {
 	};
 }
 
-function runClaudeArm(task, armDir, settingsPath, opts, isShadibrain) {
+function runClaudeArm(task, armDir, settingsPath, mcpPath, opts, isShadibrain) {
 	const args = [
 		"-p",
 		task.prompt,
@@ -98,10 +98,13 @@ function runClaudeArm(task, armDir, settingsPath, opts, isShadibrain) {
 		"json",
 		"--no-session-persistence",
 		"--dangerously-skip-permissions",
+		"--setting-sources",
+		"project,local",
+		"--strict-mcp-config",
 		"--settings",
 		settingsPath,
 	];
-	if (!isShadibrain) args.push("--strict-mcp-config");
+	if (isShadibrain && mcpPath) args.push("--mcp-config", mcpPath);
 
 	const r = spawnSync("claude", args, {
 		cwd: armDir,
@@ -123,10 +126,12 @@ function runClaudeArm(task, armDir, settingsPath, opts, isShadibrain) {
 
 	const verify = runVerifier(armDir);
 	const u = parsed.usage || {};
+	const modelKeys = Object.keys(parsed.modelUsage || {});
 	return {
 		apiError: Boolean(parsed.is_error || parsed.api_error),
 		apiErrorDetail:
 			parsed.api_error || (parsed.is_error ? parsed.result : null),
+		canonicalModel: modelKeys[0] || null,
 		passed: verify.passed,
 		costUsd: Number(parsed.total_cost_usd || 0),
 		inputTokens: Number(u.input_tokens || 0),
@@ -174,16 +179,51 @@ function generateE2eSvg(report) {
 		})
 		.join("\n  ");
 
-	const foot = `Live A/B delta: cost ${report.summary.costDeltaPct}% | turns ${report.summary.turnsDeltaPct}% | timestamp ${report.meta.timestamp}`;
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 286" width="860" height="286" role="img" aria-label="shadibrain live 10-issue Claude Code A/B trace results">
-  <rect width="860" height="286" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+	const fmtDelta = (n) => (n > 0 ? `+${n}%` : `${n}%`);
+	const rawK = `${Math.round((raw.totalInputTokens || 0) / 1000)}k tok`;
+	const sbK = `${Math.round((sb.totalInputTokens || 0) / 1000)}k tok`;
+	const modelLabel = report.meta.canonicalModel || report.meta.model;
+	const kpis = [
+		{
+			label: "REAL API COST DELTA",
+			value: fmtDelta(report.summary.costDeltaPct),
+			sub: `$${raw.totalCostUsd.toFixed(4)} -> $${sb.totalCostUsd.toFixed(4)}`,
+		},
+		{
+			label: "INPUT TOKENS DELTA",
+			value: fmtDelta(report.summary.tokensDeltaPct || 0),
+			sub: `${rawK} -> ${sbK}`,
+		},
+		{
+			label: "WALL-CLOCK DELTA",
+			value: fmtDelta(report.summary.durationDeltaPct || 0),
+			sub: `${(raw.totalDurationMs / 1000).toFixed(1)}s -> ${(sb.totalDurationMs / 1000).toFixed(1)}s`,
+		},
+	];
+	const kpiSvg = kpis
+		.map((k, idx) => {
+			const x = 36 + idx * 268;
+			const isGood = String(k.value).startsWith("-") || k.value === "0%";
+			return [
+				`<rect x="${x}" y="226" width="252" height="58" rx="4" fill="#E2D6CC" stroke="#C7B8AC" stroke-width="1"/>`,
+				`<text x="${x + 14}" y="244" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" fill="#5C514B">${escXml(k.label)}</text>`,
+				`<text x="${x + 14}" y="264" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="16" font-weight="700" fill="${isGood ? "#495D3E" : "#9E4F46"}">${escXml(k.value)}</text>`,
+				`<text x="${x + 104}" y="263" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">${escXml(k.sub)}</text>`,
+			].join("\n  ");
+		})
+		.join("\n  ");
+
+	const foot = `Model: ${modelLabel} | Hermetic A/B (--setting-sources project,local --strict-mcp-config) | ${report.meta.timestamp}`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 332" width="860" height="332" role="img" aria-label="shadibrain live 10-issue Claude Code A/B trace results">
+  <rect width="860" height="332" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
   <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
   <text x="36" y="42" font-family="'Newsreader', Georgia, serif" font-size="24" font-weight="700" fill="#1A1716">05. live 10-issue claude code a/b trace</text>
-  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">Real claude -p --output-format json execution across 10 self-contained engineering issues</text>
+  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">Real claude -p --output-format json execution across 10 self-contained engineering issues (${escXml(modelLabel)})</text>
   <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
   ${barsSvg}
-  <line x1="36" y1="244" x2="824" y2="244" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="36" y="266" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">${escXml(foot)}</text>
+  ${kpiSvg}
+  <line x1="36" y1="298" x2="824" y2="298" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="318" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">${escXml(foot)}</text>
 </svg>
 `;
 }
@@ -197,13 +237,16 @@ function main() {
 	try {
 		const rawSettingsPath = path.join(tmpRoot, "raw-settings.json");
 		const sbSettingsPath = path.join(tmpRoot, "shadibrain-settings.json");
+		const sbMcpPath = path.join(tmpRoot, "shadibrain-mcp.json");
+		const sbMerged = mergeSettings({}, PROFILES.standard, REPO_ROOT);
 		fs.writeFileSync(
 			rawSettingsPath,
 			JSON.stringify({ hooks: {}, mcpServers: {} }, null, 2),
 		);
+		fs.writeFileSync(sbSettingsPath, JSON.stringify(sbMerged, null, 2));
 		fs.writeFileSync(
-			sbSettingsPath,
-			JSON.stringify(mergeSettings({}, PROFILES.standard, REPO_ROOT), null, 2),
+			sbMcpPath,
+			JSON.stringify({ mcpServers: sbMerged.mcpServers || {} }, null, 2),
 		);
 
 		if (opts.dryRun) {
@@ -233,7 +276,7 @@ function main() {
 			materializeTask(t, rawDir, false);
 			materializeTask(t, sbDir, true);
 
-			const raw = runClaudeArm(t, rawDir, rawSettingsPath, opts, false);
+			const raw = runClaudeArm(t, rawDir, rawSettingsPath, null, opts, false);
 			if (
 				raw.apiError &&
 				String(raw.apiErrorDetail || "").includes("usage_limit")
@@ -244,7 +287,7 @@ function main() {
 				process.exitCode = 2;
 				return;
 			}
-			const sb = runClaudeArm(t, sbDir, sbSettingsPath, opts, true);
+			const sb = runClaudeArm(t, sbDir, sbSettingsPath, sbMcpPath, opts, true);
 			traces.push({
 				id: t.id,
 				category: t.category,
@@ -263,6 +306,15 @@ function main() {
 			totalCostUsd: Number(
 				traces.reduce((s, x) => s + x[key].costUsd, 0).toFixed(4),
 			),
+			totalInputTokens: traces.reduce(
+				(s, x) =>
+					s +
+					x[key].inputTokens +
+					x[key].cacheCreateTokens +
+					x[key].cacheReadTokens,
+				0,
+			),
+			totalOutputTokens: traces.reduce((s, x) => s + x[key].outputTokens, 0),
 			totalTurns: traces.reduce((s, x) => s + x[key].numTurns, 0),
 			totalDurationMs: traces.reduce((s, x) => s + x[key].durationMs, 0),
 		});
@@ -271,10 +323,14 @@ function main() {
 		const pct = (a, b) =>
 			a > 0 ? Number((((b - a) / a) * 100).toFixed(1)) : 0;
 
+		const canonicalModel =
+			traces.find((x) => x.raw.canonicalModel)?.raw.canonicalModel ||
+			opts.model;
 		const report = {
 			meta: {
 				timestamp: new Date().toISOString(),
 				model: opts.model,
+				canonicalModel,
 				platform: os.platform(),
 				node: process.version,
 			},
@@ -282,7 +338,9 @@ function main() {
 				raw: rawSum,
 				shadibrain: sbSum,
 				costDeltaPct: pct(rawSum.totalCostUsd, sbSum.totalCostUsd),
+				tokensDeltaPct: pct(rawSum.totalInputTokens, sbSum.totalInputTokens),
 				turnsDeltaPct: pct(rawSum.totalTurns, sbSum.totalTurns),
+				durationDeltaPct: pct(rawSum.totalDurationMs, sbSum.totalDurationMs),
 			},
 			traces,
 		};

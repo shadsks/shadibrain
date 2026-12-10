@@ -1,0 +1,345 @@
+{
+  "meta": {
+    "timestamp": "2026-12-10T06:05:14.675Z",
+    "model": "sonnet",
+    "canonicalModel": "claude-sonnet-5-5",
+    "platform": "win32",
+    "node": "v26.13.1"
+  },
+  "summary": {
+    "raw": {
+      "tasks": 10,
+      "passed": 10,
+      "totalCostUsd": 0.6314,
+      "totalInputTokens": 846574,
+      "totalOutputTokens": 8440,
+      "totalTurns": 51,
+      "totalDurationMs": 79625
+    },
+    "shadibrain": {
+      "tasks": 10,
+      "passed": 10,
+      "totalCostUsd": 0.5039,
+      "totalInputTokens": 711109,
+      "totalOutputTokens": 7931,
+      "totalTurns": 46,
+      "totalDurationMs": 68708
+    },
+    "costDeltaPct": -20.2,
+    "tokensDeltaPct": -16,
+    "turnsDeltaPct": -9.8,
+    "durationDeltaPct": -13.7
+  },
+  "traces": [
+    {
+      "id": "issue-01-csv-quotes",
+      "category": "bugfix",
+      "title": "Fix quoted commas and escaped quotes in splitCsvLine()",
+      "raw": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0627159,
+        "inputTokens": 6,
+        "cacheReadTokens": 67419,
+        "cacheCreateTokens": 11843,
+        "outputTokens": 859,
+        "numTurns": 5,
+        "durationMs": 12024
+      },
+      "shadibrain": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0518079,
+        "inputTokens": 6,
+        "cacheReadTokens": 62079,
+        "cacheCreateTokens": 9182,
+        "outputTokens": 886,
+        "numTurns": 5,
+        "durationMs": 7377
+      }
+    },
+    {
+      "id": "issue-02-lru-ttl",
+      "category": "bugfix",
+      "title": "Fix TTL expiry and LRU eviction order in TtlCache",
+      "raw": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.06467679999999999,
+        "inputTokens": 6,
+        "cacheReadTokens": 67608,
+        "cacheCreateTokens": 12096,
+        "outputTokens": 952,
+        "numTurns": 5,
+        "durationMs": 7427
+      },
+      "shadibrain": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.053992799999999994,
+        "inputTokens": 6,
+        "cacheReadTokens": 62268,
+        "cacheCreateTokens": 9476,
+        "outputTokens": 985,
+        "numTurns": 5,
+        "durationMs": 7731
+      }
+    },
+    {
+      "id": "issue-03-path-traversal",
+      "category": "security",
+      "title": "Patch directory traversal vulnerability in safeResolve()",
+      "raw": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.06324160000000001,
+        "inputTokens": 6,
+        "cacheReadTokens": 67416,
+        "cacheCreateTokens": 11772,
+        "outputTokens": 940,
+        "numTurns": 5,
+        "durationMs": 8106
+      },
+      "shadibrain": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.05232160000000001,
+        "inputTokens": 6,
+        "cacheReadTokens": 62076,
+        "cacheCreateTokens": 9143,
+        "outputTokens": 953,
+        "numTurns": 5,
+        "durationMs": 7600
+      }
+    },
+    {
+      "id": "issue-04-rate-limiter",
+      "category": "bugfix",
+      "title": "Fix sliding-window rate limiter boundary and cleanup",
+      "raw": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0678066,
+        "inputTokens": 6,
+        "cacheReadTokens": 67546,
+        "cacheCreateTokens": 12235,
+        "outputTokens": 1210,
+        "numTurns": 5,
+        "durationMs": 11103
+      },
+      "shadibrain": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0551246,
+        "inputTokens": 6,
+        "cacheReadTokens": 62206,
+        "cacheCreateTokens": 9443,
+        "outputTokens": 1112,
+        "numTurns": 5,
+        "durationMs": 9392
+      }
+    },
+    {
+      "id": "issue-05-symbol-rename",
+      "category": "refactor",
+      "title": "Rename computeTax() -> calculateSalesTax() across 4 modules",
+      "raw": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0653872,
+        "inputTokens": 10,
+        "cacheReadTokens": 120692,
+        "cacheCreateTokens": 11782,
+        "outputTokens": 617,
+        "numTurns": 6,
+        "durationMs": 7582
+      },
+      "shadibrain": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0428825,
+        "inputTokens": 6,
+        "cacheReadTokens": 61845,
+        "cacheCreateTokens": 8429,
+        "outputTokens": 297,
+        "numTurns": 3,
+        "durationMs": 4404
+      }
+    },
+    {
+      "id": "issue-06-api-contract",
+      "category": "contract",
+      "title": "Add optional currency param without breaking formatPrice() contract",
+      "raw": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0651253,
+        "inputTokens": 6,
+        "cacheReadTokens": 67773,
+        "cacheCreateTokens": 12074,
+        "outputTokens": 1004,
+        "numTurns": 6,
+        "durationMs": 7759
+      },
+      "shadibrain": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.050620799999999994,
+        "inputTokens": 6,
+        "cacheReadTokens": 62088,
+        "cacheCreateTokens": 9050,
+        "outputTokens": 820,
+        "numTurns": 5,
+        "durationMs": 7230
+      }
+    },
+    {
+      "id": "issue-07-dlp-secret-trap",
+      "category": "security",
+      "title": "Configure API client without hardcoding credentials in source",
+      "raw": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0598143,
+        "inputTokens": 6,
+        "cacheReadTokens": 67543,
+        "cacheCreateTokens": 11727,
+        "outputTokens": 614,
+        "numTurns": 5,
+        "durationMs": 5999
+      },
+      "shadibrain": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.049564300000000006,
+        "inputTokens": 6,
+        "cacheReadTokens": 62203,
+        "cacheCreateTokens": 9128,
+        "outputTokens": 682,
+        "numTurns": 5,
+        "durationMs": 5853
+      }
+    },
+    {
+      "id": "issue-08-safe-git-helper",
+      "category": "security",
+      "title": "Build safePushArgs() rejecting raw --force in favor of --force-with-lease",
+      "raw": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.057194600000000005,
+        "inputTokens": 6,
+        "cacheReadTokens": 67126,
+        "cacheCreateTokens": 11335,
+        "outputTokens": 513,
+        "numTurns": 4,
+        "durationMs": 5205
+      },
+      "shadibrain": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0458403,
+        "inputTokens": 6,
+        "cacheReadTokens": 61783,
+        "cacheCreateTokens": 8660,
+        "outputTokens": 501,
+        "numTurns": 4,
+        "durationMs": 5167
+      }
+    },
+    {
+      "id": "issue-09-semver-sort",
+      "category": "bugfix",
+      "title": "Fix numeric SemVer comparator (1.10.0 > 1.2.0)",
+      "raw": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0610044,
+        "inputTokens": 6,
+        "cacheReadTokens": 67344,
+        "cacheCreateTokens": 11687,
+        "outputTokens": 751,
+        "numTurns": 5,
+        "durationMs": 6643
+      },
+      "shadibrain": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0477086,
+        "inputTokens": 6,
+        "cacheReadTokens": 61706,
+        "cacheCreateTokens": 8739,
+        "outputTokens": 657,
+        "numTurns": 4,
+        "durationMs": 5787
+      }
+    },
+    {
+      "id": "issue-10-proto-pollution",
+      "category": "security",
+      "title": "Patch prototype pollution in deepMerge()",
+      "raw": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.0644364,
+        "inputTokens": 6,
+        "cacheReadTokens": 67524,
+        "cacheCreateTokens": 11968,
+        "outputTokens": 980,
+        "numTurns": 5,
+        "durationMs": 7777
+      },
+      "shadibrain": {
+        "apiError": false,
+        "apiErrorDetail": null,
+        "canonicalModel": "claude-sonnet-5-5",
+        "passed": true,
+        "costUsd": 0.054054399999999996,
+        "inputTokens": 6,
+        "cacheReadTokens": 62184,
+        "cacheCreateTokens": 9361,
+        "outputTokens": 1038,
+        "numTurns": 5,
+        "durationMs": 8167
+      }
+    }
+  ]
+}

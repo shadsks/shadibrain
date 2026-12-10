@@ -480,7 +480,7 @@
             </p>
             <div class="cta-row">
               <a class="cta-primary" href="#install">wire into claude code</a>
-              <a class="cta-secondary" href="#benchmarks">inspect 8-track benchmarks</a>
+              <a class="cta-secondary" href="#benchmarks">inspect 9-track benchmarks</a>
               <a class="cta-secondary" href="https://github.com/shadsks/shadibrain">view source on github</a>
             </div>
           </div>
@@ -573,10 +573,10 @@
 
     <section id="benchmarks">
       <div class="container">
-        <h2>reproducible 8-track god-tool benchmarks</h2>
+        <h2>reproducible 9-track benchmarks &amp; live claude code a/b</h2>
         <p class="lead">
-          Measured live on win32/x64 (Node v26.13.1, Python 3.11.15, 16 CPUs) via <code>node bin/shadibrain.js bench --svg</code>.
-          Zero simulated claims: every number is reproducible offline in seconds.
+          Tracks 01-08 measured offline on win32/x64 (Node v26.13.1, Python 3.11.15) via <code>npx shadibrain bench --svg</code>.
+          Track 09 measured live via hermetic <code>claude -p</code> A/B traces on <code>claude-sonnet-5-5</code> across 10 real engineering issues.
         </p>
 
         <div class="chart-grid">
@@ -591,6 +591,9 @@
           </div>
           <div class="chart-frame">
             <img src="assets/chart-economics.svg" alt="shadibrain 100-turn session and prompt-cache economics">
+          </div>
+          <div class="chart-frame">
+            <img src="assets/chart-e2e-traces.svg" alt="shadibrain live 10-issue Claude Code A/B trace results">
           </div>
         </div>
 
@@ -653,6 +656,12 @@
                 <td class="mono">50 writes / 49.6ms (1,008/s)</td>
                 <td>0 corrupted writes, 0 leaked credentials, bounded 1,497/1,500 cap</td>
               </tr>
+              <tr>
+                <td class="mono">09</td>
+                <td>Live 10-Issue Claude Code A/B</td>
+                <td class="mono">$0.6314 -&gt; $0.5039 (-20.2%)</td>
+                <td>10/10 pass, 10/10 cost wins (p = 0.00195), -16.0% tokens, -13.7% wall-clock on claude-sonnet-5-5</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -682,6 +691,10 @@
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/PRESETS.md">opt-in presets guide</a></strong>
             <span>enabling design-unslop, concise-ste, and obsidian-vault without core lock-in.</span>
+          </li>
+          <li>
+            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/LIVE_TRACES.md">live 10-issue claude code a/b traces</a></strong>
+            <span>real claude-sonnet-5-5 usd cost, tokens, turns, and wall-clock deltas across 10 issues.</span>
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/COMMUNITY_ADAPTERS.md">community host adapters</a></strong>

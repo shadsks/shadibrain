@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 332" width="860" height="332" role="img" aria-label="shadibrain live 10-issue Claude Code A/B trace results">
+  <rect width="860" height="332" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+  <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
+  <text x="36" y="42" font-family="'Newsreader', Georgia, serif" font-size="24" font-weight="700" fill="#1A1716">05. live 10-issue claude code a/b trace</text>
+  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">Real claude -p --output-format json execution across 10 self-contained engineering issues (claude-sonnet-5-5)</text>
+  <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="104" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Raw Claude Code (sonnet, baseline CLAUDE.md, no hooks)</text>
+  <rect x="36" y="114" width="480" height="18" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="114" width="480" height="18" rx="2" fill="#9E4F46"/>
+  <text x="534" y="128" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">$0.6314</text>
+  <text x="640" y="128" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">10/10 pass | 51 turns</text>
+  <text x="36" y="168" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Claude Code + shadibrain (sonnet, standard hooks + 206-tok MCP)</text>
+  <rect x="36" y="178" width="480" height="18" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="178" width="383" height="18" rx="2" fill="#495D3E"/>
+  <text x="534" y="192" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">$0.5039</text>
+  <text x="640" y="192" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">10/10 pass | 46 turns</text>
+  <rect x="36" y="226" width="252" height="58" rx="4" fill="#E2D6CC" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="50" y="244" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" fill="#5C514B">REAL API COST DELTA</text>
+  <text x="50" y="264" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="16" font-weight="700" fill="#495D3E">-20.2%</text>
+  <text x="140" y="263" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">$0.6314 -&gt; $0.5039</text>
+  <rect x="304" y="226" width="252" height="58" rx="4" fill="#E2D6CC" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="318" y="244" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" fill="#5C514B">INPUT TOKENS DELTA</text>
+  <text x="318" y="264" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="16" font-weight="700" fill="#495D3E">-16%</text>
+  <text x="408" y="263" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">847k tok -&gt; 711k tok</text>
+  <rect x="572" y="226" width="252" height="58" rx="4" fill="#E2D6CC" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="586" y="244" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" fill="#5C514B">WALL-CLOCK DELTA</text>
+  <text x="586" y="264" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="16" font-weight="700" fill="#495D3E">-13.7%</text>
+  <text x="676" y="263" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">79.6s -&gt; 68.7s</text>
+  <line x1="36" y1="298" x2="824" y2="298" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="318" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">Model: claude-sonnet-5-5 | Hermetic A/B (--setting-sources project,local --strict-mcp-config) | 2026-12-10T06:05:14.675Z</text>
+</svg>
