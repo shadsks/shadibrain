@@ -5,6 +5,7 @@ const budget = require("./core/budget");
 const doctor = require("./core/doctor");
 const init = require("./core/init");
 const statusline = require("./core/statusline");
+const sessionCapture = require("./core/session-capture");
 const bashGuard = require("./guards/bash-guard");
 const lintGate = require("./guards/lint-gate");
 const lifecycleGuards = require("./guards/lifecycle-guards");
@@ -18,6 +19,7 @@ module.exports = {
 	doctor,
 	init,
 	statusline,
+	sessionCapture,
 	bashGuard,
 	lintGate,
 	lifecycleGuards,
