@@ -333,8 +333,8 @@
 
     .chart-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
+      grid-template-columns: 1fr;
+      gap: 24px;
       margin: 24px 0 32px;
     }
 
@@ -474,9 +474,9 @@
           <div>
             <h1>shadibrain</h1>
             <p class="lead">
-              Deterministic guardrails, a 416k cmds/s POSIX/PowerShell firewall, context-budget auditing,
-              and 8 zero-token Python stdlib boosters for Claude Code. Zero npm deps, zero pip deps,
-              instant dry-run and one-command rollback.
+              Stop hoping your coding agent obeys 10,000 tokens of prose rules in <code>CLAUDE.md</code>.
+              Move shell defense, secret blocking, loop breaking, and codebase discovery into sub-millisecond
+              local hooks and zero-token SQLite/AST engines. Built Claude Code first with instant dry-run and rollback.
             </p>
             <div class="cta-row">
               <a class="cta-primary" href="#install">wire into claude code</a>
@@ -566,7 +566,7 @@
           Every tool boundary executes sub-millisecond local code before cloud tokens are burned or destructive side effects touch disk.
         </p>
         <figure class="arch-figure">
-          <img src="assets/architecture.svg" alt="shadibrain three-plane execution pipeline">
+          <img src="assets/diagram-architecture.svg" alt="shadibrain three-plane execution pipeline">
         </figure>
       </div>
     </section>
@@ -581,16 +581,16 @@
 
         <div class="chart-grid">
           <div class="chart-frame">
-            <img src="assets/bench-savings.svg" alt="shadibrain session and MCP token budget chart">
+            <img src="assets/chart-budget.svg" alt="shadibrain session and MCP token budget chart">
           </div>
           <div class="chart-frame">
-            <img src="assets/bench-latency.svg" alt="shadibrain core engine latency chart">
+            <img src="assets/chart-latency.svg" alt="shadibrain firewall and zero-token engine latency chart">
           </div>
           <div class="chart-frame">
-            <img src="assets/bench-security.svg" alt="shadibrain 104-vector adversarial firewall matrix">
+            <img src="assets/chart-security.svg" alt="shadibrain 104-vector adversarial firewall matrix">
           </div>
           <div class="chart-frame">
-            <img src="assets/bench-economics.svg" alt="shadibrain 100-turn session and prompt-cache economics">
+            <img src="assets/chart-economics.svg" alt="shadibrain 100-turn session and prompt-cache economics">
           </div>
         </div>
 

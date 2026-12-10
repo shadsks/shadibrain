@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 422" width="860" height="422" role="img" aria-label="shadibrain session and mcp token budget comparison">
+  <rect width="860" height="422" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+  <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
+  <text x="36" y="42" font-family="'Newsreader', Georgia, serif" font-size="24" font-weight="700" fill="#1A1716">01. session &amp; mcp token budget</text>
+  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">Measured via shadibrain bench (estimated tokens = chars / 4, lower is better)</text>
+  <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="104" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="14" font-weight="600" fill="#1A1716">Typical 48-Tool MCP Stack (Schema Overhead Alone)</text>
+  <rect x="36" y="114" width="540" height="18" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="114" width="540" height="18" rx="2" fill="#7A6B63"/>
+  <text x="594" y="128" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13.5" font-weight="600" fill="#1A1716">11,200 tok</text>
+  <text x="704" y="128" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#5C514B">unoptimized mcp</text>
+  <text x="36" y="160" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="14" font-weight="600" fill="#1A1716">Unoptimized Multi-Plugin Baseline (CLAUDE.md + Rules)</text>
+  <rect x="36" y="170" width="540" height="18" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="170" width="402" height="18" rx="2" fill="#96877D"/>
+  <text x="594" y="184" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13.5" font-weight="600" fill="#1A1716">8,347 tok</text>
+  <text x="704" y="184" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#5C514B">baseline</text>
+  <text x="36" y="216" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="14" font-weight="600" fill="#1A1716">shadibrain full (Guards + Boosters + Bounded Ledger)</text>
+  <rect x="36" y="226" width="540" height="18" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="226" width="42" height="18" rx="2" fill="#9E4F46"/>
+  <text x="594" y="240" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13.5" font-weight="600" fill="#1A1716">877 tok</text>
+  <text x="704" y="240" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#495D3E">-89.5% vs base</text>
+  <text x="36" y="272" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="14" font-weight="600" fill="#1A1716">shadibrain standard (Guards + Boosters + 2-Tool MCP)</text>
+  <rect x="36" y="282" width="540" height="18" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="282" width="31" height="18" rx="2" fill="#495D3E"/>
+  <text x="594" y="296" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13.5" font-weight="600" fill="#1A1716">652 tok</text>
+  <text x="704" y="296" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#495D3E">-92.2% vs base</text>
+  <text x="36" y="328" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="14" font-weight="600" fill="#1A1716">shadibrain minimal (Firewall + DLP + Budget Auditor)</text>
+  <rect x="36" y="338" width="540" height="18" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="338" width="21" height="18" rx="2" fill="#1A1716"/>
+  <text x="594" y="352" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13.5" font-weight="600" fill="#1A1716">432 tok</text>
+  <text x="704" y="352" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#495D3E">-94.8% vs base</text>
+  <line x1="36" y1="382" x2="824" y2="382" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="404" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">Context cut: -92.2% standard | MCP schema: 206 tok (-98.2%) | Discovery offload: 99.4%</text>
+</svg>

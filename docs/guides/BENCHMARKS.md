@@ -22,7 +22,7 @@ node bin/shadibrain.js bench --svg --json
 
 Measures every character unconditionally loaded at Claude Code `SessionStart` (`CLAUDE.md` + recursive `@import` chain + unconditional `rules/*.md` + `AGENTS.md` + SessionStart hooks + MCP schema overhead) inside isolated temporary directories.
 
-![shadibrain session and MCP token budget](../assets/bench-savings.svg)
+![shadibrain session and MCP token budget](../assets/chart-budget.svg)
 
 | Configuration | Always-Loaded Chars | Est. Tokens (`chars / 4`) | Delta vs Baseline | Saved / 100 Turns |
 | :--- | :---: | :---: | :---: | :---: |
@@ -37,7 +37,7 @@ Measures every character unconditionally loaded at Claude Code `SessionStart` (`
 
 `boosters/sb_cache_guard.py` runs `SessionStart` hooks twice back-to-back and asserts `stdout_1 === stdout_2`. Using standard Sonnet-class API pricing (`$3.75/MTok` cache-write vs `$0.30/MTok` cache-read) over a 100-turn coding session with a 25,000-token prefix:
 
-![shadibrain 100-turn session and cache economics](../assets/bench-economics.svg)
+![shadibrain 100-turn session and cache economics](../assets/chart-economics.svg)
 
 | Metric | Unoptimized / Volatile Hook | `shadibrain` Byte-Stable | Delta |
 | :--- | :---: | :---: | :---: |
@@ -51,7 +51,7 @@ Measures every character unconditionally loaded at Claude Code `SessionStart` (`
 
 Evaluates **104 real command vectors** across 7 threat & false-positive categories plus a 50-pass (**5,200-command**) sustained throughput benchmark:
 
-![shadibrain 104-vector adversarial firewall matrix](../assets/bench-security.svg)
+![shadibrain 104-vector adversarial firewall matrix](../assets/chart-security.svg)
 
 | Threat / Test Category | Exact Match | Verdict Class |
 | :--- | :---: | :--- |
@@ -81,7 +81,7 @@ Evaluates **104 real command vectors** across 7 threat & false-positive categori
 
 Measures BOTH pure in-process algorithm latency (what persistent MCP/library callers pay) and cold-start CLI subprocess wall time (including Python interpreter boot on Windows):
 
-![shadibrain core engine latency](../assets/bench-latency.svg)
+![shadibrain core engine latency](../assets/chart-latency.svg)
 
 | Zero-Token Engine | In-Process Core Latency | Cold CLI Subprocess | Scale / Quality Proof | Cloud Tokens |
 | :--- | :---: | :---: | :--- | :---: |

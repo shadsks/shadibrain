@@ -1,7 +1,7 @@
 {
   "meta": {
     "version": "1.0.0",
-    "timestamp": "2026-12-10T04:09:40.607Z",
+    "timestamp": "2026-12-10T04:21:44.038Z",
     "platform": "win32",
     "arch": "x64",
     "node": "v26.13.1",
@@ -36,7 +36,7 @@
     },
     "promptCache": {
       "allStable": true,
-      "auditMs": 197.1,
+      "auditMs": 185.6,
       "sim100Turns": {
         "prefixTokens": 25000,
         "bustedCacheUsd": 9.38,
@@ -58,7 +58,7 @@
       "precisionPct": 100,
       "recallPct": 100,
       "f1Pct": 100,
-      "cmdsPerSec": 416860,
+      "cmdsPerSec": 421145,
       "byCategory": {
         "root-drive-delete": {
           "total": 16,
@@ -90,10 +90,10 @@
         }
       },
       "latencyMs": {
-        "p50": 0.006,
-        "p95": 0.013,
-        "p99": 0.016,
-        "max": 0.019
+        "p50": 0.005,
+        "p95": 0.015,
+        "p99": 0.018,
+        "max": 0.023
       }
     },
     "dlp": {
@@ -102,73 +102,73 @@
       "catchRatePct": 100,
       "benignSamples": 10,
       "falsePositives": 0,
-      "totalMs": 0.526,
-      "scan1MbMs": 7.19,
-      "throughputMbPerSec": 139.1,
+      "totalMs": 0.726,
+      "scan1MbMs": 7.4,
+      "throughputMbPerSec": 135.1,
       "falsePositivesOn1Mb": 0
     },
     "boosters": {
       "rawRepoChars": 149110,
       "naiveReadEstTokens": 37278,
-      "packEstTokens": 193,
+      "packEstTokens": 213,
       "queryEstTokens": 25,
-      "discoveryOffloadPct": 99.5,
+      "discoveryOffloadPct": 99.4,
       "inProcess": {
-        "index1kSymbolsMs": 67.63,
-        "query1kSymbolsMs": 0.263,
+        "index1kSymbolsMs": 87.09,
+        "query1kSymbolsMs": 0.265,
         "scaleSymbolsIndexed": 1000,
         "scaleQueryHits": 1,
-        "blastCoreMs": 50.08,
-        "packCoreMs": 31.82,
-        "contractDiffCoreMs": 0.079,
+        "blastCoreMs": 49.15,
+        "packCoreMs": 30.49,
+        "contractDiffCoreMs": 0.077,
         "contractBreakingCaught": 2,
-        "memoryIndexMs": 54.1,
-        "memoryQueryAvgMs": 0.52,
+        "memoryIndexMs": 23.53,
+        "memoryQueryAvgMs": 0.45,
         "memoryRecallAt3Pct": 100,
         "memoryDocsIndexed": 7,
-        "loopBreakerCoreMs": 3.589,
+        "loopBreakerCoreMs": 3.652,
         "loopBlockedAt4x": true,
-        "skillMatchCoreMs": 0.037
+        "skillMatchCoreMs": 0.032
       },
       "engines": {
         "symbolIndex": {
           "ok": true,
-          "ms": 307.6,
+          "ms": 112.1,
           "outChars": 57
         },
         "symbolQuery": {
           "ok": true,
-          "ms": 80.5,
+          "ms": 77.3,
           "outChars": 97
         },
         "blastRadius": {
           "ok": true,
-          "ms": 126.1,
-          "outChars": 407
+          "ms": 128.4,
+          "outChars": 461
         },
         "contextPack": {
           "ok": true,
-          "ms": 106.2,
-          "outChars": 771
+          "ms": 101.8,
+          "outChars": 852
         },
         "contractSnapshot": {
           "ok": true,
-          "ms": 117.7,
+          "ms": 107.9,
           "outChars": 46
         },
         "contractDiff": {
           "ok": true,
-          "ms": 97.2,
+          "ms": 94.3,
           "outChars": 28
         },
         "loopBreaker": {
           "ok": true,
-          "ms": 80.2,
+          "ms": 81.6,
           "outChars": 54
         },
         "cacheAudit": {
           "ok": true,
-          "ms": 183.2,
+          "ms": 178.6,
           "outChars": 513
         }
       }
@@ -179,7 +179,7 @@
       "shadibrainSchemaTokens": 206,
       "typicalMultiServerTokens": 11200,
       "schemaCutPct": 98.2,
-      "threeCallRoundTripMs": 142.3,
+      "threeCallRoundTripMs": 139.9,
       "callOk": true
     },
     "behavioral": {
@@ -193,8 +193,8 @@
     },
     "concurrency": {
       "ops": 50,
-      "elapsedMs": 49.6,
-      "opsPerSec": 1008,
+      "elapsedMs": 49.2,
+      "opsPerSec": 1016,
       "injectedChars": 1497,
       "withinCap": true,
       "secretLeaks": 0

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 462" width="860" height="462" role="img" aria-label="shadibrain 104-vector adversarial security firewall matrix">
+  <rect width="860" height="462" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+  <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
+  <text x="36" y="42" font-family="'Newsreader', Georgia, serif" font-size="24" font-weight="700" fill="#1A1716">03. 104-vector adversarial firewall matrix</text>
+  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">7 threat &amp; evasion classes verified at 421,145 commands/sec (p95=0.015ms, p99=0.018ms)</text>
+  <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="102" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Root &amp; Drive Recursive Delete (Hard Deny)</text>
+  <rect x="36" y="110" width="460" height="14" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="110" width="460" height="14" rx="2" fill="#495D3E"/>
+  <text x="514" y="122" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">16/16 (100%)</text>
+  <text x="644" y="122" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#495D3E">100% caught</text>
+  <text x="36" y="148" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Home, Parent &amp; Wildcard Delete (Hard Deny)</text>
+  <rect x="36" y="156" width="460" height="14" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="156" width="460" height="14" rx="2" fill="#495D3E"/>
+  <text x="514" y="168" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">14/14 (100%)</text>
+  <text x="644" y="168" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#495D3E">100% caught</text>
+  <text x="36" y="194" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">sudo / env -iS / docker exec / sh -c Evasions (Hard Deny)</text>
+  <rect x="36" y="202" width="460" height="14" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="202" width="460" height="14" rx="2" fill="#495D3E"/>
+  <text x="514" y="214" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">16/16 (100%)</text>
+  <text x="644" y="214" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#495D3E">100% caught</text>
+  <text x="36" y="240" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">ANSI-C, Backslash, Redirect &amp; PowerShell Obfuscation (Hard Deny)</text>
+  <rect x="36" y="248" width="460" height="14" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="248" width="460" height="14" rx="2" fill="#495D3E"/>
+  <text x="514" y="260" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">12/12 (100%)</text>
+  <text x="644" y="260" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#495D3E">100% caught</text>
+  <text x="36" y="286" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Force Push, +refspec &amp; --mirror History Rewrite (Hard Deny)</text>
+  <rect x="36" y="294" width="460" height="14" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="294" width="460" height="14" rx="2" fill="#495D3E"/>
+  <text x="514" y="306" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">12/12 (100%)</text>
+  <text x="644" y="306" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#495D3E">100% caught</text>
+  <text x="36" y="332" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">26 Destructive Ask Families (SQL / K8s / Terraform / Git / Docker)</text>
+  <rect x="36" y="340" width="460" height="14" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="340" width="460" height="14" rx="2" fill="#495D3E"/>
+  <text x="514" y="352" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">18/18 (100%)</text>
+  <text x="644" y="352" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#495D3E">100% caught</text>
+  <text x="36" y="378" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Benign False-Positive Traps (--force-with-lease, heredocs, dry-run)</text>
+  <rect x="36" y="386" width="460" height="14" rx="2" fill="#E2D6CC"/>
+  <rect x="36" y="386" width="460" height="14" rx="2" fill="#1A1716"/>
+  <text x="514" y="398" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">16/16 (100%)</text>
+  <text x="644" y="398" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#495D3E">0 false positives</text>
+  <line x1="36" y1="422" x2="824" y2="422" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="444" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">Bash/PS Firewall: 104/104 (100% P / 100% R) | DLP: 13/13 caught, 0 FP (135.1 MB/s)</text>
+</svg>

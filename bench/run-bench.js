@@ -883,66 +883,130 @@ function benchConcurrency() {
 // ---------------------------------------------------------------- Artwork-Aligned XML-Safe SVG Generators
 // Palette anchored directly to shadibrain artwork:
 // Ground #EDE4DC | Surface #E2D6CC | Rule #C7B8AC | Ink #1A1716 | Muted #5C514B | Rose #9E4F46 | Moss #495D3E
+// Designed at 860px native width for crisp, full-width single-column readability on GitHub & GitHub Pages.
+
+function generateTelemetryStripSvg(results) {
+	const cb = results.tracks.contextBudget;
+	const pc = results.tracks.promptCache;
+	const bg = results.tracks.bashGuard;
+	const bo = results.tracks.boosters;
+	const mcp = results.tracks.mcpProtocol;
+
+	const cells = [
+		{
+			kicker: "SESSION & MCP CONTEXT",
+			big: `-${cb.cutStandardPct}% / -${mcp.schemaCutPct}%`,
+			sub: `${cb.profiles.shadibrainStandard.estTokens} tok session | ${mcp.shadibrainSchemaTokens} tok mcp`,
+			color: "#495D3E",
+		},
+		{
+			kicker: "BASH FIREWALL (104 VECTORS)",
+			big: `${bg.cmdsPerSec.toLocaleString()} /s`,
+			sub: `100% exact | ${bg.latencyMs.p95}ms p95 | 0 FP`,
+			color: "#1A1716",
+		},
+		{
+			kicker: "1K-SYMBOL FTS5 & RRF MEMORY",
+			big: `${bo.inProcess.query1kSymbolsMs}ms`,
+			sub: `${bo.inProcess.memoryRecallAt3Pct}% recall@3 (${bo.inProcess.memoryQueryAvgMs}ms) | ${bo.discoveryOffloadPct}% offload`,
+			color: "#9E4F46",
+		},
+		{
+			kicker: "100-TURN PROMPT-CACHE SAVED",
+			big: `-${pc.sim100Turns.cacheSavingsPct}% cost`,
+			sub: `$${pc.sim100Turns.bustedCacheUsd.toFixed(2)} -> $${pc.sim100Turns.stableCacheUsd.toFixed(2)} | byte-stable`,
+			color: "#495D3E",
+		},
+	];
+
+	const colW = 215;
+	const cellsSvg = cells
+		.map((c, i) => {
+			const x = i * colW;
+			const sep =
+				i > 0
+					? `<line x1="${x}" y1="18" x2="${x}" y2="100" stroke="#C7B8AC" stroke-width="1"/>`
+					: "";
+			return [
+				sep,
+				`<text x="${x + 18}" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#5C514B">${escXml(c.kicker)}</text>`,
+				`<text x="${x + 18}" y="70" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="${c.color}">${escXml(c.big)}</text>`,
+				`<text x="${x + 18}" y="92" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" fill="#5C514B">${escXml(c.sub)}</text>`,
+			].join("\n  ");
+		})
+		.join("\n  ");
+
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 116" width="860" height="116" role="img" aria-label="shadibrain live benchmark telemetry strip">
+  <rect width="860" height="116" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+  <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
+  ${cellsSvg}
+</svg>
+`;
+}
+
 function generateSavingsSvg(results) {
 	const p = results.tracks.contextBudget.profiles;
 	const mcp = results.tracks.mcpProtocol;
 	const rows = [
 		{
-			label: "Unoptimized Multi-Plugin Baseline",
-			tokens: p.unoptimizedBaseline.estTokens,
-			color: "#8C7E75",
-		},
-		{
-			label: "Typical 48-Tool MCP Stack (Schema Alone)",
+			label: "Typical 48-Tool MCP Stack (Schema Overhead Alone)",
 			tokens: mcp.typicalMultiServerTokens,
+			tag: "unoptimized mcp",
 			color: "#7A6B63",
 		},
 		{
-			label: "shadibrain full (Guards + Boosters + Ledger)",
+			label: "Unoptimized Multi-Plugin Baseline (CLAUDE.md + Rules)",
+			tokens: p.unoptimizedBaseline.estTokens,
+			tag: "baseline",
+			color: "#96877D",
+		},
+		{
+			label: "shadibrain full (Guards + Boosters + Bounded Ledger)",
 			tokens: p.shadibrainFull.estTokens,
+			tag: `-${results.tracks.contextBudget.cutFullPct}% vs base`,
 			color: "#9E4F46",
 		},
 		{
 			label: "shadibrain standard (Guards + Boosters + 2-Tool MCP)",
 			tokens: p.shadibrainStandard.estTokens,
+			tag: `-${results.tracks.contextBudget.cutStandardPct}% vs base`,
 			color: "#495D3E",
 		},
 		{
-			label: "shadibrain minimal (Firewall + DLP + Budget)",
+			label: "shadibrain minimal (Firewall + DLP + Budget Auditor)",
 			tokens: p.shadibrainMinimal.estTokens,
+			tag: `-${results.tracks.contextBudget.cutMinimalPct}% vs base`,
 			color: "#1A1716",
 		},
 	];
 	const maxTok = Math.max(...rows.map((r) => r.tokens), 1);
-	const barMaxW = 430;
+	const barMaxW = 540;
 
 	const barsSvg = rows
 		.map((r, i) => {
-			const y = 96 + i * 50;
-			const w = Math.max(10, Math.round((r.tokens / maxTok) * barMaxW));
-			const tag =
-				i < 2
-					? "unoptimized"
-					: `-${Math.round(((p.unoptimizedBaseline.estTokens - r.tokens) / p.unoptimizedBaseline.estTokens) * 100)}% vs base`;
+			const y = 104 + i * 56;
+			const w = Math.max(12, Math.round((r.tokens / maxTok) * barMaxW));
+			const tagColor = i < 2 ? "#5C514B" : "#495D3E";
 			return [
-				`<text x="32" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#1A1716">${escXml(r.label)}</text>`,
-				`<rect x="32" y="${y + 8}" width="${barMaxW}" height="16" rx="2" fill="#E2D6CC"/>`,
-				`<rect x="32" y="${y + 8}" width="${w}" height="16" rx="2" fill="${r.color}"/>`,
-				`<text x="${32 + barMaxW + 14}" y="${y + 21}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">${escXml(r.tokens.toLocaleString())} tok</text>`,
-				`<text x="${32 + barMaxW + 114}" y="${y + 21}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="${i < 2 ? "#5C514B" : "#495D3E"}">${escXml(tag)}</text>`,
+				`<text x="36" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="14" font-weight="600" fill="#1A1716">${escXml(r.label)}</text>`,
+				`<rect x="36" y="${y + 10}" width="${barMaxW}" height="18" rx="2" fill="#E2D6CC"/>`,
+				`<rect x="36" y="${y + 10}" width="${w}" height="18" rx="2" fill="${r.color}"/>`,
+				`<text x="${36 + barMaxW + 18}" y="${y + 24}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13.5" font-weight="600" fill="#1A1716">${escXml(r.tokens.toLocaleString())} tok</text>`,
+				`<text x="${36 + barMaxW + 128}" y="${y + 24}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="${tagColor}">${escXml(r.tag)}</text>`,
 			].join("\n  ");
 		})
 		.join("\n  ");
 
-	const foot = `Context cut: -${results.tracks.contextBudget.cutStandardPct}% | MCP schema: ${mcp.shadibrainSchemaTokens} tok (-${mcp.schemaCutPct}%) | Discovery offload: ${results.tracks.boosters.discoveryOffloadPct}%`;
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 388" width="720" height="388" role="img" aria-label="shadibrain Context and MCP Token Budget Comparison">
-  <rect width="720" height="388" rx="6" fill="#EDE4DC" stroke="#C7B8AC" stroke-width="1.5"/>
-  <text x="32" y="38" font-family="'Newsreader', Georgia, serif" font-size="20" font-weight="700" fill="#1A1716">shadibrain session &amp; mcp token budget</text>
-  <text x="32" y="58" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">Measured via shadibrain bench (estimated tokens = chars / 4, lower is better)</text>
-  <line x1="32" y1="70" x2="688" y2="70" stroke="#C7B8AC" stroke-width="1"/>
+	const foot = `Context cut: -${results.tracks.contextBudget.cutStandardPct}% standard | MCP schema: ${mcp.shadibrainSchemaTokens} tok (-${mcp.schemaCutPct}%) | Discovery offload: ${results.tracks.boosters.discoveryOffloadPct}%`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 422" width="860" height="422" role="img" aria-label="shadibrain session and mcp token budget comparison">
+  <rect width="860" height="422" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+  <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
+  <text x="36" y="42" font-family="'Newsreader', Georgia, serif" font-size="24" font-weight="700" fill="#1A1716">01. session &amp; mcp token budget</text>
+  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">Measured via shadibrain bench (estimated tokens = chars / 4, lower is better)</text>
+  <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
   ${barsSvg}
-  <line x1="32" y1="350" x2="688" y2="350" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="32" y="370" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">${escXml(foot)}</text>
+  <line x1="36" y1="382" x2="824" y2="382" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="404" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">${escXml(foot)}</text>
 </svg>
 `;
 }
@@ -952,75 +1016,76 @@ function generateLatencySvg(results) {
 	const bg = results.tracks.bashGuard;
 	const items = [
 		{
-			label: "Bash/PS Firewall Lexer (p95, 104 vectors)",
+			label: "Bash / PowerShell Firewall Lexer (p95 across 104 vectors)",
 			ms: bg.latencyMs.p95,
 			note: `${bg.cmdsPerSec.toLocaleString()} cmds/s`,
 			color: "#495D3E",
 		},
 		{
-			label: "SQLite FTS5 Query (1,000 indexed symbols)",
-			ms: m.query1kSymbolsMs ?? 1.2,
-			note: "0 LLM tokens",
-			color: "#495D3E",
-		},
-		{
-			label: "Contract Drift Diff (Python/TS/JSON AST)",
-			ms: m.contractDiffCoreMs ?? 0.5,
+			label: "Contract Drift Diff (Python AST + TypeScript + JSON Schema)",
+			ms: m.contractDiffCoreMs ?? 0.1,
 			note: "breaking vs additive",
 			color: "#495D3E",
 		},
 		{
-			label: "Runaway Loop Breaker (per-call core)",
-			ms: m.loopBreakerCoreMs ?? 1.0,
-			note: "warn@3x / block@4x",
-			color: "#1A1716",
+			label: "SQLite FTS5 Symbol Query (1,000 indexed symbols / 100 files)",
+			ms: m.query1kSymbolsMs ?? 0.3,
+			note: "0 LLM tokens",
+			color: "#495D3E",
 		},
 		{
-			label: "Hybrid BM25 + Vector RRF Memory Query",
-			ms: m.memoryQueryAvgMs ?? 4.0,
+			label: "Hybrid BM25 + 128-Dim Vector RRF Memory Query",
+			ms: m.memoryQueryAvgMs ?? 0.5,
 			note: `${m.memoryRecallAt3Pct ?? 100}% recall@3`,
 			color: "#1A1716",
 		},
 		{
-			label: "Pre-Spawn Context Packer (<=1,200 chars)",
-			ms: m.packCoreMs ?? 15.0,
+			label: "Runaway Loop Circuit Breaker (per-observation core)",
+			ms: m.loopBreakerCoreMs ?? 3.8,
+			note: "warn@3x / block@4x",
+			color: "#1A1716",
+		},
+		{
+			label: "Pre-Spawn Context Packer (strictly capped at 1,200 chars)",
+			ms: m.packCoreMs ?? 32.0,
 			note: `${results.tracks.boosters.discoveryOffloadPct}% offload`,
 			color: "#9E4F46",
 		},
 		{
-			label: "AST + Git Co-Change Blast Radius",
-			ms: m.blastCoreMs ?? 40.0,
+			label: "AST Reverse-Dependency + Git Co-Change Blast Radius",
+			ms: m.blastCoreMs ?? 49.0,
 			note: "1-hop + 2-hop + tests",
 			color: "#9E4F46",
 		},
 	];
 	const maxMs = Math.max(...items.map((x) => Number(x.ms) || 0.1), 1);
-	const barMaxW = 340;
+	const barMaxW = 460;
 
 	const barsSvg = items
 		.map((item, i) => {
-			const y = 92 + i * 40;
-			const w = Math.max(8, Math.round((Number(item.ms) / maxMs) * barMaxW));
+			const y = 102 + i * 48;
+			const w = Math.max(10, Math.round((Number(item.ms) / maxMs) * barMaxW));
 			return [
-				`<text x="32" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="12" font-weight="600" fill="#1A1716">${escXml(item.label)}</text>`,
-				`<rect x="32" y="${y + 7}" width="${barMaxW}" height="13" rx="2" fill="#E2D6CC"/>`,
-				`<rect x="32" y="${y + 7}" width="${w}" height="13" rx="2" fill="${item.color}"/>`,
-				`<text x="${32 + barMaxW + 14}" y="${y + 18}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="600" fill="#1A1716">${escXml(item.ms)} ms</text>`,
-				`<text x="${32 + barMaxW + 96}" y="${y + 18}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">${escXml(item.note)}</text>`,
+				`<text x="36" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">${escXml(item.label)}</text>`,
+				`<rect x="36" y="${y + 8}" width="${barMaxW}" height="15" rx="2" fill="#E2D6CC"/>`,
+				`<rect x="36" y="${y + 8}" width="${w}" height="15" rx="2" fill="${item.color}"/>`,
+				`<text x="${36 + barMaxW + 18}" y="${y + 20}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">${escXml(item.ms)} ms</text>`,
+				`<text x="${36 + barMaxW + 112}" y="${y + 20}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">${escXml(item.note)}</text>`,
 			].join("\n  ");
 		})
 		.join("\n  ");
 
-	const metaLine = `Measured in-process on ${results.meta.platform}/${results.meta.arch} (Node ${results.meta.node}, 0 external deps)`;
+	const metaLine = `Measured in-process on ${results.meta.platform}/${results.meta.arch} (Node ${results.meta.node}, Python stdlib, 0 external deps)`;
 	const footLine = `1 MB DLP scan: ${results.tracks.dlp.scan1MbMs} ms (${results.tracks.dlp.throughputMbPerSec} MB/s) | 50 atomic ledger writes: ${results.tracks.concurrency.opsPerSec} ops/s`;
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 412" width="720" height="412" role="img" aria-label="shadibrain In-Process Firewall and Booster Latency">
-  <rect width="720" height="412" rx="6" fill="#EDE4DC" stroke="#C7B8AC" stroke-width="1.5"/>
-  <text x="32" y="38" font-family="'Newsreader', Georgia, serif" font-size="20" font-weight="700" fill="#1A1716">shadibrain core engine latency (in-process)</text>
-  <text x="32" y="58" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">${escXml(metaLine)}</text>
-  <line x1="32" y1="70" x2="688" y2="70" stroke="#C7B8AC" stroke-width="1"/>
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 474" width="860" height="474" role="img" aria-label="shadibrain in-process firewall and zero-token booster latency">
+  <rect width="860" height="474" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+  <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
+  <text x="36" y="42" font-family="'Newsreader', Georgia, serif" font-size="24" font-weight="700" fill="#1A1716">02. firewall &amp; zero-token engine latency (in-process)</text>
+  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">${escXml(metaLine)}</text>
+  <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
   ${barsSvg}
-  <line x1="32" y1="374" x2="688" y2="374" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="32" y="394" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">${escXml(footLine)}</text>
+  <line x1="36" y1="434" x2="824" y2="434" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="456" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">${escXml(footLine)}</text>
 </svg>
 `;
 }
@@ -1029,42 +1094,47 @@ function generateSecuritySvg(results) {
 	const bg = results.tracks.bashGuard;
 	const dlp = results.tracks.dlp;
 	const labels = {
-		"root-drive-delete": "Root & Drive Recursive Delete (Deny)",
-		"home-wildcard-delete": "Home, Parent & Wildcard Delete (Deny)",
-		"wrapper-subshell-evasion": "sudo / env -iS / docker exec / sh -c Evasions",
+		"root-drive-delete": "Root & Drive Recursive Delete (Hard Deny)",
+		"home-wildcard-delete": "Home, Parent & Wildcard Delete (Hard Deny)",
+		"wrapper-subshell-evasion":
+			"sudo / env -iS / docker exec / sh -c Evasions (Hard Deny)",
 		"encoding-redirect-obfuscation":
-			"ANSI-C, Backslash, Redirect & PS Obfuscation",
-		"force-push-history": "Force Push, +refspec & --mirror (Deny)",
-		"destructive-ask-families": "26 Destructive Ask Families (SQL/K8s/TF/Git)",
-		"benign-false-positive-traps": "Benign False-Positive Traps (0 FP Target)",
+			"ANSI-C, Backslash, Redirect & PowerShell Obfuscation (Hard Deny)",
+		"force-push-history":
+			"Force Push, +refspec & --mirror History Rewrite (Hard Deny)",
+		"destructive-ask-families":
+			"26 Destructive Ask Families (SQL / K8s / Terraform / Git / Docker)",
+		"benign-false-positive-traps":
+			"Benign False-Positive Traps (--force-with-lease, heredocs, dry-run)",
 	};
 	const entries = Object.entries(bg.byCategory);
-	const barMaxW = 320;
+	const barMaxW = 460;
 	const rowsSvg = entries
 		.map(([k, v], i) => {
-			const y = 92 + i * 38;
+			const y = 102 + i * 46;
 			const pct = Math.round((v.exact / v.total) * 100);
 			const w = Math.round((pct / 100) * barMaxW);
 			const isBenign = k === "benign-false-positive-traps";
 			return [
-				`<text x="32" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="12" font-weight="600" fill="#1A1716">${escXml(labels[k] || k)}</text>`,
-				`<rect x="32" y="${y + 7}" width="${barMaxW}" height="12" rx="2" fill="#E2D6CC"/>`,
-				`<rect x="32" y="${y + 7}" width="${w}" height="12" rx="2" fill="${isBenign ? "#1A1716" : "#495D3E"}"/>`,
-				`<text x="${32 + barMaxW + 14}" y="${y + 17}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" font-weight="600" fill="#1A1716">${escXml(`${v.exact}/${v.total} (${pct}%)`)}</text>`,
-				`<text x="${32 + barMaxW + 128}" y="${y + 17}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#495D3E">${escXml(isBenign ? "0 false positives" : "100% caught")}</text>`,
+				`<text x="36" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">${escXml(labels[k] || k)}</text>`,
+				`<rect x="36" y="${y + 8}" width="${barMaxW}" height="14" rx="2" fill="#E2D6CC"/>`,
+				`<rect x="36" y="${y + 8}" width="${w}" height="14" rx="2" fill="${isBenign ? "#1A1716" : "#495D3E"}"/>`,
+				`<text x="${36 + barMaxW + 18}" y="${y + 20}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">${escXml(`${v.exact}/${v.total} (${pct}%)`)}</text>`,
+				`<text x="${36 + barMaxW + 148}" y="${y + 20}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#495D3E">${escXml(isBenign ? "0 false positives" : "100% caught")}</text>`,
 			].join("\n  ");
 		})
 		.join("\n  ");
 
-	const foot = `Bash/PS Firewall: ${bg.exactMatches}/${bg.totalVectors} (${bg.precisionPct}% P / ${bg.recallPct}% R) | DLP: ${dlp.caught}/${dlp.secretSamples} caught, ${dlp.falsePositives} FP`;
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" role="img" aria-label="shadibrain Adversarial Security Firewall Matrix">
-  <rect width="720" height="400" rx="6" fill="#EDE4DC" stroke="#C7B8AC" stroke-width="1.5"/>
-  <text x="32" y="38" font-family="'Newsreader', Georgia, serif" font-size="20" font-weight="700" fill="#1A1716">shadibrain 104-vector adversarial firewall matrix</text>
-  <text x="32" y="58" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">7 threat &amp; evasion classes verified at ${escXml(bg.cmdsPerSec.toLocaleString())} commands/sec (p99=${escXml(bg.latencyMs.p99)}ms)</text>
-  <line x1="32" y1="70" x2="688" y2="70" stroke="#C7B8AC" stroke-width="1"/>
+	const foot = `Bash/PS Firewall: ${bg.exactMatches}/${bg.totalVectors} (${bg.precisionPct}% P / ${bg.recallPct}% R) | DLP: ${dlp.caught}/${dlp.secretSamples} caught, ${dlp.falsePositives} FP (${dlp.throughputMbPerSec} MB/s)`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 462" width="860" height="462" role="img" aria-label="shadibrain 104-vector adversarial security firewall matrix">
+  <rect width="860" height="462" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+  <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
+  <text x="36" y="42" font-family="'Newsreader', Georgia, serif" font-size="24" font-weight="700" fill="#1A1716">03. 104-vector adversarial firewall matrix</text>
+  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">7 threat &amp; evasion classes verified at ${escXml(bg.cmdsPerSec.toLocaleString())} commands/sec (p95=${escXml(bg.latencyMs.p95)}ms, p99=${escXml(bg.latencyMs.p99)}ms)</text>
+  <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
   ${rowsSvg}
-  <line x1="32" y1="362" x2="688" y2="362" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="32" y="382" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">${escXml(foot)}</text>
+  <line x1="36" y1="422" x2="824" y2="422" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="444" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">${escXml(foot)}</text>
 </svg>
 `;
 }
@@ -1073,44 +1143,45 @@ function generateEconomicsSvg(results) {
 	const sim = results.tracks.promptCache.sim100Turns;
 	const rows = [
 		{
-			label: "Unoptimized 100-Turn Session (Bloat + 48 MCP + Blind Reads)",
+			label:
+				"Unoptimized 100-Turn Session (Bloat + 48 MCP Tools + Blind Reads + Retries)",
 			val: sim.unoptimizedSessionTokens,
-			unit: "tok",
 			color: "#9E4F46",
 		},
 		{
-			label: "shadibrain 100-Turn Session (Standard + Boosters + Loop Cut)",
+			label:
+				"shadibrain 100-Turn Session (Standard + 2-Tool MCP + Boosters + Loop Breaker)",
 			val: sim.shadibrainSessionTokens,
-			unit: "tok",
 			color: "#495D3E",
 		},
 	];
 	const maxV = Math.max(...rows.map((r) => r.val), 1);
-	const barMaxW = 420;
+	const barMaxW = 500;
 
 	const topBars = rows
 		.map((r, i) => {
-			const y = 96 + i * 54;
-			const w = Math.max(12, Math.round((r.val / maxV) * barMaxW));
+			const y = 104 + i * 58;
+			const w = Math.max(14, Math.round((r.val / maxV) * barMaxW));
 			const note = i === 0 ? "baseline" : `-${sim.totalSessionTokenCutPct}%`;
 			return [
-				`<text x="32" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#1A1716">${escXml(r.label)}</text>`,
-				`<rect x="32" y="${y + 8}" width="${barMaxW}" height="18" rx="2" fill="#E2D6CC"/>`,
-				`<rect x="32" y="${y + 8}" width="${w}" height="18" rx="2" fill="${r.color}"/>`,
-				`<text x="${32 + barMaxW + 14}" y="${y + 22}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="600" fill="#1A1716">${escXml(r.val.toLocaleString())} tok</text>`,
-				`<text x="${32 + barMaxW + 136}" y="${y + 22}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="${i === 0 ? "#5C514B" : "#495D3E"}">${escXml(note)}</text>`,
+				`<text x="36" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">${escXml(r.label)}</text>`,
+				`<rect x="36" y="${y + 10}" width="${barMaxW}" height="18" rx="2" fill="#E2D6CC"/>`,
+				`<rect x="36" y="${y + 10}" width="${w}" height="18" rx="2" fill="${r.color}"/>`,
+				`<text x="${36 + barMaxW + 18}" y="${y + 24}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">${escXml(r.val.toLocaleString())} tok</text>`,
+				`<text x="${36 + barMaxW + 160}" y="${y + 24}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="${i === 0 ? "#5C514B" : "#495D3E"}">${escXml(note)}</text>`,
 			].join("\n  ");
 		})
 		.join("\n  ");
 
 	const costRows = [
 		{
-			label: "Volatile Hook (Prompt Cache Busted Every Turn)",
+			label: "Volatile SessionStart Hook (Prompt Cache Busted Every Turn)",
 			val: sim.bustedCacheUsd,
 			color: "#9E4F46",
 		},
 		{
-			label: "shadibrain Byte-Stable SessionStart (Prompt Cache Hit)",
+			label:
+				"shadibrain Byte-Stable SessionStart (Prompt Cache Hit Across 99 Turns)",
 			val: sim.stableCacheUsd,
 			color: "#495D3E",
 		},
@@ -1118,30 +1189,31 @@ function generateEconomicsSvg(results) {
 	const maxUsd = Math.max(...costRows.map((r) => r.val), 1);
 	const costBars = costRows
 		.map((r, i) => {
-			const y = 236 + i * 48;
-			const w = Math.max(12, Math.round((r.val / maxUsd) * barMaxW));
+			const y = 254 + i * 54;
+			const w = Math.max(14, Math.round((r.val / maxUsd) * barMaxW));
 			const note = i === 0 ? "cache thrash" : `-${sim.cacheSavingsPct}% cost`;
 			return [
-				`<text x="32" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#1A1716">${escXml(r.label)}</text>`,
-				`<rect x="32" y="${y + 8}" width="${barMaxW}" height="16" rx="2" fill="#E2D6CC"/>`,
-				`<rect x="32" y="${y + 8}" width="${w}" height="16" rx="2" fill="${r.color}"/>`,
-				`<text x="${32 + barMaxW + 14}" y="${y + 21}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">$${escXml(r.val.toFixed(2))}</text>`,
-				`<text x="${32 + barMaxW + 96}" y="${y + 21}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="${i === 0 ? "#5C514B" : "#495D3E"}">${escXml(note)}</text>`,
+				`<text x="36" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">${escXml(r.label)}</text>`,
+				`<rect x="36" y="${y + 10}" width="${barMaxW}" height="18" rx="2" fill="#E2D6CC"/>`,
+				`<rect x="36" y="${y + 10}" width="${w}" height="18" rx="2" fill="${r.color}"/>`,
+				`<text x="${36 + barMaxW + 18}" y="${y + 24}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13.5" font-weight="600" fill="#1A1716">$${escXml(r.val.toFixed(2))}</text>`,
+				`<text x="${36 + barMaxW + 112}" y="${y + 24}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="${i === 0 ? "#5C514B" : "#495D3E"}">${escXml(note)}</text>`,
 			].join("\n  ");
 		})
 		.join("\n  ");
 
-	const foot = `Cache determinism verified: ${results.tracks.promptCache.allStable ? "PASS (byte-identical)" : "FAIL"} | Behavioral sign test: ${results.tracks.behavioral.goodWins}/${results.tracks.behavioral.cases} wins (p=${results.tracks.behavioral.pValue})`;
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 374" width="720" height="374" role="img" aria-label="shadibrain 100-Turn Session Token and Cache Economics">
-  <rect width="720" height="374" rx="6" fill="#EDE4DC" stroke="#C7B8AC" stroke-width="1.5"/>
-  <text x="32" y="38" font-family="'Newsreader', Georgia, serif" font-size="20" font-weight="700" fill="#1A1716">shadibrain 100-turn session &amp; cache economics</text>
-  <text x="32" y="58" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">Combined token offload + prompt-cache prefix protection (25k prefix, Sonnet-tier rates)</text>
-  <line x1="32" y1="70" x2="688" y2="70" stroke="#C7B8AC" stroke-width="1"/>
+	const foot = `Cache determinism verified: ${results.tracks.promptCache.allStable ? "PASS (byte-identical)" : "FAIL"} | Blind behavioral sign test: ${results.tracks.behavioral.goodWins}/${results.tracks.behavioral.cases} wins (p=${results.tracks.behavioral.pValue})`;
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 408" width="860" height="408" role="img" aria-label="shadibrain 100-turn session token and prompt-cache economics">
+  <rect width="860" height="408" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+  <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
+  <text x="36" y="42" font-family="'Newsreader', Georgia, serif" font-size="24" font-weight="700" fill="#1A1716">04. 100-turn session &amp; prompt-cache economics</text>
+  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">Combined token offload + prompt-cache prefix protection (25k prefix, Sonnet-tier API rates)</text>
+  <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
   ${topBars}
-  <line x1="32" y1="208" x2="688" y2="208" stroke="#C7B8AC" stroke-width="1" stroke-dasharray="4 4"/>
+  <line x1="36" y1="224" x2="824" y2="224" stroke="#C7B8AC" stroke-width="1" stroke-dasharray="4 4"/>
   ${costBars}
-  <line x1="32" y1="336" x2="688" y2="336" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="32" y="356" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">${escXml(foot)}</text>
+  <line x1="36" y1="368" x2="824" y2="368" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="390" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">${escXml(foot)}</text>
 </svg>
 `;
 }
@@ -1200,6 +1272,7 @@ module.exports = {
 	runAll,
 	formatSummary,
 	escXml,
+	generateTelemetryStripSvg,
 	generateSavingsSvg,
 	generateLatencySvg,
 	generateSecuritySvg,
@@ -1221,19 +1294,23 @@ if (require.main === module) {
 		const assetsDir = path.join(REPO_ROOT, "docs", "assets");
 		fs.mkdirSync(assetsDir, { recursive: true });
 		fs.writeFileSync(
-			path.join(assetsDir, "bench-savings.svg"),
+			path.join(assetsDir, "telemetry-strip.svg"),
+			generateTelemetryStripSvg(res),
+		);
+		fs.writeFileSync(
+			path.join(assetsDir, "chart-budget.svg"),
 			generateSavingsSvg(res),
 		);
 		fs.writeFileSync(
-			path.join(assetsDir, "bench-latency.svg"),
+			path.join(assetsDir, "chart-latency.svg"),
 			generateLatencySvg(res),
 		);
 		fs.writeFileSync(
-			path.join(assetsDir, "bench-security.svg"),
+			path.join(assetsDir, "chart-security.svg"),
 			generateSecuritySvg(res),
 		);
 		fs.writeFileSync(
-			path.join(assetsDir, "bench-economics.svg"),
+			path.join(assetsDir, "chart-economics.svg"),
 			generateEconomicsSvg(res),
 		);
 	}

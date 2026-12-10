@@ -2,7 +2,7 @@
 
 shadibrain is built around one thesis: **stop asking an LLM to obey critical engineering invariants in prose when you can enforce them deterministically in <1ms of local code.**
 
-![shadibrain Architecture](../assets/architecture.svg)
+![shadibrain Architecture](../assets/diagram-architecture.svg)
 
 ## 1. Why Deterministic Hooks Beat Prompt Hope
 
