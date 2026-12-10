@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 374" width="720" height="374" role="img" aria-label="shadibrain 100-Turn Session Token and Cache Economics">
+  <rect width="720" height="374" rx="6" fill="#EDE4DC" stroke="#C7B8AC" stroke-width="1.5"/>
+  <text x="32" y="38" font-family="'Newsreader', Georgia, serif" font-size="20" font-weight="700" fill="#1A1716">shadibrain 100-turn session &amp; cache economics</text>
+  <text x="32" y="58" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">Combined token offload + prompt-cache prefix protection (25k prefix, Sonnet-tier rates)</text>
+  <line x1="32" y1="70" x2="688" y2="70" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="32" y="96" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#1A1716">Unoptimized 100-Turn Session (Bloat + 48 MCP + Blind Reads)</text>
+  <rect x="32" y="104" width="420" height="18" rx="2" fill="#E2D6CC"/>
+  <rect x="32" y="104" width="420" height="18" rx="2" fill="#9E4F46"/>
+  <text x="466" y="118" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="600" fill="#1A1716">2,216,108 tok</text>
+  <text x="588" y="118" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">baseline</text>
+  <text x="32" y="150" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#1A1716">shadibrain 100-Turn Session (Standard + Boosters + Loop Cut)</text>
+  <rect x="32" y="158" width="420" height="18" rx="2" fill="#E2D6CC"/>
+  <rect x="32" y="158" width="15" height="18" rx="2" fill="#495D3E"/>
+  <text x="466" y="172" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="600" fill="#1A1716">78,196 tok</text>
+  <text x="588" y="172" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#495D3E">-96.5%</text>
+  <line x1="32" y1="208" x2="688" y2="208" stroke="#C7B8AC" stroke-width="1" stroke-dasharray="4 4"/>
+  <text x="32" y="236" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#1A1716">Volatile Hook (Prompt Cache Busted Every Turn)</text>
+  <rect x="32" y="244" width="420" height="16" rx="2" fill="#E2D6CC"/>
+  <rect x="32" y="244" width="420" height="16" rx="2" fill="#9E4F46"/>
+  <text x="466" y="257" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">$9.38</text>
+  <text x="548" y="257" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">cache thrash</text>
+  <text x="32" y="284" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#1A1716">shadibrain Byte-Stable SessionStart (Prompt Cache Hit)</text>
+  <rect x="32" y="292" width="420" height="16" rx="2" fill="#E2D6CC"/>
+  <rect x="32" y="292" width="38" height="16" rx="2" fill="#495D3E"/>
+  <text x="466" y="305" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">$0.84</text>
+  <text x="548" y="305" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#495D3E">-91% cost</text>
+  <line x1="32" y1="336" x2="688" y2="336" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="32" y="356" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">Cache determinism verified: PASS (byte-identical) | Behavioral sign test: 12/12 wins (p=0.000488)</text>
+</svg>

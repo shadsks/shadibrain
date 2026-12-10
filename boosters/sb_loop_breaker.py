@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ShadiBrain Booster: Zero-Token Runaway Loop Circuit Breaker.
+"""shadibrain Booster: Zero-Token Runaway Loop Circuit Breaker.
 
 Tracks repeated identical failures and edit-thrashing loops per session/agent:
   - Normalizes error text (strips line/col numbers, hex addresses, ISO timestamps)
@@ -143,7 +143,7 @@ def observe_tool(
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="sb_loop_breaker.py", description="ShadiBrain runaway loop circuit breaker")
+    ap = argparse.ArgumentParser(prog="sb_loop_breaker.py", description="shadibrain runaway loop circuit breaker")
     ap.add_argument("--session", required=True)
     ap.add_argument("--agent", default="main")
     ap.add_argument("--tool", required=True)

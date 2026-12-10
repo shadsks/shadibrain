@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// ShadiBrain Self-Healing Diagnostics (`shadibrain doctor`).
+// shadibrain Self-Healing Diagnostics (`shadibrain doctor`).
 // Verifies runtime prerequisites, Claude Code settings.json hook wiring, MCP server registration,
 // context-injection budget status, prompt-cache byte stability, and active presets.
 
@@ -106,7 +106,7 @@ function runDoctor(opts = {}) {
 			detail: gitInfo.ok ? gitInfo.version : "not found",
 		},
 		{
-			name: "ShadiBrain config",
+			name: "shadibrain config",
 			status: fs.existsSync(configFile) ? "pass" : "info",
 			detail: fs.existsSync(configFile)
 				? `${configFile} (profile=${cfg.profile})`
@@ -176,7 +176,7 @@ function formatDoctor(report) {
 			skip: "[SKIP]",
 		})[s] || "[INFO]";
 	const lines = [
-		`ShadiBrain Doctor | Profile: ${report.profile} | Presets: ${report.activePresets.length ? report.activePresets.join(", ") : "none (pure core)"}`,
+		`shadibrain Doctor | Profile: ${report.profile} | Presets: ${report.activePresets.length ? report.activePresets.join(", ") : "none (pure core)"}`,
 		"====================================================================",
 		...report.checks.map(
 			(c) => `${badge(c.status)} ${c.name.padEnd(34)} ${c.detail}`,

@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"description": "Portable ShadiBrain multi-tier model routing matrix. Claude Code native tiers are first-class; external providers are optional fallback chains.",
+	"description": "Portable shadibrain multi-tier model routing matrix. Claude Code native tiers are first-class; external providers are optional fallback chains.",
 	"routes": {
 		"plan": {
 			"when": "Architecture trade-offs, system design, multi-file specs",

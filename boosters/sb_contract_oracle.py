@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ShadiBrain Booster: Zero-Token API / Schema / Type Contract Drift Oracle.
+"""shadibrain Booster: Zero-Token API / Schema / Type Contract Drift Oracle.
 
 Snapshots public structural contracts into runtime/contracts.sqlite:
   - Python: public function signatures (required/optional args, return types) & typed class fields
@@ -194,7 +194,7 @@ def _open_db(path: Path | None = None) -> sqlite3.Connection:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="sb_contract_oracle.py", description="ShadiBrain API/schema contract drift oracle")
+    ap = argparse.ArgumentParser(prog="sb_contract_oracle.py", description="shadibrain API/schema contract drift oracle")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("snapshot", "diff"):
         p = sub.add_parser(name)

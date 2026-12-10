@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="ShadiBrain Logo">
-  <rect x="4" y="4" width="120" height="120" rx="6" fill="#17191C"/>
-  <rect x="16" y="16" width="96" height="96" rx="4" fill="none" stroke="#3B3F46" stroke-width="1.5"/>
-  <path d="M36 44 H76 V56 H48 V64 H88 V84 H36 V72 H76 V64 H36 Z" fill="#F6F4EF"/>
-  <rect x="82" y="34" width="12" height="12" rx="2" fill="#C84B31"/>
-  <rect x="34" y="92" width="60" height="4" rx="1" fill="#1E6B52"/>
-</svg>

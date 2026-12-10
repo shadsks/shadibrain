@@ -2,7 +2,7 @@
 
 Claude Code's built-in `permissions.deny` glob rules are easy for an agent to accidentally bypass via global git flags (`git --no-pager push -f`), shell wrappers (`sudo rm -rf /`, `sh -c "rm -rf /"`), ANSI-C escapes (`rm -rf $'\x2f'`), or PowerShell aliases (`Remove-Item -Recurse C:\`). Meanwhile, naive regex blocklists suffer from infuriating false positives on benign commit messages (`git commit -m "never run git push --force"`).
 
-ShadiBrain's Bash Firewall solves both problems with a **500-line zero-dependency shell-word lexer** that runs in **0.006 ms (p50) / 0.017 ms (p95)**.
+shadibrain's Bash Firewall solves both problems with a **500-line zero-dependency shell-word lexer** that runs in **0.006 ms (p50) / 0.017 ms (p95)**.
 
 ## How the Lexer Works
 

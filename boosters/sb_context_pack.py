@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ShadiBrain Booster: Zero-Token Pre-Spawn Context Packer (<100ms, 0 LLM tokens).
+"""shadibrain Booster: Zero-Token Pre-Spawn Context Packer (<100ms, 0 LLM tokens).
 
 Inspects a task brief + repo cwd and packs a compact <auto-context> block (<=1,200 chars):
   - Detected project test runner command
@@ -111,7 +111,7 @@ def pack_context(brief: str, cwd: Path, max_chars: int = MAX_PACK_CHARS) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="sb_context_pack.py", description="ShadiBrain pre-spawn context packer")
+    ap = argparse.ArgumentParser(prog="sb_context_pack.py", description="shadibrain pre-spawn context packer")
     ap.add_argument("--brief", required=True)
     ap.add_argument("--cwd", default=".")
     ap.add_argument("--max-chars", type=int, default=MAX_PACK_CHARS)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ShadiBrain Booster: Prompt-Cache Prefix Protector (0 tokens).
+"""shadibrain Booster: Prompt-Cache Prefix Protector (0 tokens).
 
 Runs SessionStart hooks twice back-to-back and verifies byte-for-byte determinism.
 Any non-deterministic drift (timestamps, random IDs, volatile counts) breaks Anthropic/LLM
@@ -59,7 +59,7 @@ def audit_prefix_stability(extra_hooks: list[list[str]] | None = None) -> dict[s
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="sb_cache_guard.py", description="ShadiBrain prompt-cache prefix protector")
+    ap = argparse.ArgumentParser(prog="sb_cache_guard.py", description="shadibrain prompt-cache prefix protector")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("audit", help="Verify SessionStart hooks are byte-for-byte deterministic")
     args = ap.parse_args(argv)

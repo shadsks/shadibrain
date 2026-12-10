@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ShadiBrain Booster: Zero-Token Prompt-to-Skill Dynamic Matcher.
+"""shadibrain Booster: Zero-Token Prompt-to-Skill Dynamic Matcher.
 
 Matches a user or subagent prompt against installed skill descriptions using
 lightweight token overlap + keyword scoring (0 LLM tokens, <15ms) so SubagentStart
@@ -65,7 +65,7 @@ def match_skills(prompt: str, skills: list[dict[str, str]], top_k: int = 4) -> l
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="sb_skill_match.py", description="ShadiBrain dynamic skill matcher")
+    ap = argparse.ArgumentParser(prog="sb_skill_match.py", description="shadibrain dynamic skill matcher")
     ap.add_argument("--prompt", required=True)
     ap.add_argument("--cwd", default=".")
     ap.add_argument("--top", type=int, default=4)
@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(hits, indent=2))
     elif args.worker:
         if hits:
-            lines = ["# ShadiBrain Matched Capabilities"] + [f"- {h['name']}: {h['desc']}" for h in hits]
+            lines = ["# shadibrain Matched Capabilities"] + [f"- {h['name']}: {h['desc']}" for h in hits]
             print("\n".join(lines))
     else:
         for h in hits:

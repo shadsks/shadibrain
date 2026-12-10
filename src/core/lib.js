@@ -1,4 +1,4 @@
-// ShadiBrain core primitives (Node stdlib only): atomic writes, O_EXCL lockfiles,
+// shadibrain core primitives (Node stdlib only): atomic writes, O_EXCL lockfiles,
 // cross-platform project detection, and 15-pattern DLP secret redaction.
 const fs = require("fs");
 const path = require("path");
@@ -144,7 +144,7 @@ const SECRET_RULES = [
 	},
 	{
 		id: "generic-secret-assign",
-		re: /\b([\w-]{0,40}(?:password|passwd|passphrase|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth(?:orization)?))(\s*[=:]\s*)(?!\[REDACTED\]|process\.env|os\.environ|\$\{?)["']?[^\s"',;]{4,}/gi,
+		re: /\b([\w-]{0,40}(?:password|passwd|passphrase|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth(?:orization)?))(\s*[=:]\s*)(?!\[REDACTED\]|Bearer\s+\[REDACTED\]|process\.env|os\.environ|\$\{?)["']?[^\s"',;]{4,}/gi,
 		to: "$1$2[REDACTED]",
 	},
 	{

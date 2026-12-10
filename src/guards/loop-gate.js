@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// ShadiBrain PostToolUse Runaway Loop Circuit Breaker hook wrapper.
+// shadibrain PostToolUse Runaway Loop Circuit Breaker hook wrapper.
 // Calls boosters/sb_loop_breaker.py with normalized tool error / edit state.
 // Warn at 3x identical errors; exit 2 (feedback block) at 4x identical errors or 5x edit thrash.
 

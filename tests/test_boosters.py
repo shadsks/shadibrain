@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for all ShadiBrain zero-token Python boosters and the stdio MCP server."""
+"""Unit tests for all shadibrain zero-token Python boosters and the stdio MCP server."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ import sb_skill_match
 import sb_symbol_index
 
 
-class TestShadiBrainBoosters(unittest.TestCase):
+class TestShadibrainBoosters(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.tmp_path = Path(self._tmp.name)

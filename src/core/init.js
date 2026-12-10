@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// ShadiBrain Interactive & Flag-Driven Claude Code Installer / Uninstaller.
+// shadibrain Interactive & Flag-Driven Claude Code Installer / Uninstaller.
 // Safely wires modular profiles (minimal | standard | full) and opt-in presets into
 // ~/.claude/settings.json (or $CLAUDE_CONFIG_DIR/settings.json) with automatic timestamped
 // backups, idempotent hook tagging, dry-run preview, and clean --uninstall rollback.
@@ -162,7 +162,7 @@ function buildHooksForProfile(cfg) {
 	return hooks;
 }
 
-function isShadiBrainHookGroup(group) {
+function isShadibrainHookGroup(group) {
 	return JSON.stringify(group || {})
 		.toLowerCase()
 		.includes(MARKER);
@@ -174,11 +174,11 @@ function mergeSettings(existing, cfg) {
 	);
 	if (!next.hooks || typeof next.hooks !== "object") next.hooks = {};
 
-	// Strip any previous ShadiBrain entries cleanly before adding current profile hooks
+	// Strip any previous shadibrain entries cleanly before adding current profile hooks
 	for (const event of Object.keys(next.hooks)) {
 		if (Array.isArray(next.hooks[event])) {
 			next.hooks[event] = next.hooks[event].filter(
-				(g) => !isShadiBrainHookGroup(g),
+				(g) => !isShadibrainHookGroup(g),
 			);
 			if (!next.hooks[event].length) delete next.hooks[event];
 		}
@@ -205,7 +205,7 @@ function mergeSettings(existing, cfg) {
 	return next;
 }
 
-function removeShadiBrainFromSettings(existing) {
+function removeShadibrainFromSettings(existing) {
 	const next = structuredClone(
 		existing && typeof existing === "object" ? existing : {},
 	);
@@ -213,7 +213,7 @@ function removeShadiBrainFromSettings(existing) {
 		for (const event of Object.keys(next.hooks)) {
 			if (Array.isArray(next.hooks[event])) {
 				next.hooks[event] = next.hooks[event].filter(
-					(g) => !isShadiBrainHookGroup(g),
+					(g) => !isShadibrainHookGroup(g),
 				);
 				if (!next.hooks[event].length) delete next.hooks[event];
 			}
@@ -274,7 +274,7 @@ async function runWizard(opts = {}) {
 		const existing = JSON.parse(
 			fs.readFileSync(settingsFile, "utf8").replace(/^\uFEFF/, ""),
 		);
-		const cleaned = removeShadiBrainFromSettings(existing);
+		const cleaned = removeShadibrainFromSettings(existing);
 		if (!dryRun) {
 			const backup = `${settingsFile}.shadibrain-backup-${Date.now()}.json`;
 			fs.copyFileSync(settingsFile, backup);
@@ -284,7 +284,7 @@ async function runWizard(opts = {}) {
 				changed: true,
 				settingsFile,
 				backup,
-				message: `ShadiBrain hooks & MCP removed from ${settingsFile} (backup: ${backup}).`,
+				message: `shadibrain hooks & MCP removed from ${settingsFile} (backup: ${backup}).`,
 			};
 		}
 		return {
@@ -305,7 +305,7 @@ async function runWizard(opts = {}) {
 			output: process.stdout,
 		});
 		try {
-			console.log("\nShadiBrain Setup Wizard (Claude Code)");
+			console.log("\nshadibrain Setup Wizard (Claude Code)");
 			console.log(
 				"------------------------------------------------------------",
 			);
@@ -393,7 +393,7 @@ async function runWizard(opts = {}) {
 module.exports = {
 	buildHooksForProfile,
 	mergeSettings,
-	removeShadiBrainFromSettings,
+	removeShadibrainFromSettings,
 	parsePresets,
 	runWizard,
 };

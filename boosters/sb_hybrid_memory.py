@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ShadiBrain Booster: Local Hybrid BM25 + Semantic RRF + Temporal-Decay Memory Engine (0 tokens).
+"""shadibrain Booster: Local Hybrid BM25 + Semantic RRF + Temporal-Decay Memory Engine (0 tokens).
 
 Indexes Markdown knowledge directories (project docs/, ADRs, optional Obsidian vault) into
 runtime/memory.sqlite using SQLite FTS5 BM25 + deterministic 128-dim blake2b subword vectors.
@@ -185,7 +185,7 @@ def default_sources(cwd: Path) -> list[tuple[str, Path]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="sb_hybrid_memory.py", description="ShadiBrain hybrid BM25 + vector RRF memory")
+    ap = argparse.ArgumentParser(prog="sb_hybrid_memory.py", description="shadibrain hybrid BM25 + vector RRF memory")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_idx = sub.add_parser("index")

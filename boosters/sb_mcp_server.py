@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ShadiBrain Zero-Token Local Stdio MCP Server (Pure Python 3.11+ stdlib).
+"""shadibrain Zero-Token Local Stdio MCP Server (Pure Python 3.11+ stdlib).
 
 Exposes 2 ultra-compact tools (~220 tokens total schema overhead) over JSON-RPC 2.0 stdio:
   - shadibrain_list : list all 8 zero-token boosters and their subcommands
@@ -22,13 +22,13 @@ SERVER_INFO = {"name": "shadibrain-boosters", "version": "1.0.0"}
 TOOLS = [
     {
         "name": "shadibrain_list",
-        "description": "List all ShadiBrain zero-token local boosters and subcommands.",
+        "description": "List all shadibrain zero-token local boosters and subcommands.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "shadibrain_run",
         "description": (
-            "Run a ShadiBrain zero-token local booster (0 LLM tokens, CPU-only). "
+            "Run a shadibrain zero-token local booster (0 LLM tokens, CPU-only). "
             "Commands: index, query, blast, pack, contracts, memory, loop, cache-audit, skills."
         ),
         "inputSchema": {
@@ -67,9 +67,9 @@ def _run_boost(cmd: str, args: list[str] | None = None, cwd: str | None = None) 
             combined = combined[: MAX_OUT_CHARS - 20].rstrip() + "\n...(truncated)"
         return r.returncode == 0, combined or f"(exit {r.returncode})"
     except subprocess.TimeoutExpired:
-        return False, "ShadiBrain booster timed out after 20s"
+        return False, "shadibrain booster timed out after 20s"
     except (OSError, subprocess.SubprocessError) as exc:
-        return False, f"ShadiBrain booster error: {exc}"
+        return False, f"shadibrain booster error: {exc}"
 
 
 def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:

@@ -1,8 +1,8 @@
 # Architecture Deep Dive
 
-ShadiBrain is built around one thesis: **stop asking an LLM to obey critical engineering invariants in prose when you can enforce them deterministically in <1ms of local code.**
+shadibrain is built around one thesis: **stop asking an LLM to obey critical engineering invariants in prose when you can enforce them deterministically in <1ms of local code.**
 
-![ShadiBrain Architecture](../assets/architecture.svg)
+![shadibrain Architecture](../assets/architecture.svg)
 
 ## 1. Why Deterministic Hooks Beat Prompt Hope
 
@@ -12,7 +12,7 @@ Most coding-agent setups accumulate massive `CLAUDE.md` and `rules/*.md` files f
 2. **Every-turn token tax**: Unconditional markdown files and bloated MCP tool schemas eat 4,000 to 15,000+ input tokens on every session start and every subagent spawn.
 3. **Cache invalidation**: Unchecked hooks that inject timestamps, dynamic counts, or volatile state at `SessionStart` silently bust prompt-cache prefixes, multiplying API cost by 5x to 10x.
 
-ShadiBrain replaces prose hope with three deterministic planes:
+shadibrain replaces prose hope with three deterministic planes:
 
 - **Context & Budget Plane** (`src/core/budget.js`, `src/core/skill-router.js`, `boosters/sb_cache_guard.py`): Audits exact unconditional character/token injection, caps hook output below Claude Code's 10,000-char truncation ceiling (`9,500` chars), and verifies byte-for-byte SessionStart determinism.
 - **Deterministic Guard Plane** (`src/guards/`): Enforces safety, DLP, lint, loop-breaking, and verification directly on Claude Code lifecycle hooks (`UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `SubagentStop`).
@@ -20,7 +20,7 @@ ShadiBrain replaces prose hope with three deterministic planes:
 
 ## 2. Fail-Open Hooks, Fail-Closed Safety Rules
 
-A harness that breaks your workflow gets uninstalled on day one. ShadiBrain separates **transport errors** from **policy decisions**:
+A harness that breaks your workflow gets uninstalled on day one. shadibrain separates **transport errors** from **policy decisions**:
 
 - **Transport / harness errors fail open**: If Claude Code sends malformed JSON, empty stdin, or times out (>1,500 ms), hooks log a diagnostic line to `stderr`, exit `0`, and allow the call so your terminal is never deadlocked.
 - **Safety parser limits fail closed**: Inside `bash-guard.js`, if a shell command nests subshells (`sh -c "bash -c ..."`) deeper than `MAX_DEPTH = 8`, the parser throws `TooDeep` and returns `permissionDecision: "deny"` rather than blindly skipping uninspected code.
@@ -30,7 +30,7 @@ A harness that breaks your workflow gets uninstalled on day one. ShadiBrain sepa
 
 Modern LLM APIs cache long prompt prefixes when leading bytes match identically across turns. If a `SessionStart` hook prints `Current time: 11:14:22` or an unstabilized file list, every subsequent turn pays full cache-write rates instead of discounted cache-read rates.
 
-ShadiBrain enforces cache hygiene in two ways:
+shadibrain enforces cache hygiene in two ways:
 1. `skill-router.js` emits constant, byte-deterministic text on `SessionStart`.
 2. `shadibrain doctor` and `shadibrain boost cache-audit` execute SessionStart hooks twice back-to-back and assert `stdout_run_1 === stdout_run_2`.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// ShadiBrain PostToolUse Lint & Secret Dispatcher.
+// shadibrain PostToolUse Lint & Secret Dispatcher.
 // Runs bounded, zero-noise checks after file edits:
 //   - Built-in 14-rule DLP secret scanner (zero external dependencies)
 //   - Optional Ruff (.py), Biome (.js/.ts/.tsx/.json/.css), and Gitleaks when present on PATH

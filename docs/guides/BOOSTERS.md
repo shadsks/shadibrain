@@ -2,7 +2,7 @@
 
 Every time a coding agent runs broad recursive greps or reads 15 full files to find callers, check types, or understand repo state, it burns tens of thousands of cloud input tokens and multiple round-trip seconds.
 
-ShadiBrain ships **8 deterministic, CPU-only Python 3.11+ stdlib engines** (zero pip dependencies) that answer those exact questions locally in **~80 to 125 ms** at **0 LLM tokens**.
+shadibrain ships **8 deterministic, CPU-only Python 3.11+ stdlib engines** (zero pip dependencies) that answer those exact questions locally in **~80 to 125 ms** at **0 LLM tokens**.
 
 ## The 8 Engines at a Glance
 

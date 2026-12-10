@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ShadiBrain Booster: AST Reverse-Dependency, Git Co-Change Blast Radius & Test Slicer (0 tokens).
+"""shadibrain Booster: AST Reverse-Dependency, Git Co-Change Blast Radius & Test Slicer (0 tokens).
 
 Combines three deterministic signals in <100ms:
   1. Syntactic reverse-dependency graph (Python AST + JS/TS/Rust/Go imports) -> 1-hop & 2-hop impacted files.
@@ -180,7 +180,7 @@ def compute_blast(root: Path, targets: list[str]) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="sb_blast_radius.py", description="ShadiBrain AST + git co-change blast radius")
+    ap = argparse.ArgumentParser(prog="sb_blast_radius.py", description="shadibrain AST + git co-change blast radius")
     ap.add_argument("files", nargs="*")
     ap.add_argument("--cwd", default=".")
     ap.add_argument("--json", action="store_true", dest="as_json")

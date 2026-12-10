@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
-// ShadiBrain Context-Injection Budget Auditor.
+// shadibrain Context-Injection Budget Auditor.
 // Measures every byte loaded unconditionally at Claude Code session start:
 //   - CLAUDE.md + recursive @import chain (max 4 hops)
 //   - Unconditional rules in ~/.claude/rules/*.md (files without path-scoped frontmatter)
 //   - AGENTS.md, user command names, agent frontmatter descriptions, installed plugin counts
-//   - Active ShadiBrain SessionStart hook outputs
+//   - Active shadibrain SessionStart hook outputs
 // Estimates tokens (~4 chars/token) and checks against configurable warn/fail budgets.
 
 const fs = require("fs");
@@ -186,7 +186,7 @@ function measure(opts = {}) {
 
 function formatReport(m) {
 	const lines = [
-		`ShadiBrain Context Budget Audit (${m.status.toUpperCase()})`,
+		`shadibrain Context Budget Audit (${m.status.toUpperCase()})`,
 		`Config Dir: ${m.claudeDir}`,
 		"------------------------------------------------------------",
 		`CLAUDE.md @import chain : ${String(m.claudeMdChainTotal).padStart(7)} chars (${m.claudeMdChain.length} files)`,

@@ -1,8 +1,8 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "https://raw.githubusercontent.com/shadsks/shadibrain/main/shadibrain.schema.json",
-	"title": "ShadiBrain Configuration",
-	"description": "Configuration schema for ShadiBrain deterministic hooks, token budgets, zero-token boosters, and opt-in presets.",
+	"title": "shadibrain Configuration",
+	"description": "Configuration schema for shadibrain deterministic hooks, token budgets, zero-token boosters, and opt-in presets.",
 	"type": "object",
 	"properties": {
 		"$schema": {

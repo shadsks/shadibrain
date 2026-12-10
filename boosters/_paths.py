@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shared portable path resolution for ShadiBrain zero-token boosters (Python stdlib only)."""
+"""Shared portable path resolution for shadibrain zero-token boosters (Python stdlib only)."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// ShadiBrain Blind Rule-Adherence Statistical Grader (zero external deps).
+// shadibrain Blind Rule-Adherence Statistical Grader (zero external deps).
 // Usage: node bench/grade.js <dir> [--seed N] [--reveal] [--cases path] [--json]
 // <dir> holds two variant folders containing <caseId>.txt (or <caseId>__<run>.txt).
 // Runs regex/count checks from cases.json, blind-labels variants X/Y with a seeded
@@ -214,7 +214,7 @@ function gradeDir(dir, def, seed) {
 
 function formatReport(res, reveal = false) {
 	const lines = [
-		`ShadiBrain Blind Grader | seed=${res.seed} | pairs=${res.pairCount} | decisive=${res.decisive}`,
+		`shadibrain Blind Grader | seed=${res.seed} | pairs=${res.pairCount} | decisive=${res.decisive}`,
 		`Wins: X=${res.wins.X}, Y=${res.wins.Y}, tie=${res.wins.tie} | exact sign-test p=${res.pValue} (${res.significant ? "SIGNIFICANT p<0.05" : "not significant"})`,
 	];
 	if (reveal) lines.push(`Key: X=${res.labels.X}, Y=${res.labels.Y}`);

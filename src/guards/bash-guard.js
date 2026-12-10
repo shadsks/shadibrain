@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// ShadiBrain PreToolUse Bash/PowerShell Firewall.
+// shadibrain PreToolUse Bash/PowerShell Firewall.
 // Full shell-word lexer (quotes, escapes, ; && || | & newline, $( ), backticks, heredocs,
 // ANSI-C $'...', wrapper unwrapping for sudo/env -S/npx/xargs/docker exec/kubectl exec,
 // and recursive sh -c / bash -c / pwsh -Command / cmd /c / eval inspection).

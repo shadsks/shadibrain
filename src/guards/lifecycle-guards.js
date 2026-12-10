@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// ShadiBrain Lifecycle Guards (PreToolUse / UserPromptSubmit / SubagentStop).
+// shadibrain Lifecycle Guards (PreToolUse / UserPromptSubmit / SubagentStop).
 // Commands:
 //   prompt        UserPromptSubmit  -> Go-Gate state update + optional Design Anti-Slop hint
 //   write-guard   PreToolUse Write|Edit|MultiEdit -> DLP secret write blocker + optional preset gates (design-unslop, no-em-dash)

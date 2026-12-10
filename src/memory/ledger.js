@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// ShadiBrain Per-Project Cross-Session Task Ledger.
+// shadibrain Per-Project Cross-Session Task Ledger.
 // Stores structured task status per project with atomic lockfiles, DLP redaction,
 // and bounded SessionStart injection (<=1,500 chars by default) so context never explodes.
 // Usage:
@@ -50,7 +50,7 @@ function upsertEntry(cwd, id, status, summary, cfg) {
 		if (fs.existsSync(file)) {
 			lines = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
 		} else {
-			lines = [`# ShadiBrain Task Ledger: ${projectName(cwd)}`];
+			lines = [`# shadibrain Task Ledger: ${projectName(cwd)}`];
 		}
 		const idx = lines.findIndex((l) => l.includes(` ${safeId}:`));
 		if (idx >= 0) lines[idx] = row;

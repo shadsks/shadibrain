@@ -1,56 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420" role="img" aria-label="ShadiBrain Deterministic Architecture Diagram">
-  <rect width="920" height="420" rx="6" fill="#F6F4EF" stroke="#D5CFC2" stroke-width="1.5"/>
-  <text x="32" y="38" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="18" font-weight="700" fill="#17191C">ShadiBrain Execution Pipeline (Claude Code Native Hooks + Zero-Token Local Layer)</text>
-  <text x="32" y="58" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#525760">Every boundary enforces deterministic code before cloud LLM tokens are spent or side effects touch disk.</text>
-  <line x1="32" y1="70" x2="888" y2="70" stroke="#D5CFC2" stroke-width="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420" role="img" aria-label="shadibrain deterministic execution pipeline">
+  <rect width="920" height="420" rx="6" fill="#EDE4DC" stroke="#C7B8AC" stroke-width="1.5"/>
+  <text x="32" y="38" font-family="'Newsreader', Georgia, serif" font-size="21" font-weight="700" fill="#1A1716">shadibrain execution pipeline (claude code hooks + zero-token local plane)</text>
+  <text x="32" y="58" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">Every boundary enforces deterministic code before cloud LLM tokens are spent or side effects touch disk.</text>
+  <line x1="32" y1="70" x2="888" y2="70" stroke="#C7B8AC" stroke-width="1"/>
 
-  <!-- Layer 1: Claude Code Host -->
-  <rect x="32" y="88" width="856" height="58" rx="4" fill="#17191C"/>
-  <text x="52" y="114" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="14" font-weight="700" fill="#F6F4EF">Claude Code Runtime (Host Agent)</text>
-  <text x="52" y="134" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#B8B3A8">SessionStart   |   UserPromptSubmit   |   PreToolUse   |   PostToolUse   |   SubagentStop   |   MCP Stdio</text>
+  <rect x="32" y="88" width="856" height="58" rx="4" fill="#1A1716"/>
+  <text x="52" y="114" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="14" font-weight="700" fill="#EDE4DC">Claude Code Runtime (Host Agent)</text>
+  <text x="52" y="134" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#C7B8AC">SessionStart   |   UserPromptSubmit   |   PreToolUse   |   PostToolUse   |   SubagentStop   |   MCP Stdio</text>
 
-  <!-- Connector Arrows -->
-  <g stroke="#525760" stroke-width="1.5" fill="none">
-    <line x1="150" y1="146" x2="150" y2="174"/>
+  <g stroke="#5C514B" stroke-width="1.5" fill="none">
+    <line x1="166" y1="146" x2="166" y2="174"/>
     <line x1="460" y1="146" x2="460" y2="174"/>
-    <line x1="770" y1="146" x2="770" y2="174"/>
+    <line x1="754" y1="146" x2="754" y2="174"/>
   </g>
-  <g fill="#525760">
-    <polygon points="145,172 155,172 150,180"/>
+  <g fill="#5C514B">
+    <polygon points="161,172 171,172 166,180"/>
     <polygon points="455,172 465,172 460,180"/>
-    <polygon points="765,172 775,172 770,180"/>
+    <polygon points="749,172 759,172 754,180"/>
   </g>
 
-  <!-- Layer 2: Three Core Columns -->
-  <!-- Column A: Context & Budget Plane -->
-  <rect x="32" y="182" width="268" height="142" rx="4" fill="#ECE8DF" stroke="#D5CFC2" stroke-width="1"/>
-  <text x="48" y="206" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" font-weight="600" fill="#1E6B52">1. CONTEXT &amp; BUDGET PLANE</text>
-  <text x="48" y="228" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="700" fill="#17191C">Deterministic SessionStart</text>
-  <text x="48" y="248" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- skill-router.js (&lt;=9.5k cap)</text>
-  <text x="48" y="266" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- budget.js (import chain audit)</text>
-  <text x="48" y="284" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- ledger.js (&lt;=1.5k task memory)</text>
-  <text x="48" y="302" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- cache-guard (byte-stable diff)</text>
+  <rect x="32" y="182" width="268" height="142" rx="4" fill="#E2D6CC" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="48" y="206" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#495D3E">1. CONTEXT &amp; BUDGET PLANE</text>
+  <text x="48" y="228" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="700" fill="#1A1716">Deterministic SessionStart</text>
+  <text x="48" y="248" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- skill-router.js (&lt;=9.5k cap)</text>
+  <text x="48" y="266" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- budget.js (import chain audit)</text>
+  <text x="48" y="284" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- ledger.js (&lt;=1.5k task memory)</text>
+  <text x="48" y="302" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- cache-guard (byte-stable diff)</text>
 
-  <!-- Column B: Deterministic Firewall Plane -->
-  <rect x="326" y="182" width="268" height="142" rx="4" fill="#ECE8DF" stroke="#D5CFC2" stroke-width="1"/>
-  <text x="342" y="206" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" font-weight="600" fill="#C84B31">2. DETERMINISTIC GUARD PLANE</text>
-  <text x="342" y="228" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="700" fill="#17191C">PreToolUse &amp; PostToolUse</text>
-  <text x="342" y="248" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- bash-guard.js (POSIX/PS lexer)</text>
-  <text x="342" y="266" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- DLP write blocker (15 rules)</text>
-  <text x="342" y="284" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- lint-gate.js (Ruff/Biome/DLP)</text>
-  <text x="342" y="302" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- loop-breaker + verify-stop</text>
+  <rect x="326" y="182" width="268" height="142" rx="4" fill="#E2D6CC" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="342" y="206" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#9E4F46">2. DETERMINISTIC GUARD PLANE</text>
+  <text x="342" y="228" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="700" fill="#1A1716">PreToolUse &amp; PostToolUse</text>
+  <text x="342" y="248" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- bash-guard.js (389k cmds/s)</text>
+  <text x="342" y="266" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- DLP write blocker (153 MB/s)</text>
+  <text x="342" y="284" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- lint-gate.js (Ruff/Biome/DLP)</text>
+  <text x="342" y="302" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- loop-breaker + verify-stop</text>
 
-  <!-- Column C: Zero-Token Booster Plane -->
-  <rect x="620" y="182" width="268" height="142" rx="4" fill="#ECE8DF" stroke="#D5CFC2" stroke-width="1"/>
-  <text x="636" y="206" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" font-weight="600" fill="#17191C">3. ZERO-TOKEN BOOSTER MCP</text>
-  <text x="636" y="228" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="700" fill="#17191C">Python 3.11+ Stdlib (~220 tok)</text>
-  <text x="636" y="248" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- SQLite FTS5 symbol index</text>
-  <text x="636" y="266" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- AST + git blast radius slicer</text>
-  <text x="636" y="284" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- Pre-spawn context packer</text>
-  <text x="636" y="302" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3B3F46">- Contract oracle &amp; RRF memory</text>
+  <rect x="620" y="182" width="268" height="142" rx="4" fill="#E2D6CC" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="636" y="206" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" font-weight="600" fill="#1A1716">3. ZERO-TOKEN BOOSTER MCP</text>
+  <text x="636" y="228" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="700" fill="#1A1716">Python 3.11+ Stdlib (206 tok)</text>
+  <text x="636" y="248" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- FTS5 symbol index (0.58ms)</text>
+  <text x="636" y="266" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- AST + git blast radius slicer</text>
+  <text x="636" y="284" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- Pre-spawn context packer</text>
+  <text x="636" y="302" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#3D3530">- Contract oracle &amp; RRF memory</text>
 
-  <!-- Layer 3: Config & Opt-in Presets Bar -->
-  <rect x="32" y="344" width="856" height="54" rx="4" fill="#F6F4EF" stroke="#17191C" stroke-width="1"/>
-  <text x="48" y="366" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="700" fill="#17191C">Modular Profiles &amp; Opt-In Presets (shadibrain.config.json)</text>
-  <text x="48" y="385" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#525760">Profiles: minimal | standard | full     |     Opt-In Presets (OFF by default): design-unslop, concise-ste, obsidian-vault</text>
+  <rect x="32" y="344" width="856" height="54" rx="4" fill="#EDE4DC" stroke="#1A1716" stroke-width="1"/>
+  <text x="48" y="366" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="700" fill="#1A1716">modular profiles &amp; opt-in presets (shadibrain.config.json)</text>
+  <text x="48" y="385" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">Profiles: minimal | standard | full     |     Opt-In Presets (OFF by default): design-unslop, concise-ste, obsidian-vault</text>
 </svg>

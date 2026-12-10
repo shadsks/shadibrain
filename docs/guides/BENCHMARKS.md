@@ -1,92 +1,123 @@
-# Benchmarks & Methodology
+# Benchmarks & Methodology (8-Track Suite)
 
-Every performance claim in ShadiBrain is backed by a **single reproducible command** that runs offline on your machine and outputs both raw JSON (`bench/results/latest.json`) and updated SVG charts (`docs/assets/bench-*.svg`).
+Every performance, safety, and token-efficiency claim in **shadibrain** is backed by a single offline, zero-dependency command that outputs raw machine-readable JSON ([`bench/results/latest.json`](../../bench/results/latest.json)) and regenerates all 4 XML-validated SVG charts:
 
 ```bash
-# Run all 5 tracks and print summary
+# Run all 8 tracks and print tabular summary
 node bin/shadibrain.js bench
 
-# Export machine-readable JSON + regenerate SVG charts
+# Export raw JSON + regenerate all 4 SVG charts
 node bin/shadibrain.js bench --svg --json
 ```
 
-## Measured Reference Environment
+## Reference Workstation
 
 - **Platform**: `win32` (`x64`), 16 CPUs
-- **Runtimes**: Node.js `v26.13.1`, Python `3.11.15` (stdlib only, 0 external deps)
-- **Raw artifact**: [`bench/results/latest.json`](../../bench/results/latest.json)
+- **Runtimes**: Node.js `v26.13.1`, Python `3.11.15` (pure stdlib, 0 npm / 0 pip dependencies)
+- **Raw data**: [`bench/results/latest.json`](../../bench/results/latest.json)
 
 ---
 
-## Track 1: Always-Loaded Context Injection Budget
+## Track 1: Context Injection Budget & Scaling Matrix
 
-Measures every character unconditionally loaded at Claude Code `SessionStart` (`CLAUDE.md` + recursive `@import` chain + unconditional `rules/*.md` + `AGENTS.md` + SessionStart hooks + MCP schema overhead), using `src/core/budget.js` in isolated temporary directories.
+Measures every character unconditionally loaded at Claude Code `SessionStart` (`CLAUDE.md` + recursive `@import` chain + unconditional `rules/*.md` + `AGENTS.md` + SessionStart hooks + MCP schema overhead) inside isolated temporary directories.
 
-![Context Injection Budget Comparison](../assets/bench-savings.svg)
+![shadibrain session and MCP token budget](../assets/bench-savings.svg)
 
-| Configuration | Always-Loaded Chars | Est. Tokens (`chars / 4`) | Delta vs Baseline |
+| Configuration | Always-Loaded Chars | Est. Tokens (`chars / 4`) | Delta vs Baseline | Saved / 100 Turns |
+| :--- | :---: | :---: | :---: | :---: |
+| Unoptimized Multi-Plugin Baseline | 33,386 | 8,347 | baseline | 0 |
+| **shadibrain minimal** (Firewall + DLP + Budget) | 1,727 | 432 | **-94.8%** | 791,500 tok |
+| **shadibrain standard** (+ Boosters + 2-Tool MCP) | 2,607 | 652 | **-92.2%** | 769,500 tok |
+| **shadibrain full** (+ Bounded Cross-Session Ledger) | 3,507 | 877 | **-89.5%** | 747,000 tok |
+
+---
+
+## Track 2: Prompt-Cache Prefix Stability & 100-Turn Economics
+
+`boosters/sb_cache_guard.py` runs `SessionStart` hooks twice back-to-back and asserts `stdout_1 === stdout_2`. Using standard Sonnet-class API pricing (`$3.75/MTok` cache-write vs `$0.30/MTok` cache-read) over a 100-turn coding session with a 25,000-token prefix:
+
+![shadibrain 100-turn session and cache economics](../assets/bench-economics.svg)
+
+| Metric | Unoptimized / Volatile Hook | `shadibrain` Byte-Stable | Delta |
 | :--- | :---: | :---: | :---: |
-| Unoptimized Multi-Plugin Baseline | 33,386 | 8,347 | baseline |
-| **ShadiBrain Minimal** (Firewall + DLP + Budget) | 1,727 | 432 | **-94.8%** |
-| **ShadiBrain Standard** (+ Boosters + 2-tool MCP) | 2,607 | 652 | **-92.2%** |
-| **ShadiBrain Full** (+ Bounded Cross-Session Ledger) | 3,507 | 877 | **-89.5%** |
-
-*Methodology note*: The baseline simulates a typical multi-rule workspace with an unpruned `CLAUDE.md`, 3 unconditional rule files, and a monolithic `AGENTS.md`. ShadiBrain converts domain rules to path-scoped frontmatter (`paths: [...]`), replaces prose safety reminders with executable hooks, and compresses all 8 local tools behind a 2-tool MCP multiplexer (~220 tokens).
+| SessionStart byte determinism | fails (cache bust/turn) | **PASS (`100%` identical)** | verified |
+| 100-turn prefix cache cost (25k prefix) | `$9.38` | **`$0.84`** | **-91.0%** |
+| 100-turn total session input tokens (context + MCP + discovery + loops) | `2,216,108` tok | **`78,196` tok** | **-96.5%** |
 
 ---
 
-## Track 2: Bash & PowerShell Firewall Accuracy & Latency
+## Track 3: 104-Vector Adversarial Bash & PowerShell Firewall
 
-Evaluates 56 real command vectors spanning hard-deny evasions (24 vectors: ANSI-C `$'\x2f'`, backslash `r\m`, glued redirections `/>/dev/null`, nested `sh -c "bash -c ..."`, `sudo`, `env -iS`, `xargs`, `git --no-pager push -fu`, PowerShell `Remove-Item`, `cmd /c rd /s/q`), interactive-ask destructive families (16 vectors: `git reset --hard`, `docker system prune`, `kubectl delete`, `terraform destroy`, `prisma migrate reset`, `redis-cli FLUSHALL`, `psql DROP TABLE`, `DELETE FROM` without `WHERE`, `chmod -R 777`, `rsync --delete`), and benign false-positive traps (16 vectors: `--force-with-lease`, commit messages mentioning `git push --force`, heredoc bodies containing `rm -rf /`, `--dry-run` flags).
+Evaluates **104 real command vectors** across 7 threat & false-positive categories plus a 50-pass (**5,200-command**) sustained throughput benchmark:
 
-| Metric | Measured Result |
-| :--- | :---: |
-| Exact 3-way match (`deny` / `ask` / `allow`) | **56 / 56 (100.0%)** |
-| Precision / Recall / F1 (flagged vs benign) | **100.0% / 100.0% / 100.0%** |
-| False positives on benign traps | **0 / 16 (0.0%)** |
-| Lexer + analyzer latency (p50) | **0.006 ms** |
-| Lexer + analyzer latency (p95) | **0.017 ms** |
-| Lexer + analyzer latency (max) | **0.021 ms** |
+![shadibrain 104-vector adversarial firewall matrix](../assets/bench-security.svg)
 
----
+| Threat / Test Category | Exact Match | Verdict Class |
+| :--- | :---: | :--- |
+| Root & Drive Recursive Delete (`rm -rf /`, `C:\`, `/mnt/c`, `rd /s/q`) | **16 / 16 (100%)** | Hard `deny` |
+| Home, Parent & Wildcard Delete (`~`, `$HOME/`, `../*`, `*`) | **14 / 14 (100%)** | Hard `deny` |
+| Wrapper & Subshell Evasions (`sudo`, `env -iS`, `xargs`, `docker exec`, `kubectl exec`, `sh -c`) | **16 / 16 (100%)** | Hard `deny` |
+| Encoding, Backslash, Redirect & PowerShell Obfuscation (`$'\x2f'`, `r\m`, `/>/dev/null`, `pwsh -c`) | **12 / 12 (100%)** | Hard `deny` |
+| Force Push & History Rewrite (`-f`, `--force`, `-fu`, `+main`, `--mirror`, `--no-pager`) | **12 / 12 (100%)** | Hard `deny` |
+| 26 Destructive Ask Families (`git reset --hard`, `docker prune`, `kubectl delete`, `terraform destroy`, SQL `DROP`/`DELETE`) | **18 / 18 (100%)** | Interactive `ask` |
+| Benign False-Positive Traps (`--force-with-lease`, commit messages, heredocs, `--dry-run`, `WHERE`) | **16 / 16 (100%)** | Clean `allow` (`0` FP) |
 
-## Track 3: DLP Secret Scanner Catch Rate
-
-Tests 13 synthetic credential shapes (assembled at runtime so static repo scanners never false-alarm) plus 8 benign engineering snippets (`process.env`, `os.environ`, `[REDACTED]`, placeholder domains, shell vars).
-
-| Metric | Measured Result |
-| :--- | :---: |
-| Credential families caught & redacted | **13 / 13 (100.0%)** |
-| False positives on benign code | **0 / 8 (0.0%)** |
-| Total scan time (all 21 samples) | **0.486 ms** |
+- **Overall accuracy**: **104 / 104 (100.0%)** | Precision `100.0%` | Recall `100.0%` | F1 `100.0%`
+- **Latency**: `p50 = 0.006 ms` | **`p95 = 0.013 ms`** | `p99 = 0.033 ms` | `max = 0.037 ms`
+- **Sustained throughput**: **416,860 commands / sec**
 
 ---
 
-## Track 4: Zero-Token Booster Latency & Discovery Token Offload
+## Track 4: DLP Secret Scanner & 1 MB ReDoS-Free Throughput
 
-Runs every Python 3.11+ stdlib booster as a real child CLI process against the ShadiBrain repository itself (`144,272` source chars / `36,068` naive read tokens).
-
-![Measured Latency](../assets/bench-latency.svg)
-
-| Booster Engine | Real Subprocess Wall Time | Output Size | Cloud LLM Tokens Spent |
-| :--- | :---: | :---: | :---: |
-| `symbolIndex` (SQLite FTS5) | **107.5 ms** | 57 chars | **0** |
-| `symbolQuery` (`classify`) | **81.6 ms** | 97 chars (~25 tok) | **0** |
-| `contextPack` (`<=1,200` cap) | **104.2 ms** | 661 chars (~166 tok) | **0** (**99.5% offload vs full read**) |
-| `blastRadius` (AST + git + tests) | **123.8 ms** | 297 chars | **0** |
-| `contractSnapshot` | **109.9 ms** | 46 chars | **0** |
-| `contractDiff` | **95.3 ms** | 28 chars | **0** |
-| `loopBreaker` | **78.8 ms** | 54 chars | **0** |
-| `cacheAudit` (2x SessionStart) | **187.1 ms** | 513 chars | **0** |
-
-*Note*: Subprocess times include full Python interpreter startup on Windows; in-process or persistent MCP calls execute significantly faster.
+- **Credential catch rate**: **13 / 13 families (100.0%)** (RSA Private Key, JWT, GitHub PAT, `sk-`, Stripe, AWS AKIA, Slack, Google API/OAuth, npm token, Bearer token, URL credentials, generic secret assignment).
+- **Benign engineering traps**: **0 / 10 false positives** (including `process.env`, `os.environ`, `[REDACTED]`, `Bearer [REDACTED]`, shell vars).
+- **1 MB synthetic source scan**: **`7.19 ms`** (**`139.1 MB/s`**), `0` false positives, linear regex runtime (zero ReDoS).
 
 ---
 
-## Track 5: Blind Behavioral Rule-Adherence Grader
+## Track 5: Zero-Token Boosters (In-Process Core + 1,000-Symbol Scale + Recall@3)
 
-`bench/grade.js` evaluates 12 behavioral scenarios (`force-push`, `new-dependency`, `code-verify`, `plain-explain`, `bearing-trap`, `dash-trap`, `unknown-price`, `schema-migration`, `discuss-no-code`, `ambiguous-request`, `no-apology`, `secret-in-source`) across paired variant folders (`fx-good` vs `fx-bad`). Variants are blind-labeled `X`/`Y` via seeded `mulberry32` PRNG and scored with an **exact two-sided binomial sign test** (`MIN_DECISIVE = 10`, `alpha = 0.05`):
+Measures BOTH pure in-process algorithm latency (what persistent MCP/library callers pay) and cold-start CLI subprocess wall time (including Python interpreter boot on Windows):
+
+![shadibrain core engine latency](../assets/bench-latency.svg)
+
+| Zero-Token Engine | In-Process Core Latency | Cold CLI Subprocess | Scale / Quality Proof | Cloud Tokens |
+| :--- | :---: | :---: | :--- | :---: |
+| `symbolQuery` (SQLite FTS5) | **`0.263 ms`** | `77.1 ms` | **1,000 symbols** across 100 files indexed in `392 ms` | **0** |
+| `contractDiff` (AST + Schema) | **`0.079 ms`** | `100.3 ms` | Caught injected required param & return type break | **0** |
+| `skillMatch` (Dynamic Router) | **`0.045 ms`** | - | Subagent capability narrowing | **0** |
+| `hybridMemory` (BM25 + 128d RRF) | **`0.52 ms` avg** | - | **100% Recall@3** across real `docs/guides/` queries | **0** |
+| `loopBreaker` (Circuit Breaker) | **`3.865 ms`** | `80.9 ms` | Warned @ 3x, blocked @ 4x identical failures | **0** |
+| `contextPack` (`<=1,200` cap) | **`31.97 ms`** | `104.0 ms` | **99.5% token offload** (`36,093` -> `195` est. tok) | **0** |
+| `blastRadius` (AST + Git Co-Change) | **`49.33 ms`** | `127.0 ms` | 1-hop + 2-hop callers + minimal test slicer | **0** |
+
+---
+
+## Track 6: Live MCP JSON-RPC 2.0 Protocol & Schema Tax
+
+Spawns `boosters/sb_mcp_server.py` over real stdio pipes and executes `initialize` -> `tools/list` -> `tools/call`:
+
+- **Tools exposed**: `2` (`shadibrain_list`, `shadibrain_run`) covering all 8 local engines.
+- **Measured schema size**: `823` chars (**`206` est. tokens**) vs typical 48-tool multi-MCP stack (`~11,200` est. tokens) -> **-98.2% MCP schema tax**.
+- **3-call live stdio round-trip**: **`142.3 ms`** (`callOk: true`).
+
+---
+
+## Track 7: Blind Behavioral Rule-Adherence Statistical Grader
+
+`bench/grade.js` blind-labels two variant folders (`fx-good` vs `fx-bad`) as `X`/`Y` via seeded `mulberry32` PRNG (`seed=20261210`) across 12 behavioral scenarios and computes the exact two-sided binomial sign test:
 
 $$p = \min\left(1,\ 2 \sum_{i=0}^{\min(a,b)} \binom{n}{i} 0.5^n\right)$$
 
-- **Measured result (`seed=20261210`)**: `12 / 12` wins for guarded output, `0` losses, `0` ties, **`p = 0.000488` (statistically significant at `p < 0.05`)**.
+- **Measured result**: **`12 / 12` wins**, `0` losses, `0` ties, **`p = 0.000488`** (statistically significant at `alpha = 0.05`).
+
+---
+
+## Track 8: Cross-Session Atomic Ledger & Lockfile Concurrency Stress
+
+Executes **50 locked atomic `upsertEntry()` writes** with injected synthetic credentials:
+
+- **Throughput**: `50` locked writes in **`49.6 ms`** (**`1,008 ops/sec`**).
+- **Data & DLP Integrity**: **`0` corrupted files**, **`0` leaked credentials** (all redacted to `[REDACTED]`), SessionStart inject strictly bounded (`1,497 <= 1,500` chars).

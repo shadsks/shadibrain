@@ -1,6 +1,6 @@
 # Community Host Adapters
 
-ShadiBrain's primary, turnkey installer (`shadibrain init`) targets **Claude Code** (`~/.claude/settings.json`). Because every guard is a pure stdin/stdout JSON script and all 8 zero-token boosters sit behind a standard **JSON-RPC 2.0 stdio MCP server**, wiring ShadiBrain into other AI coding hosts takes less than 2 minutes.
+shadibrain's primary, turnkey installer (`shadibrain init`) targets **Claude Code** (`~/.claude/settings.json`). Because every guard is a pure stdin/stdout JSON script and all 8 zero-token boosters sit behind a standard **JSON-RPC 2.0 stdio MCP server**, wiring shadibrain into other AI coding hosts takes less than 2 minutes.
 
 ---
 
@@ -56,7 +56,7 @@ if (verdict && verdict.decision === 'deny') {
 
 ## 4. CI / Git Pre-Commit Integration (Host-Agnostic)
 
-Run ShadiBrain's deterministic checks in GitHub Actions or local pre-commit hooks without any AI host at all:
+Run shadibrain's deterministic checks in GitHub Actions or local pre-commit hooks without any AI host at all:
 
 ```bash
 # Check API/schema contract drift against baseline

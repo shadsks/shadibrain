@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ShadiBrain Booster: Incremental SQLite FTS5 Cross-Language Symbol Index (0 tokens).
+"""shadibrain Booster: Incremental SQLite FTS5 Cross-Language Symbol Index (0 tokens).
 
 Indexes functions, classes, types, structs, and arrow constants across Python, JS/TS,
 Rust, and Go into a local SQLite FTS5 database for sub-10ms zero-token symbol lookups.
@@ -159,7 +159,7 @@ def query_symbols(term: str, conn: sqlite3.Connection, limit: int = 20, repo: st
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="sb_symbol_index.py", description="ShadiBrain zero-token FTS5 symbol index")
+    ap = argparse.ArgumentParser(prog="sb_symbol_index.py", description="shadibrain zero-token FTS5 symbol index")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p_idx = sub.add_parser("index", help="Index one or more directories")

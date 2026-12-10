@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ShadiBrain Zero-Token Booster CLI (Python 3.11+ stdlib only, 0 LLM tokens, 0 pip deps).
+"""shadibrain Zero-Token Booster CLI (Python 3.11+ stdlib only, 0 LLM tokens, 0 pip deps).
 
 Subcommands:
   index [repos...]           # Incremental SQLite FTS5 cross-language symbol index

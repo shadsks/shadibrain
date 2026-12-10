@@ -1,4 +1,4 @@
-# Contributing to ShadiBrain
+# Contributing to shadibrain
 
 Thank you for helping make AI coding agent harnesses faster, safer, and measurably disciplined.
 
@@ -27,7 +27,7 @@ node bin/shadibrain.js doctor
 
 ## Adding a Community Host Adapter
 
-ShadiBrain ships Claude Code hooks as its primary target. Community adapters for Antigravity, Cursor, Codex, OpenCode, or Windsurf are welcome under `docs/guides/COMMUNITY_ADAPTERS.md` or as PRs adding thin adapter translators that call `src/guards/` and `boosters/sb_mcp_server.py`.
+shadibrain ships Claude Code hooks as its primary target. Community adapters for Antigravity, Cursor, Codex, OpenCode, or Windsurf are welcome under `docs/guides/COMMUNITY_ADAPTERS.md` or as PRs adding thin adapter translators that call `src/guards/` and `boosters/sb_mcp_server.py`.
 
 ## Pull Request Checklist
 

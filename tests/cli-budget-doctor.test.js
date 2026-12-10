@@ -91,7 +91,7 @@ test("CLI init installs, creates backup, preserves existing user hooks, and clea
 		// Preserves existing user hook & MCP server
 		assert.ok(JSON.stringify(installed.hooks.PreToolUse).includes("user-hook"));
 		assert.ok(installed.mcpServers["user-custom-mcp"]);
-		// Wires ShadiBrain hooks & MCP server
+		// Wires shadibrain hooks & MCP server
 		assert.ok(
 			JSON.stringify(installed.hooks.PreToolUse).includes("shadibrain"),
 		);
@@ -113,7 +113,7 @@ test("CLI init installs, creates backup, preserves existing user hooks, and clea
 		assert.strictEqual(doc.cache.stable, true);
 		assert.ok(doc.activePresets.includes("designUnslop"));
 
-		// Uninstall removes only ShadiBrain entries
+		// Uninstall removes only shadibrain entries
 		const rUn = runCli(["init", "--uninstall", "--claude-dir", tmp], {
 			SHADIBRAIN_HOME: sbHome,
 			CLAUDE_CONFIG_DIR: tmp,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// ShadiBrain Unified CLI (`shadibrain <command>`).
+// shadibrain Unified CLI (`shadibrain <command>`).
 // Commands:
 //   init [--profile minimal|standard|full] [--preset a,b] [--vault path] [--dry-run] [--yes] [--uninstall]
 //   doctor [--json]
@@ -26,18 +26,18 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 
 function helpText() {
 	return [
-		`ShadiBrain v${pkg.version} - Deterministic Harness, Shell Firewall & Zero-Token Booster Stack`,
+		`shadibrain v${pkg.version} - Deterministic Harness, Shell Firewall & Zero-Token Booster Stack`,
 		"",
 		"Usage: shadibrain <command> [options]",
 		"",
 		"Commands:",
-		"  init            Interactive setup wizard to wire ShadiBrain into Claude Code",
+		"  init            Interactive setup wizard to wire shadibrain into Claude Code",
 		"                    --profile <minimal|standard|full>  Select modular profile",
 		"                    --preset <list>   Opt-in presets: design-unslop,concise-ste,obsidian-vault",
 		"                    --vault <path>    Path to Markdown/Obsidian vault (optional)",
 		"                    --dry-run         Preview settings.json & config without writing",
 		"                    --yes             Non-interactive install with defaults/flags",
-		"                    --uninstall       Cleanly remove ShadiBrain hooks & MCP (with backup)",
+		"                    --uninstall       Cleanly remove shadibrain hooks & MCP (with backup)",
 		"  doctor          Run health, hook, cache-stability, and budget diagnostics [--json]",
 		"  budget          Audit unconditional session-start character & token injection [--json]",
 		"  bench           Run full reproducible benchmark suite [--json] [--svg]",
@@ -115,7 +115,7 @@ async function main() {
 		} else if (res.action === "uninstall") {
 			console.log(res.message);
 		} else {
-			console.log(`ShadiBrain installed (profile: ${res.profile})`);
+			console.log(`shadibrain installed (profile: ${res.profile})`);
 			console.log(`  Config   : ${res.configFile}`);
 			console.log(`  Settings : ${res.settingsFile}`);
 			if (res.backup) console.log(`  Backup   : ${res.backup}`);

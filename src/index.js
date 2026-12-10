@@ -1,4 +1,4 @@
-// Programmatic entry point for ShadiBrain.
+// Programmatic entry point for shadibrain.
 const config = require("./core/config");
 const lib = require("./core/lib");
 const budget = require("./core/budget");

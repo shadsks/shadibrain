@@ -1,6 +1,6 @@
 # Quickstart Guide
 
-Wire ShadiBrain into Claude Code in under 60 seconds with full dry-run visibility, automatic backup, and one-command rollback.
+Wire shadibrain into Claude Code in under 60 seconds with full dry-run visibility, automatic backup, and one-command rollback.
 
 ## Prerequisites
 
@@ -10,7 +10,7 @@ Wire ShadiBrain into Claude Code in under 60 seconds with full dry-run visibilit
 
 ## 1. Clone and Preview (Dry Run First)
 
-Never blindly mutate `~/.claude/settings.json`. Inspect the exact hooks and configuration ShadiBrain will add first:
+Never blindly mutate `~/.claude/settings.json`. Inspect the exact hooks and configuration shadibrain will add first:
 
 ```bash
 git clone https://github.com/shadsks/shadibrain.git
@@ -92,7 +92,7 @@ Every guard has an environment-variable kill switch for emergencies:
 | `SHADIBRAIN_VERIFY_GATE=0` | Disables SubagentStop verification check |
 | `SHADIBRAIN_SKILL_ROUTER=0` | Disables SessionStart/SubagentStart skill router |
 
-To cleanly remove every ShadiBrain hook and MCP entry from Claude Code (while keeping all of your other hooks intact):
+To cleanly remove every shadibrain hook and MCP entry from Claude Code (while keeping all of your other hooks intact):
 
 ```bash
 node bin/shadibrain.js init --uninstall

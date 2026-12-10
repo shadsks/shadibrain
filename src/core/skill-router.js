@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// ShadiBrain Prompt-Cache-Safe Skill Router Hook (SessionStart / SubagentStart).
+// shadibrain Prompt-Cache-Safe Skill Router Hook (SessionStart / SubagentStart).
 // Injects a compact, byte-deterministic routing table (<=9,500 chars) so agents pick
 // the right capability without bloating system prompts with full skill bodies.
 // When boosters.dynamicSkillRouter is enabled on SubagentStart, narrows to the top-matching skills.
@@ -13,7 +13,7 @@ const { readStdinAsync } = require("./lib");
 
 const EVENTS = new Set(["SessionStart", "SubagentStart"]);
 const DEFAULT_ROUTER_TEXT = [
-	"# ShadiBrain Skill & Booster Router",
+	"# shadibrain Skill & Booster Router",
 	"Route tasks to deterministic zero-token tools before spending LLM tokens:",
 	"- Symbol lookup / find definition -> `shadibrain boost query <symbol>` (SQLite FTS5, <10ms, 0 tokens)",
 	"- Impact / caller / test slicing -> `shadibrain boost blast [files]` (AST + git co-change, 0 tokens)",

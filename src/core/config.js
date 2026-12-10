@@ -1,4 +1,4 @@
-// ShadiBrain core configuration loader: merges profile defaults, shadibrain.config.json, and env overrides.
+// shadibrain core configuration loader: merges profile defaults, shadibrain.config.json, and env overrides.
 const fs = require("fs");
 const os = require("os");
 const path = require("path");

@@ -2,7 +2,7 @@
 
 A common reason developers bounce off agent frameworks is **bundled personal taste**. Universal engineering safety (blocking `rm -rf /`, stopping secret leaks, auditing token bloat) belongs in Core. Stylistic opinions (banned fonts, terse prose, Obsidian directory layouts) belong in opt-in presets.
 
-In ShadiBrain, **all presets are OFF by default** in `minimal`, `standard`, and `full`. Enable only what fits your workflow in `shadibrain.config.json` or via CLI flags.
+In shadibrain, **all presets are OFF by default** in `minimal`, `standard`, and `full`. Enable only what fits your workflow in `shadibrain.config.json` or via CLI flags.
 
 ## Available Presets
 

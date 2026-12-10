@@ -1,4 +1,4 @@
-name: ShadiBrain CI
+name: shadibrain CI
 
 on:
   push:
