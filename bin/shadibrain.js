@@ -36,6 +36,7 @@ function helpText() {
 		"                    --profile <minimal|standard|full>  Select modular profile",
 		"                    --preset <list>   Opt-in presets: design-unslop,concise-ste,obsidian-vault",
 		"                    --vault <path>    Path to Markdown/Obsidian vault (optional)",
+		"                    --session-capture Enable opt-in SessionEnd/PreCompact redacted summary hook",
 		"                    --dry-run         Preview settings.json & config without writing",
 		"                    --link            Point hooks at current repo instead of copying to ~/.claude/shadibrain/app",
 		"                    --yes             Non-interactive install with defaults/flags",
@@ -106,6 +107,7 @@ async function main() {
 						? flags.presets
 						: undefined,
 			vault: typeof flags.vault === "string" ? flags.vault : undefined,
+			sessionCapture: Boolean(flags["session-capture"]),
 			claudeDir:
 				typeof flags["claude-dir"] === "string"
 					? flags["claude-dir"]

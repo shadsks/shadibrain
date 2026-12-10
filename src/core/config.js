@@ -30,6 +30,8 @@ const PROFILES = {
 		memory: {
 			ledgerDir: "",
 			vaultDir: "",
+			sessionCapture: false,
+			maxSessionNotes: 50,
 		},
 		presets: {
 			designUnslop: false,
@@ -64,6 +66,8 @@ const PROFILES = {
 		memory: {
 			ledgerDir: "",
 			vaultDir: "",
+			sessionCapture: false,
+			maxSessionNotes: 50,
 		},
 		presets: {
 			designUnslop: false,
@@ -98,6 +102,8 @@ const PROFILES = {
 		memory: {
 			ledgerDir: "",
 			vaultDir: "",
+			sessionCapture: false,
+			maxSessionNotes: 50,
 		},
 		presets: {
 			designUnslop: false,
@@ -202,6 +208,10 @@ function loadConfig(configPath) {
 	if (process.env.SHADIBRAIN_VAULT) {
 		cfg.memory.vaultDir = path.resolve(process.env.SHADIBRAIN_VAULT);
 	}
+	cfg.memory.sessionCapture = envBool(
+		"SHADIBRAIN_SESSION_CAPTURE",
+		cfg.memory.sessionCapture,
+	);
 	if (!cfg.memory.ledgerDir) {
 		cfg.memory.ledgerDir = path.join(shadibrainHome(), "memory", "ledgers");
 	}

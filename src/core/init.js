@@ -60,6 +60,8 @@ function buildHooksForProfile(cfg, installRoot = REPO_ROOT) {
 		PreToolUse: [],
 		PostToolUse: [],
 		SubagentStop: [],
+		PreCompact: [],
+		SessionEnd: [],
 	};
 
 	// Always-on in all profiles: SessionStart router + Bash Firewall + DLP Write Guard + Verification Gate
@@ -174,6 +176,16 @@ function buildHooksForProfile(cfg, installRoot = REPO_ROOT) {
 					command: `${nodeBin} ${quotePath(path.join(guardsDir, "lifecycle-guards.js"))} verify-stop`,
 				},
 			],
+		});
+	}
+
+	if ((cfg.memory && cfg.memory.sessionCapture) || cfg.presets.obsidianVault) {
+		const captureCmd = `${nodeBin} ${quotePath(path.join(coreDir, "session-capture.js"))}`;
+		hooks.PreCompact.push({
+			hooks: [{ type: "command", command: captureCmd }],
+		});
+		hooks.SessionEnd.push({
+			hooks: [{ type: "command", command: captureCmd }],
 		});
 	}
 
@@ -324,6 +336,9 @@ async function runWizard(opts = {}) {
 	let profile = opts.profile;
 	let presets = parsePresets(opts.presets);
 	let vaultPath = opts.vault || "";
+	const sessionCaptureOptIn = Boolean(
+		opts.sessionCapture || presets.obsidianVault,
+	);
 
 	if (!opts.yes && !profile && process.stdin.isTTY) {
 		const rl = readline.createInterface({
@@ -373,6 +388,7 @@ async function runWizard(opts = {}) {
 		memory: {
 			ledgerDir: path.join(shadibrainHome(), "memory", "ledgers"),
 			vaultDir: vaultPath ? path.resolve(vaultPath) : "",
+			sessionCapture: sessionCaptureOptIn,
 		},
 	});
 

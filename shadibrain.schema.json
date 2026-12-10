@@ -104,6 +104,17 @@
 				"vaultDir": {
 					"type": "string",
 					"description": "Optional Obsidian or Markdown knowledge vault directory."
+				},
+				"sessionCapture": {
+					"type": "boolean",
+					"default": false,
+					"description": "Opt-in SessionEnd/PreCompact hook that writes redacted markdown session summaries."
+				},
+				"maxSessionNotes": {
+					"type": "integer",
+					"minimum": 0,
+					"default": 50,
+					"description": "Maximum retained session summary notes per project (0 disables rotation)."
 				}
 			},
 			"additionalProperties": false
