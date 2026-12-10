@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/hero-banner.svg" alt="ShadiBrain: Deterministic Harness, Shell Firewall & Zero-Token Booster Stack for Claude Code" width="100%">
+  <img src="docs/assets/hero-banner.svg" alt="shadibrain: Deterministic Harness, Shell Firewall & Zero-Token Booster Stack for Claude Code" width="100%">
 </p>
 
 <p align="center">
@@ -11,15 +11,15 @@
   <a href="https://shadsks.github.io/shadibrain/"><img src="https://img.shields.io/badge/docs-GitHub%20Pages-17191C?style=flat-square" alt="Interactive Docs"></a>
 </p>
 
-**ShadiBrain** is a zero-dependency deterministic harness, shell firewall, context-budget auditor, and local zero-token booster stack built **Claude Code first** (with MCP & community adapters for Antigravity, Cursor, Codex, and Windsurf).
+**shadibrain** is a zero-dependency deterministic harness, shell firewall, context-budget auditor, and local zero-token booster stack built **Claude Code first** (with MCP & community adapters for Antigravity, Cursor, Codex, and Windsurf).
 
-Stop hoping your coding agent obeys 10,000 tokens of prose warnings in `CLAUDE.md`. ShadiBrain moves safety invariants, secret prevention, retry loop breaking, prompt-cache audits, and codebase discovery into **sub-millisecond local hooks and zero-token SQLite/AST engines**.
+Stop hoping your coding agent obeys 10,000 tokens of prose warnings in `CLAUDE.md`. shadibrain moves safety invariants, secret prevention, retry loop breaking, prompt-cache audits, and codebase discovery into **sub-millisecond local hooks and zero-token SQLite/AST engines**.
 
 ---
 
-## Why Engineers Wire ShadiBrain Into Their Setup
+## Why Engineers Wire shadibrain Into Their Setup
 
-| Problem in Typical Agent Setups | How ShadiBrain Solves It Deterministically | Measured Result |
+| Problem in Typical Agent Setups | How shadibrain Solves It Deterministically | Measured Result |
 | :--- | :--- | :--- |
 | **System-prompt bloat** (`CLAUDE.md` + plugins burning 8,000+ tokens/session) | `budget.js` audits `@import` chains + unconditional rules; `skill-router.js` enforces a hard `9,500`-char cap; MCP uses a 2-tool ~220-token multiplexer | **-92.2%** session context (`8,347` -> `652` est. tokens) |
 | **Bypassable shell deny globs** (`sh -c "rm -rf /"`, `git --no-pager push -f`, `$'\x2f'`) | `bash-guard.js` runs a full POSIX/PowerShell shell lexer with wrapper unwrapping, ANSI-C decoding, hard deny rules, and 26 interactive `ask` families | **100% precision & recall** on 56 vectors (`0` FP, **`0.017 ms` p95**) |
@@ -52,7 +52,7 @@ node bin/shadibrain.js budget
 node bin/shadibrain.js bench
 ```
 
-Need to remove ShadiBrain later? One command cleanly strips only ShadiBrain hooks & MCP while keeping all of your other Claude Code settings untouched:
+Need to remove shadibrain later? One command cleanly strips only shadibrain hooks & MCP while keeping all of your other Claude Code settings untouched:
 
 ```bash
 node bin/shadibrain.js init --uninstall
@@ -81,13 +81,13 @@ Core stays pure engineering. Toggle opinionated workflows only if you want them 
 
 - **`design-unslop`**: Enforces the 4-line pre-flight gate and blocks generic AI-slop fonts, gradient text, and emoji UI icons on frontend writes.
 - **`concise-ste`**: Concise Simplified Technical English discipline + optional `U+2014` em-dash gate.
-- **`obsidian-vault`**: Connects any user-configured Markdown/Obsidian folder (`SHADIBRAIN_VAULT`) to the zero-token hybrid BM25 + vector RRF memory engine.
+- **`obsidian-vault`**: Connects any user-configured Markdown/Obsidian folder (`shadibrain_VAULT`) to the zero-token hybrid BM25 + vector RRF memory engine.
 
 ---
 
 ## Architecture
 
-![ShadiBrain Execution Pipeline](docs/assets/architecture.svg)
+![shadibrain Execution Pipeline](docs/assets/architecture.svg)
 
 ---
 
