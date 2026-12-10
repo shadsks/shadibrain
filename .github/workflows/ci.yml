@@ -32,8 +32,11 @@ jobs:
       - name: Run Python booster & MCP tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
-      - name: Run 5-track benchmark suite
+      - name: Run 8-track benchmark suite
         run: node bench/run-bench.js
 
-      - name: Verify CLI dry-run install
+      - name: Verify 10-issue E2E trace harness (dry-run)
+        run: node bin/shadibrain.js bench-e2e --dry-run
+
+      - name: Verify self-contained CLI dry-run install
         run: node bin/shadibrain.js init --profile standard --dry-run --yes

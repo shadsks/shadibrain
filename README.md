@@ -10,8 +10,9 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1A1716?style=flat-square" alt="MIT License"></a>
-  <a href="docs/guides/BENCHMARKS.md"><img src="https://img.shields.io/badge/tests-115%20passing-495D3E?style=flat-square" alt="Tests Passing"></a>
-  <img src="https://img.shields.io/badge/runtime%20deps-0%20npm%20%7C%200%20pip-9E4F46?style=flat-square" alt="Zero Dependencies">
+  <a href="https://github.com/shadsks/shadibrain/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/shadsks/shadibrain/ci.yml?style=flat-square&color=495D3E&label=CI" alt="Cross-OS CI"></a>
+  <a href="https://www.npmjs.com/package/shadibrain"><img src="https://img.shields.io/npm/v/shadibrain?style=flat-square&color=9E4F46&label=npm" alt="npm version"></a>
+  <img src="https://img.shields.io/badge/runtime%20deps-0%20npm%20%7C%200%20pip-1A1716?style=flat-square" alt="Zero Dependencies">
   <a href="https://shadsks.github.io/shadibrain/"><img src="https://img.shields.io/badge/site-shadsks.github.io%2Fshadibrain-1A1716?style=flat-square" alt="GitHub Pages"></a>
 </p>
 
@@ -39,30 +40,28 @@ Stop hoping your coding agent obeys 10,000 tokens of prose rules in `CLAUDE.md`.
 
 ## 30-Second Quickstart
 
-Zero `npm install`. Zero `pip install`. Preview every change before touching `~/.claude/settings.json`:
+One command. Zero runtime dependencies. `npx shadibrain init` copies a self-contained runtime into `~/.claude/shadibrain/app`, backs up `~/.claude/settings.json`, and wires hooks cleanly:
 
 ```bash
-git clone https://github.com/shadsks/shadibrain.git
-cd shadibrain
-
 # 1. Dry-run preview (touches zero files)
-node bin/shadibrain.js init --profile standard --dry-run --yes
+npx shadibrain init --profile standard --dry-run --yes
 
 # 2. Wire into Claude Code (interactive wizard + automatic timestamped backup)
-node bin/shadibrain.js init
+npx shadibrain init
 
 # 3. Verify health, hooks, prompt-cache determinism, and token budget
-node bin/shadibrain.js doctor
-node bin/shadibrain.js budget
+npx shadibrain doctor
+npx shadibrain budget
 
-# 4. Run all 8 reproducible benchmark tracks locally
-node bin/shadibrain.js bench
+# 4. Run all 8 reproducible benchmark tracks (or 10-issue live Claude Code A/B trace)
+npx shadibrain bench
+npx shadibrain bench-e2e --model sonnet --svg
 ```
 
 Remove every `shadibrain` hook and MCP entry anytime without touching your other Claude Code settings:
 
 ```bash
-node bin/shadibrain.js init --uninstall
+npx shadibrain init --uninstall
 ```
 
 ---
@@ -157,6 +156,7 @@ shadibrain ledger <list|set|inject>          # Manage per-project DLP-redacted t
 - [Zero-Token Boosters & MCP Server Reference](docs/guides/BOOSTERS.md)
 - [Opt-In Presets Guide](docs/guides/PRESETS.md)
 - [Full 8-Track Benchmarks & Statistical Methodology](docs/guides/BENCHMARKS.md)
+- [Live 10-Issue Claude Code A/B Trace Harness](docs/guides/LIVE_TRACES.md)
 - [Community Host Adapters (Antigravity, Cursor, Codex, Generic MCP)](docs/guides/COMMUNITY_ADAPTERS.md)
 - [Security Policy & Threat Model](SECURITY.md)
 - [Interactive Benchmark & Architecture Site](https://shadsks.github.io/shadibrain/)

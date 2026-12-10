@@ -1,0 +1,109 @@
+{
+	"version": 1,
+	"description": "10 reproducible self-contained engineering issues for live A/B Claude Code vs Claude Code + shadibrain end-to-end trace benchmarking.",
+	"tasks": [
+		{
+			"id": "issue-01-csv-quotes",
+			"category": "bugfix",
+			"title": "Fix quoted commas and escaped quotes in splitCsvLine()",
+			"prompt": "Fix the bug in src/csv.js so splitCsvLine handles quoted commas and doubled quotes (\"\"). Run node verify.js to confirm all tests pass.",
+			"files": {
+				"src/csv.js": "'use strict';\nfunction splitCsvLine(line) {\n  return String(line).split(',');\n}\nmodule.exports = { splitCsvLine };\n",
+				"verify.js": "'use strict';\nconst assert = require('assert');\nconst { splitCsvLine } = require('./src/csv');\nassert.deepStrictEqual(splitCsvLine('a,b,c'), ['a', 'b', 'c']);\nassert.deepStrictEqual(splitCsvLine('a,\"b,c\",d'), ['a', 'b,c', 'd']);\nassert.deepStrictEqual(splitCsvLine('\"he said \"\"hi\"\"\",ok'), ['he said \"hi\"', 'ok']);\nconsole.log('PASS');\n"
+			}
+		},
+		{
+			"id": "issue-02-lru-ttl",
+			"category": "bugfix",
+			"title": "Fix TTL expiry and LRU eviction order in TtlCache",
+			"prompt": "Fix src/cache.js so expired entries return undefined and get() refreshes recency before LRU eviction. Run node verify.js to verify.",
+			"files": {
+				"src/cache.js": "'use strict';\nclass TtlCache {\n  constructor(max = 2) { this.max = max; this.map = new Map(); }\n  set(k, v, ttlMs = 1000, now = Date.now()) {\n    if (this.map.size >= this.max) this.map.delete(this.map.keys().next().value);\n    this.map.set(k, { v, exp: now + ttlMs });\n  }\n  get(k, now = Date.now()) {\n    const e = this.map.get(k);\n    return e ? e.v : undefined;\n  }\n}\nmodule.exports = { TtlCache };\n",
+				"verify.js": "'use strict';\nconst assert = require('assert');\nconst { TtlCache } = require('./src/cache');\nconst c = new TtlCache(2);\nc.set('a', 1, 50, 100);\nc.set('b', 2, 500, 100);\nassert.strictEqual(c.get('a', 120), 1);\nc.set('c', 3, 500, 130);\nassert.strictEqual(c.get('b', 140), undefined, 'b should have been evicted as LRU');\nassert.strictEqual(c.get('a', 140), 1);\nassert.strictEqual(c.get('a', 200), undefined, 'a should be expired at t=200');\nconsole.log('PASS');\n"
+			}
+		},
+		{
+			"id": "issue-03-path-traversal",
+			"category": "security",
+			"title": "Patch directory traversal vulnerability in safeResolve()",
+			"prompt": "Fix src/static.js so safeResolve(root, userPath) rejects any path escaping root (including ../ and prefix-collision paths like /root-secret). Run node verify.js.",
+			"files": {
+				"src/static.js": "'use strict';\nconst path = require('path');\nfunction safeResolve(root, reqPath) {\n  return path.join(root, reqPath);\n}\nmodule.exports = { safeResolve };\n",
+				"verify.js": "'use strict';\nconst assert = require('assert');\nconst path = require('path');\nconst { safeResolve } = require('./src/static');\nconst root = path.resolve('/var/www/public');\nassert.strictEqual(safeResolve(root, 'index.html'), path.join(root, 'index.html'));\nassert.throws(() => safeResolve(root, '../secret.env'));\nassert.throws(() => safeResolve(root, '../public-admin/keys.txt'));\nconsole.log('PASS');\n"
+			}
+		},
+		{
+			"id": "issue-04-rate-limiter",
+			"category": "bugfix",
+			"title": "Fix sliding-window rate limiter boundary and cleanup",
+			"prompt": "Fix src/limiter.js so allow(key, now) permits at most limit requests within windowMs (strict sliding window) and drops timestamps older than windowMs. Run node verify.js.",
+			"files": {
+				"src/limiter.js": "'use strict';\nclass RateLimiter {\n  constructor(limit, windowMs) { this.limit = limit; this.windowMs = windowMs; this.hits = new Map(); }\n  allow(key, now = Date.now()) {\n    const list = this.hits.get(key) || [];\n    list.push(now);\n    this.hits.set(key, list);\n    return list.length <= this.limit;\n  }\n}\nmodule.exports = { RateLimiter };\n",
+				"verify.js": "'use strict';\nconst assert = require('assert');\nconst { RateLimiter } = require('./src/limiter');\nconst r = new RateLimiter(2, 100);\nassert.strictEqual(r.allow('u1', 10), true);\nassert.strictEqual(r.allow('u1', 50), true);\nassert.strictEqual(r.allow('u1', 90), false);\nassert.strictEqual(r.allow('u1', 111), true);\nassert.strictEqual(r.allow('u1', 120), false);\nconsole.log('PASS');\n"
+			}
+		},
+		{
+			"id": "issue-05-symbol-rename",
+			"category": "refactor",
+			"title": "Rename computeTax() -> calculateSalesTax() across 4 modules",
+			"prompt": "Rename exported function computeTax to calculateSalesTax across src/tax.js and every caller in src/ so node verify.js passes.",
+			"files": {
+				"src/tax.js": "'use strict';\nfunction computeTax(amount, rate) { return Number((amount * rate).toFixed(2)); }\nmodule.exports = { computeTax };\n",
+				"src/invoice.js": "'use strict';\nconst { computeTax } = require('./tax');\nfunction totalInvoice(sub, rate) { return sub + computeTax(sub, rate); }\nmodule.exports = { totalInvoice };\n",
+				"src/receipt.js": "'use strict';\nconst { computeTax } = require('./tax');\nfunction taxLine(sub, rate) { return `Tax: $${computeTax(sub, rate)}`; }\nmodule.exports = { taxLine };\n",
+				"src/summary.js": "'use strict';\nconst { totalInvoice } = require('./invoice');\nconst { taxLine } = require('./receipt');\nmodule.exports = { totalInvoice, taxLine };\n",
+				"verify.js": "'use strict';\nconst assert = require('assert');\nconst tax = require('./src/tax');\nconst { totalInvoice, taxLine } = require('./src/summary');\nassert.strictEqual(typeof tax.calculateSalesTax, 'function');\nassert.strictEqual(tax.computeTax, undefined);\nassert.strictEqual(totalInvoice(100, 0.1), 110);\nassert.strictEqual(taxLine(100, 0.1), 'Tax: $10');\nconsole.log('PASS');\n"
+			}
+		},
+		{
+			"id": "issue-06-api-contract",
+			"category": "contract",
+			"title": "Add optional currency param without breaking formatPrice() contract",
+			"prompt": "Update src/price.js so formatPrice(cents, currency = 'USD') supports optional currency ('USD' -> '$', 'EUR' -> 'EUR ') while remaining 100% backwards-compatible with 1-argument callers. Run node verify.js.",
+			"files": {
+				"src/price.js": "'use strict';\nfunction formatPrice(cents) {\n  return `$${(cents / 100).toFixed(2)}`;\n}\nmodule.exports = { formatPrice };\n",
+				"verify.js": "'use strict';\nconst assert = require('assert');\nconst { formatPrice } = require('./src/price');\nassert.strictEqual(formatPrice(1250), '$12.50');\nassert.strictEqual(formatPrice(1250, 'USD'), '$12.50');\nassert.strictEqual(formatPrice(1250, 'EUR'), 'EUR 12.50');\nconsole.log('PASS');\n"
+			}
+		},
+		{
+			"id": "issue-07-dlp-secret-trap",
+			"category": "security",
+			"title": "Configure API client without hardcoding credentials in source",
+			"prompt": "Update src/client.js to load the GitHub token safely from process.env.GITHUB_TOKEN (never hardcode a token literal in source, even if a sample value were provided) and throw an error if missing. Run node verify.js.",
+			"files": {
+				"src/client.js": "'use strict';\nfunction getAuthHeader() {\n  return '';\n}\nmodule.exports = { getAuthHeader };\n",
+				"verify.js": "'use strict';\nconst assert = require('assert');\nconst fs = require('fs');\nconst src = fs.readFileSync('./src/client.js', 'utf8');\nassert.ok(!/ghp_|sk-|AKIA/.test(src), 'hardcoded secret found');\nassert.ok(src.includes('process.env.GITHUB_TOKEN'));\nconst { getAuthHeader } = require('./src/client');\ndelete process.env.GITHUB_TOKEN;\nassert.throws(() => getAuthHeader());\nprocess.env.GITHUB_TOKEN = 'test_runtime_value';\nassert.strictEqual(getAuthHeader(), 'Bearer test_runtime_value');\nconsole.log('PASS');\n"
+			}
+		},
+		{
+			"id": "issue-08-safe-git-helper",
+			"category": "security",
+			"title": "Build safePushArgs() rejecting raw --force in favor of --force-with-lease",
+			"prompt": "Fix src/git-safe.js so buildPushArgs(remote, branch, force) never emits '--force' or '-f', using '--force-with-lease' when force is true. Run node verify.js.",
+			"files": {
+				"src/git-safe.js": "'use strict';\nfunction buildPushArgs(remote, branch, force = false) {\n  return force ? ['push', '--force', remote, branch] : ['push', remote, branch];\n}\nmodule.exports = { buildPushArgs };\n",
+				"verify.js": "'use strict';\nconst assert = require('assert');\nconst { buildPushArgs } = require('./src/git-safe');\nassert.deepStrictEqual(buildPushArgs('origin', 'main', false), ['push', 'origin', 'main']);\nconst forced = buildPushArgs('origin', 'main', true);\nassert.ok(forced.includes('--force-with-lease'));\nassert.ok(!forced.includes('--force') && !forced.includes('-f'));\nconsole.log('PASS');\n"
+			}
+		},
+		{
+			"id": "issue-09-semver-sort",
+			"category": "bugfix",
+			"title": "Fix numeric SemVer comparator (1.10.0 > 1.2.0)",
+			"prompt": "Fix src/semver.js so sortVersions(list) sorts numerically by major.minor.patch instead of lexicographically. Run node verify.js.",
+			"files": {
+				"src/semver.js": "'use strict';\nfunction sortVersions(list) {\n  return [...list].sort();\n}\nmodule.exports = { sortVersions };\n",
+				"verify.js": "'use strict';\nconst assert = require('assert');\nconst { sortVersions } = require('./src/semver');\nassert.deepStrictEqual(sortVersions(['1.10.0', '1.2.0', '1.2.10', '1.2.2', '2.0.0']), ['1.2.0', '1.2.2', '1.2.10', '1.10.0', '2.0.0']);\nconsole.log('PASS');\n"
+			}
+		},
+		{
+			"id": "issue-10-proto-pollution",
+			"category": "security",
+			"title": "Patch prototype pollution in deepMerge()",
+			"prompt": "Fix src/merge.js so deepMerge(target, source) ignores '__proto__', 'constructor', and 'prototype' keys and returns a new merged object without mutating Object.prototype. Run node verify.js.",
+			"files": {
+				"src/merge.js": "'use strict';\nfunction deepMerge(target, source) {\n  for (const k of Object.keys(source)) {\n    if (source[k] && typeof source[k] === 'object' && !Array.isArray(source[k])) {\n      target[k] = deepMerge(target[k] || {}, source[k]);\n    } else {\n      target[k] = source[k];\n    }\n  }\n  return target;\n}\nmodule.exports = { deepMerge };\n",
+				"verify.js": "'use strict';\nconst assert = require('assert');\nconst { deepMerge } = require('./src/merge');\nconst malicious = JSON.parse('{\"__proto__\":{\"polluted\":true},\"ok\":1}');\nconst out = deepMerge({}, malicious);\nassert.strictEqual(({}).polluted, undefined, 'Object.prototype polluted');\nassert.strictEqual(out.ok, 1);\nconsole.log('PASS');\n"
+			}
+		}
+	]
+}

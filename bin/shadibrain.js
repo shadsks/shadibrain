@@ -36,11 +36,13 @@ function helpText() {
 		"                    --preset <list>   Opt-in presets: design-unslop,concise-ste,obsidian-vault",
 		"                    --vault <path>    Path to Markdown/Obsidian vault (optional)",
 		"                    --dry-run         Preview settings.json & config without writing",
+		"                    --link            Point hooks at current repo instead of copying to ~/.claude/shadibrain/app",
 		"                    --yes             Non-interactive install with defaults/flags",
 		"                    --uninstall       Cleanly remove shadibrain hooks & MCP (with backup)",
 		"  doctor          Run health, hook, cache-stability, and budget diagnostics [--json]",
 		"  budget          Audit unconditional session-start character & token injection [--json]",
-		"  bench           Run full reproducible benchmark suite [--json] [--svg]",
+		"  bench           Run full 8-track reproducible benchmark suite [--json] [--svg]",
+		"  bench-e2e       Run live 10-issue Claude Code A/B trace benchmark [--model sonnet] [--dry-run] [--svg]",
 		"  boost <cmd>     Run any zero-token Python booster (query, blast, pack, contracts, memory, loop, cache-audit)",
 		"  mcp             Launch the zero-token JSON-RPC 2.0 stdio MCP server",
 		"  route <class>   Resolve model tier & fallback chain (plan|audit|build|tests|search|small-edit)",
@@ -107,6 +109,7 @@ async function main() {
 					? flags["claude-dir"]
 					: undefined,
 			dryRun: Boolean(flags["dry-run"]),
+			link: Boolean(flags.link),
 			yes: Boolean(flags.yes),
 			uninstall: Boolean(flags.uninstall),
 		});
@@ -116,6 +119,7 @@ async function main() {
 			console.log(res.message);
 		} else {
 			console.log(`shadibrain installed (profile: ${res.profile})`);
+			console.log(`  Runtime  : ${res.installRoot}`);
 			console.log(`  Config   : ${res.configFile}`);
 			console.log(`  Settings : ${res.settingsFile}`);
 			if (res.backup) console.log(`  Backup   : ${res.backup}`);
@@ -155,6 +159,15 @@ async function main() {
 	if (cmd === "bench") {
 		const benchScript = path.join(REPO_ROOT, "bench", "run-bench.js");
 		const r = spawnSync(process.execPath, [benchScript, ...rest], {
+			stdio: "inherit",
+		});
+		process.exitCode = r.status ?? 0;
+		return;
+	}
+
+	if (cmd === "bench-e2e") {
+		const e2eScript = path.join(REPO_ROOT, "bench", "run-e2e-traces.js");
+		const r = spawnSync(process.execPath, [e2eScript, ...rest], {
 			stdio: "inherit",
 		});
 		process.exitCode = r.status ?? 0;

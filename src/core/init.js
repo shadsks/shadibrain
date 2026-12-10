@@ -25,11 +25,33 @@ function quotePath(p) {
 	return /\s/.test(norm) ? `"${norm}"` : norm;
 }
 
-function buildHooksForProfile(cfg) {
+function syncRuntimePackage(targetDir) {
+	fs.rmSync(targetDir, { recursive: true, force: true });
+	fs.mkdirSync(targetDir, { recursive: true });
+	for (const entry of [
+		"src",
+		"boosters",
+		"presets",
+		"package.json",
+		"shadibrain.schema.json",
+	]) {
+		const from = path.join(REPO_ROOT, entry);
+		const to = path.join(targetDir, entry);
+		if (!fs.existsSync(from)) continue;
+		fs.cpSync(from, to, {
+			recursive: true,
+			force: true,
+			filter: (p) => !p.includes("__pycache__") && !p.endsWith(".pyc"),
+		});
+	}
+	return targetDir;
+}
+
+function buildHooksForProfile(cfg, installRoot = REPO_ROOT) {
 	const nodeBin = "node";
-	const guardsDir = path.join(REPO_ROOT, "src", "guards");
-	const coreDir = path.join(REPO_ROOT, "src", "core");
-	const memDir = path.join(REPO_ROOT, "src", "memory");
+	const guardsDir = path.join(installRoot, "src", "guards");
+	const coreDir = path.join(installRoot, "src", "core");
+	const memDir = path.join(installRoot, "src", "memory");
 
 	const hooks = {
 		SessionStart: [],
@@ -168,7 +190,7 @@ function isShadibrainHookGroup(group) {
 		.includes(MARKER);
 }
 
-function mergeSettings(existing, cfg) {
+function mergeSettings(existing, cfg, installRoot = REPO_ROOT) {
 	const next = structuredClone(
 		existing && typeof existing === "object" ? existing : {},
 	);
@@ -184,7 +206,7 @@ function mergeSettings(existing, cfg) {
 		}
 	}
 
-	const sbHooks = buildHooksForProfile(cfg);
+	const sbHooks = buildHooksForProfile(cfg, installRoot);
 	for (const [event, groups] of Object.entries(sbHooks)) {
 		next.hooks[event] = [...(next.hooks[event] || []), ...groups];
 	}
@@ -196,7 +218,7 @@ function mergeSettings(existing, cfg) {
 			command:
 				cfg.boosters.pythonBin ||
 				(process.platform === "win32" ? "python" : "python3"),
-			args: [path.join(REPO_ROOT, "boosters", "sb_mcp_server.py")],
+			args: [path.join(installRoot, "boosters", "sb_mcp_server.py")],
 		};
 	} else if (next.mcpServers && next.mcpServers["shadibrain-boosters"]) {
 		delete next.mcpServers["shadibrain-boosters"];
@@ -279,6 +301,10 @@ async function runWizard(opts = {}) {
 			const backup = `${settingsFile}.shadibrain-backup-${Date.now()}.json`;
 			fs.copyFileSync(settingsFile, backup);
 			atomicWrite(settingsFile, JSON.stringify(cleaned, null, 2) + "\n");
+			fs.rmSync(path.join(shadibrainHome(), "app"), {
+				recursive: true,
+				force: true,
+			});
 			return {
 				action: "uninstall",
 				changed: true,
@@ -350,24 +376,33 @@ async function runWizard(opts = {}) {
 		},
 	});
 
+	const installRoot = opts.link
+		? REPO_ROOT
+		: path.join(shadibrainHome(), "app");
+
 	let existing = {};
 	if (fs.existsSync(settingsFile)) {
 		existing = JSON.parse(
 			fs.readFileSync(settingsFile, "utf8").replace(/^\uFEFF/, ""),
 		);
 	}
-	const merged = mergeSettings(existing, cfg);
+	const merged = mergeSettings(existing, cfg, installRoot);
 
 	if (dryRun) {
 		return {
 			action: "install",
 			dryRun: true,
 			profile,
+			installRoot,
 			configFile,
 			settingsFile,
 			config: cfg,
 			settingsPreview: merged,
 		};
+	}
+
+	if (!opts.link) {
+		syncRuntimePackage(installRoot);
 	}
 
 	let backup = null;
@@ -382,10 +417,11 @@ async function runWizard(opts = {}) {
 		action: "install",
 		dryRun: false,
 		profile,
+		installRoot,
 		configFile,
 		settingsFile,
 		backup,
-		wiredEvents: Object.keys(buildHooksForProfile(cfg)),
+		wiredEvents: Object.keys(buildHooksForProfile(cfg, installRoot)),
 		mcpEnabled: Boolean(cfg.boosters.enabled && cfg.boosters.mcpServer),
 	};
 }

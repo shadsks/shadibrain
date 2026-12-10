@@ -549,7 +549,7 @@
 
           <div class="panel">
             <h3>generated claude code install command</h3>
-            <pre class="cmd-box" id="cmd-output">node bin/shadibrain.js init --profile standard --yes</pre>
+            <pre class="cmd-box" id="cmd-output">npx shadibrain init --profile standard --yes</pre>
             <div class="cmd-actions">
               <button type="button" class="copy-btn" id="copy-btn">copy command</button>
               <span class="status-note" id="copy-status">creates automatic settings.json backup. add --dry-run to preview.</span>
@@ -713,7 +713,7 @@
       const copyStatus = document.getElementById('copy-status');
 
       function render() {
-        const parts = ['node bin/shadibrain.js init', '--profile', profile];
+        const parts = ['npx shadibrain init', '--profile', profile];
         if (presets.size > 0) {
           parts.push('--preset', Array.from(presets).join(','));
         }

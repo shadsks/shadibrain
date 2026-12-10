@@ -8,43 +8,40 @@ Wire shadibrain into Claude Code in under 60 seconds with full dry-run visibilit
 - **Python 3.11+** (optional for `minimal`; recommended for `standard` and `full` zero-token boosters & MCP server)
 - **Zero npm packages and zero pip packages required**
 
-## 1. Clone and Preview (Dry Run First)
+## 1. Preview Without Touching Any Files (Dry Run First)
 
-Never blindly mutate `~/.claude/settings.json`. Inspect the exact hooks and configuration shadibrain will add first:
+Never blindly mutate `~/.claude/settings.json`. Inspect the exact hooks, self-contained `~/.claude/shadibrain/app` runtime path, and configuration `shadibrain` will wire first:
 
 ```bash
-git clone https://github.com/shadsks/shadibrain.git
-cd shadibrain
-
-# Preview without touching a single file
-node bin/shadibrain.js init --profile standard --dry-run --yes
+# Preview via npx (no git clone required)
+npx shadibrain init --profile standard --dry-run --yes
 ```
 
 ## 2. Install via Interactive Wizard (or Flags)
 
 ### Interactive Wizard
 ```bash
-node bin/shadibrain.js init
+npx shadibrain init
 ```
 
 ### Non-Interactive Profile Installs
 ```bash
 # Minimal: Bash Firewall + DLP Write Guard + Context Budget Auditor + Verification Gate
-node bin/shadibrain.js init --profile minimal --yes
+npx shadibrain init --profile minimal --yes
 
 # Standard (Recommended): Minimal + PostToolUse Lint Gate + Loop Breaker + 8 Zero-Token Boosters + MCP
-node bin/shadibrain.js init --profile standard --yes
+npx shadibrain init --profile standard --yes
 
 # Full: Standard + Go-Gate + Dynamic Skill Router + Cross-Session Task Ledger
-node bin/shadibrain.js init --profile full --yes
+npx shadibrain init --profile full --yes
 ```
 
 ### Adding Opt-In Presets
 ```bash
-node bin/shadibrain.js init --profile standard --preset design-unslop,concise-ste --yes
+npx shadibrain init --profile standard --preset design-unslop,concise-ste --yes
 
 # Or with an Obsidian/Markdown vault (zero hardcoded paths)
-node bin/shadibrain.js init --profile full --preset obsidian-vault --vault "/path/to/Obsidian Vault" --yes
+npx shadibrain init --profile full --preset obsidian-vault --vault "/path/to/Obsidian Vault" --yes
 ```
 
 Before modifying `~/.claude/settings.json`, `shadibrain init` always writes a timestamped backup (`settings.json.shadibrain-backup-<ts>.json`) and preserves all existing user hooks and MCP servers.

@@ -91,11 +91,17 @@ test("CLI init installs, creates backup, preserves existing user hooks, and clea
 		// Preserves existing user hook & MCP server
 		assert.ok(JSON.stringify(installed.hooks.PreToolUse).includes("user-hook"));
 		assert.ok(installed.mcpServers["user-custom-mcp"]);
-		// Wires shadibrain hooks & MCP server
+		// Wires shadibrain hooks & MCP server to permanent self-contained app dir
 		assert.ok(
 			JSON.stringify(installed.hooks.PreToolUse).includes("shadibrain"),
 		);
 		assert.ok(installed.mcpServers["shadibrain-boosters"]);
+		assert.ok(
+			fs.existsSync(path.join(sbHome, "app", "src", "guards", "bash-guard.js")),
+		);
+		assert.ok(
+			fs.existsSync(path.join(sbHome, "app", "boosters", "sb_mcp_server.py")),
+		);
 		// Backup file created
 		const backups = fs
 			.readdirSync(tmp)
