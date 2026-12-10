@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" width="960" height="240" role="img" aria-label="ShadiBrain: Deterministic Harness and Zero-Token Booster Stack for Claude Code">
+  <rect width="960" height="240" rx="6" fill="#F6F4EF" stroke="#D5CFC2" stroke-width="1.5"/>
+  <rect x="0" y="0" width="960" height="6" fill="#17191C"/>
+  <!-- Brand Mark -->
+  <g transform="translate(40, 44)">
+    <rect width="72" height="72" rx="4" fill="#17191C"/>
+    <path d="M18 22 H44 V30 H26 V35 H54 V50 H18 V42 H44 V37 H18 Z" fill="#F6F4EF"/>
+    <rect x="48" y="16" width="8" height="8" rx="1" fill="#C84B31"/>
+    <rect x="18" y="56" width="36" height="3" rx="1" fill="#1E6B52"/>
+  </g>
+  <!-- Title & Tagline -->
+  <text x="134" y="76" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="38" font-weight="700" letter-spacing="-0.02em" fill="#17191C">ShadiBrain</text>
+  <text x="358" y="74" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#C84B31">v1.0.0</text>
+  <text x="134" y="106" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="16" font-weight="500" fill="#525760">The deterministic harness, shell firewall, token-budget auditor, and zero-token local booster stack for Claude Code.</text>
+  <line x1="40" y1="142" x2="920" y2="142" stroke="#D5CFC2" stroke-width="1"/>
+  <!-- Measured Telemetry Strip -->
+  <g font-family="'IBM Plex Mono', ui-monospace, monospace">
+    <text x="40" y="172" font-size="11" fill="#525760">SESSION CONTEXT CUT</text>
+    <text x="40" y="198" font-size="22" font-weight="700" fill="#1E6B52">-92.2%</text>
+    <text x="40" y="216" font-size="11" fill="#525760">8,347 -&gt; 652 est. tokens</text>
+
+    <line x1="255" y1="158" x2="255" y2="220" stroke="#D5CFC2" stroke-width="1"/>
+    <text x="275" y="172" font-size="11" fill="#525760">BASH FIREWALL (56 VECTORS)</text>
+    <text x="275" y="198" font-size="22" font-weight="700" fill="#17191C">100% / 0.017ms</text>
+    <text x="275" y="216" font-size="11" fill="#525760">0 false positives, p95 lexer</text>
+
+    <line x1="510" y1="158" x2="510" y2="220" stroke="#D5CFC2" stroke-width="1"/>
+    <text x="530" y="172" font-size="11" fill="#525760">ZERO-TOKEN OFFLOAD</text>
+    <text x="530" y="198" font-size="22" font-weight="700" fill="#C84B31">99.5%</text>
+    <text x="530" y="216" font-size="11" fill="#525760">8 local Python stdlib engines</text>
+
+    <line x1="740" y1="158" x2="740" y2="220" stroke="#D5CFC2" stroke-width="1"/>
+    <text x="760" y="172" font-size="11" fill="#525760">RUNTIME DEPS</text>
+    <text x="760" y="198" font-size="22" font-weight="700" fill="#17191C">0 npm / 0 pip</text>
+    <text x="760" y="216" font-size="11" fill="#525760">Node 18+ &amp; Python 3.11+</text>
+  </g>
+</svg>

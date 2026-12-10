@@ -1,0 +1,233 @@
+#!/usr/bin/env node
+
+// ShadiBrain Unified CLI (`shadibrain <command>`).
+// Commands:
+//   init [--profile minimal|standard|full] [--preset a,b] [--vault path] [--dry-run] [--yes] [--uninstall]
+//   doctor [--json]
+//   budget [--json]
+//   bench [--json] [--svg]
+//   boost <subcommand> [args...]   (dispatches to zero-token Python boosters)
+//   mcp                            (starts zero-token stdio MCP server)
+//   route <taskClass>              (shows recommended model tier & fallback chain)
+//   ledger <inject|set|list>       (cross-session project task ledger)
+//   check-bash <command>           (test a shell command against the Bash Firewall)
+
+const path = require("path");
+const { spawnSync } = require("child_process");
+const pkg = require("../package.json");
+const { loadConfig } = require("../src/core/config");
+const { measure, formatReport } = require("../src/core/budget");
+const { runDoctor, formatDoctor } = require("../src/core/doctor");
+const { runWizard } = require("../src/core/init");
+const { classify } = require("../src/guards/bash-guard");
+const { pickRoute } = require("../src/router/router");
+
+const REPO_ROOT = path.resolve(__dirname, "..");
+
+function helpText() {
+	return [
+		`ShadiBrain v${pkg.version} - Deterministic Harness, Shell Firewall & Zero-Token Booster Stack`,
+		"",
+		"Usage: shadibrain <command> [options]",
+		"",
+		"Commands:",
+		"  init            Interactive setup wizard to wire ShadiBrain into Claude Code",
+		"                    --profile <minimal|standard|full>  Select modular profile",
+		"                    --preset <list>   Opt-in presets: design-unslop,concise-ste,obsidian-vault",
+		"                    --vault <path>    Path to Markdown/Obsidian vault (optional)",
+		"                    --dry-run         Preview settings.json & config without writing",
+		"                    --yes             Non-interactive install with defaults/flags",
+		"                    --uninstall       Cleanly remove ShadiBrain hooks & MCP (with backup)",
+		"  doctor          Run health, hook, cache-stability, and budget diagnostics [--json]",
+		"  budget          Audit unconditional session-start character & token injection [--json]",
+		"  bench           Run full reproducible benchmark suite [--json] [--svg]",
+		"  boost <cmd>     Run any zero-token Python booster (query, blast, pack, contracts, memory, loop, cache-audit)",
+		"  mcp             Launch the zero-token JSON-RPC 2.0 stdio MCP server",
+		"  route <class>   Resolve model tier & fallback chain (plan|audit|build|tests|search|small-edit)",
+		"  check-bash <c>  Test a shell command against the Bash/PowerShell Firewall [--powershell]",
+		"  ledger <cmd>    Manage per-project task ledger (list|set|inject)",
+		"  --version, -v   Print version",
+		"  --help, -h      Show this help",
+	].join("\n");
+}
+
+function parseFlags(args) {
+	const flags = { _: [] };
+	for (let i = 0; i < args.length; i++) {
+		const a = args[i];
+		if (a.startsWith("--")) {
+			const eq = a.indexOf("=");
+			if (eq > 0) {
+				flags[a.slice(2, eq)] = a.slice(eq + 1);
+			} else {
+				const key = a.slice(2);
+				const next = args[i + 1];
+				if (next && !next.startsWith("-")) {
+					flags[key] = next;
+					i++;
+				} else {
+					flags[key] = true;
+				}
+			}
+		} else {
+			flags._.push(a);
+		}
+	}
+	return flags;
+}
+
+async function main() {
+	const argv = process.argv.slice(2);
+	const cmd = argv[0];
+
+	if (!cmd || cmd === "-h" || cmd === "--help") {
+		console.log(helpText());
+		return;
+	}
+	if (cmd === "-v" || cmd === "--version") {
+		console.log(pkg.version);
+		return;
+	}
+
+	const rest = argv.slice(1);
+	const flags = parseFlags(rest);
+
+	if (cmd === "init") {
+		const res = await runWizard({
+			profile: typeof flags.profile === "string" ? flags.profile : undefined,
+			presets:
+				typeof flags.preset === "string"
+					? flags.preset
+					: typeof flags.presets === "string"
+						? flags.presets
+						: undefined,
+			vault: typeof flags.vault === "string" ? flags.vault : undefined,
+			claudeDir:
+				typeof flags["claude-dir"] === "string"
+					? flags["claude-dir"]
+					: undefined,
+			dryRun: Boolean(flags["dry-run"]),
+			yes: Boolean(flags.yes),
+			uninstall: Boolean(flags.uninstall),
+		});
+		if (flags.json || res.dryRun) {
+			console.log(JSON.stringify(res, null, 2));
+		} else if (res.action === "uninstall") {
+			console.log(res.message);
+		} else {
+			console.log(`ShadiBrain installed (profile: ${res.profile})`);
+			console.log(`  Config   : ${res.configFile}`);
+			console.log(`  Settings : ${res.settingsFile}`);
+			if (res.backup) console.log(`  Backup   : ${res.backup}`);
+			console.log(`  Hooks    : ${res.wiredEvents.join(", ")}`);
+			console.log(
+				`  MCP      : ${res.mcpEnabled ? "shadibrain-boosters enabled" : "disabled"}`,
+			);
+			console.log('\nNext: run "shadibrain doctor" to verify your setup.');
+		}
+		return;
+	}
+
+	if (cmd === "doctor") {
+		const rep = runDoctor({
+			claudeDir:
+				typeof flags["claude-dir"] === "string"
+					? flags["claude-dir"]
+					: undefined,
+		});
+		console.log(flags.json ? JSON.stringify(rep, null, 2) : formatDoctor(rep));
+		process.exitCode = rep.ok ? 0 : 1;
+		return;
+	}
+
+	if (cmd === "budget") {
+		const rep = measure({
+			claudeDir:
+				typeof flags["claude-dir"] === "string"
+					? flags["claude-dir"]
+					: undefined,
+		});
+		console.log(flags.json ? JSON.stringify(rep, null, 2) : formatReport(rep));
+		process.exitCode = rep.status === "fail" ? 1 : 0;
+		return;
+	}
+
+	if (cmd === "bench") {
+		const benchScript = path.join(REPO_ROOT, "bench", "run-bench.js");
+		const r = spawnSync(process.execPath, [benchScript, ...rest], {
+			stdio: "inherit",
+		});
+		process.exitCode = r.status ?? 0;
+		return;
+	}
+
+	if (cmd === "boost") {
+		const cfg = loadConfig();
+		const boostScript = path.join(REPO_ROOT, "boosters", "sb_boost.py");
+		const r = spawnSync(
+			cfg.boosters.pythonBin || "python",
+			[boostScript, ...rest],
+			{ stdio: "inherit" },
+		);
+		process.exitCode = r.status ?? 0;
+		return;
+	}
+
+	if (cmd === "mcp") {
+		const cfg = loadConfig();
+		const mcpScript = path.join(REPO_ROOT, "boosters", "sb_mcp_server.py");
+		const r = spawnSync(cfg.boosters.pythonBin || "python", [mcpScript], {
+			stdio: "inherit",
+		});
+		process.exitCode = r.status ?? 0;
+		return;
+	}
+
+	if (cmd === "route") {
+		const taskClass = flags._[0] || "build";
+		const res = pickRoute(taskClass);
+		console.log(
+			flags.json
+				? JSON.stringify(res, null, 2)
+				: `${res.taskClass}: ${res.selected.provider}/${res.selected.model} (effort=${res.selected.effort}, subagent=${res.selected.subagent})\n  When: ${res.when}`,
+		);
+		return;
+	}
+
+	if (cmd === "check-bash") {
+		const command = flags._.join(" ");
+		if (!command) {
+			console.error('Usage: shadibrain check-bash "<command>" [--powershell]');
+			process.exitCode = 1;
+			return;
+		}
+		const verdict = classify(command, {
+			powershell: Boolean(flags.powershell),
+		});
+		if (!verdict) {
+			console.log("ALLOW");
+		} else {
+			console.log(`${verdict.decision.toUpperCase()}: ${verdict.reason}`);
+			process.exitCode = verdict.decision === "deny" ? 2 : 0;
+		}
+		return;
+	}
+
+	if (cmd === "ledger") {
+		const ledgerScript = path.join(REPO_ROOT, "src", "memory", "ledger.js");
+		const r = spawnSync(process.execPath, [ledgerScript, ...rest], {
+			stdio: "inherit",
+		});
+		process.exitCode = r.status ?? 0;
+		return;
+	}
+
+	console.error(`Unknown command: ${cmd}\n`);
+	console.log(helpText());
+	process.exitCode = 1;
+}
+
+main().catch((err) => {
+	console.error(`shadibrain error: ${err.message}`);
+	process.exitCode = 1;
+});

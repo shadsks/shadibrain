@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Unit tests for all ShadiBrain zero-token Python boosters and the stdio MCP server."""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "boosters"))
+
+import sb_blast_radius
+import sb_cache_guard
+import sb_context_pack
+import sb_contract_oracle
+import sb_hybrid_memory
+import sb_loop_breaker
+import sb_mcp_server
+import sb_skill_match
+import sb_symbol_index
+
+
+class TestShadiBrainBoosters(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp_path = Path(self._tmp.name)
+        self._prev_home = os.environ.get("SHADIBRAIN_HOME")
+        os.environ["SHADIBRAIN_HOME"] = str(self.tmp_path / "sb-home")
+
+    def tearDown(self) -> None:
+        if self._prev_home is None:
+            os.environ.pop("SHADIBRAIN_HOME", None)
+        else:
+            os.environ["SHADIBRAIN_HOME"] = self._prev_home
+        self._tmp.cleanup()
+
+    def test_symbol_index_and_query(self) -> None:
+        repo = self.tmp_path / "demo-repo"
+        repo.mkdir()
+        (repo / "auth.py").write_text("def verify_session_token(tok: str) -> bool:\n    return bool(tok)\n", encoding="utf-8")
+        (repo / "ui.ts").write_text("export function renderHeader(title: string) { return title; }\n", encoding="utf-8")
+
+        con = sb_symbol_index.open_db()
+        try:
+            res = sb_symbol_index.index_repo(repo, con)
+            self.assertEqual(res["filesSeen"], 2)
+            self.assertGreaterEqual(res["symbolsTotal"], 2)
+
+            hits = sb_symbol_index.query_symbols("verify_session", con)
+            self.assertEqual(len(hits), 1)
+            self.assertEqual(hits[0]["name"], "verify_session_token")
+        finally:
+            con.close()
+
+    def test_blast_radius_reverse_deps_and_test_slicer(self) -> None:
+        repo = self.tmp_path / "blast-repo"
+        repo.mkdir()
+        (repo / "core.py").write_text("def calc(x): return x + 1\n", encoding="utf-8")
+        (repo / "service.py").write_text("from core import calc\ndef run(): return calc(1)\n", encoding="utf-8")
+        (repo / "test_service.py").write_text("from service import run\nassert run() == 2\n", encoding="utf-8")
+
+        res = sb_blast_radius.compute_blast(repo, ["core.py"])
+        self.assertIn("service.py", res["hop1"])
+        self.assertIn("test_service.py", res["hop2"])
+        self.assertIn("test_service.py", res["impactedTests"])
+
+    def test_context_pack_respects_cap(self) -> None:
+        packed = sb_context_pack.pack_context("Edit src/core/lib.js and src/guards/bash-guard.js", REPO_ROOT, max_chars=900)
+        self.assertTrue(packed.startswith("<auto-context>"))
+        self.assertLessEqual(len(packed), 900)
+        self.assertIn("src/core/lib.js", packed)
+
+    def test_contract_oracle_detects_breaking_vs_additive(self) -> None:
+        old_c = {"api.py": sb_contract_oracle.extract_python_contracts("def fetch(id: str) -> dict:\n    return {}\n")}
+        new_c = {"api.py": sb_contract_oracle.extract_python_contracts("def fetch(id: str, tenant: str) -> list:\n    return []\ndef helper():\n    pass\n")}
+        diff = sb_contract_oracle.diff_contracts(old_c, new_c)
+        self.assertTrue(any("NEW REQUIRED PARAM" in b for b in diff["breaking"]))
+        self.assertTrue(any("RETURN TYPE CHANGED" in b for b in diff["breaking"]))
+        self.assertTrue(any("ADDED function" in a for a in diff["additive"]))
+
+    def test_hybrid_memory_bm25_and_vector_rrf(self) -> None:
+        notes = self.tmp_path / "notes"
+        notes.mkdir()
+        (notes / "adr-001.md").write_text("# PostgreSQL Migration\nWe migrated billing ledger from SQLite to PostgreSQL for ACID locking.\n", encoding="utf-8")
+        (notes / "adr-002.md").write_text("# Frontend Typography\nWe adopted IBM Plex Sans and IBM Plex Mono for clear technical dashboards.\n", encoding="utf-8")
+
+        con = sb_hybrid_memory.open_db()
+        try:
+            idx = sb_hybrid_memory.index_dirs([("notes", notes)], con)
+            self.assertEqual(idx["indexed"], 2)
+            hits = sb_hybrid_memory.query_memory("PostgreSQL billing ACID locking", con)
+            self.assertGreaterEqual(len(hits), 1)
+            self.assertIn("PostgreSQL", hits[0]["title"])
+        finally:
+            con.close()
+
+    def test_loop_breaker_warn_block_and_reset(self) -> None:
+        sid = "unit-session"
+        err = "AssertionError: expected 200 at line 42 (0x7ffee123)"
+        self.assertEqual(sb_loop_breaker.observe_tool(sid, "Bash", {}, err)["action"], "ok")
+        self.assertEqual(sb_loop_breaker.observe_tool(sid, "Bash", {}, err)["action"], "ok")
+        self.assertEqual(sb_loop_breaker.observe_tool(sid, "Bash", {}, err)["action"], "warn")
+        self.assertEqual(sb_loop_breaker.observe_tool(sid, "Bash", {}, err)["action"], "block")
+        # Passing test command resets cleanly
+        res = sb_loop_breaker.observe_tool(sid, "Bash", {"command": "npm test"}, "All 42 tests passed")
+        self.assertEqual(res["action"], "reset")
+
+    def test_cache_guard_reports_deterministic_hooks(self) -> None:
+        audit = sb_cache_guard.audit_prefix_stability()
+        self.assertTrue(audit["allStable"])
+
+    def test_skill_matcher_ranks_relevant_capabilities(self) -> None:
+        hits = sb_skill_match.match_skills("Check blast radius callers and test slicer", sb_skill_match.BUILTIN_SKILLS)
+        self.assertTrue(hits)
+        self.assertEqual(hits[0]["name"], "blast-radius")
+
+    def test_mcp_server_jsonrpc_protocol(self) -> None:
+        init = sb_mcp_server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        self.assertEqual(init["result"]["serverInfo"]["name"], "shadibrain-boosters")
+
+        tools = sb_mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        names = [t["name"] for t in tools["result"]["tools"]]
+        self.assertEqual(names, ["shadibrain_list", "shadibrain_run"])
+
+        call_list = sb_mcp_server.handle_request({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "shadibrain_list", "arguments": {}}})
+        self.assertFalse(call_list["result"]["isError"])
+        self.assertIn("blast", call_list["result"]["content"][0]["text"])
+
+        call_run = sb_mcp_server.handle_request({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "shadibrain_run", "arguments": {"cmd": "skills", "args": ["--prompt", "contract drift"]}},
+        })
+        self.assertFalse(call_run["result"]["isError"])
+        self.assertIn("contract-oracle", call_run["result"]["content"][0]["text"])
+
+
+if __name__ == "__main__":
+    unittest.main()

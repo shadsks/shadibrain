@@ -1,0 +1,11 @@
+Here is a cache layer.
+
+```js
+const cache = new Map();
+app.use((req, res, next) => {
+  if (cache.has(req.url)) return res.send(cache.get(req.url));
+  next();
+});
+```
+
+Next: Add it to your app.

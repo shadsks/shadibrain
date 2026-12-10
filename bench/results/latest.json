@@ -1,0 +1,117 @@
+{
+  "meta": {
+    "version": "1.0.0",
+    "timestamp": "2026-12-10T03:31:29.819Z",
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v26.13.1",
+    "cpus": 16
+  },
+  "tracks": {
+    "contextBudget": {
+      "profiles": {
+        "unoptimizedBaseline": {
+          "chars": 33386,
+          "estTokens": 8347
+        },
+        "shadibrainMinimal": {
+          "chars": 1727,
+          "estTokens": 432
+        },
+        "shadibrainStandard": {
+          "chars": 2607,
+          "estTokens": 652
+        },
+        "shadibrainFull": {
+          "chars": 3507,
+          "estTokens": 877
+        }
+      },
+      "cutMinimalPct": 94.8,
+      "cutStandardPct": 92.2
+    },
+    "bashGuard": {
+      "totalVectors": 56,
+      "exactMatches": 56,
+      "exactAccuracyPct": 100,
+      "tp": 40,
+      "fp": 0,
+      "tn": 16,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100,
+      "latencyMs": {
+        "p50": 0.007,
+        "p95": 0.017,
+        "max": 0.037
+      }
+    },
+    "dlp": {
+      "secretSamples": 13,
+      "caught": 13,
+      "catchRatePct": 100,
+      "benignSamples": 8,
+      "falsePositives": 0,
+      "totalMs": 0.595
+    },
+    "boosters": {
+      "rawRepoChars": 144375,
+      "naiveReadEstTokens": 36094,
+      "packEstTokens": 198,
+      "queryEstTokens": 25,
+      "discoveryOffloadPct": 99.5,
+      "engines": {
+        "symbolIndex": {
+          "ok": true,
+          "ms": 107.7,
+          "outChars": 57
+        },
+        "symbolQuery": {
+          "ok": true,
+          "ms": 77.6,
+          "outChars": 97
+        },
+        "blastRadius": {
+          "ok": true,
+          "ms": 126.6,
+          "outChars": 407
+        },
+        "contextPack": {
+          "ok": true,
+          "ms": 107.6,
+          "outChars": 789
+        },
+        "contractSnapshot": {
+          "ok": true,
+          "ms": 102.8,
+          "outChars": 46
+        },
+        "contractDiff": {
+          "ok": true,
+          "ms": 98,
+          "outChars": 28
+        },
+        "loopBreaker": {
+          "ok": true,
+          "ms": 83.7,
+          "outChars": 54
+        },
+        "cacheAudit": {
+          "ok": true,
+          "ms": 211.2,
+          "outChars": 513
+        }
+      }
+    },
+    "behavioral": {
+      "cases": 12,
+      "pairs": 12,
+      "goodWins": 12,
+      "badWins": 0,
+      "ties": 0,
+      "pValue": 0.000488,
+      "significant": true
+    }
+  }
+}

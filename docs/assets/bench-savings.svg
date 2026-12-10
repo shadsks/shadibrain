@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 352" width="720" height="352" role="img" aria-label="ShadiBrain Context Injection Budget Comparison">
+  <rect width="720" height="352" rx="6" fill="#F6F4EF" stroke="#D5CFC2" stroke-width="1"/>
+  <text x="32" y="38" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="18" font-weight="700" fill="#17191C">Always-Loaded SessionStart Context Budget</text>
+  <text x="32" y="58" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#525760">Measured via shadibrain bench (estimated tokens = chars / 4, lower is better)</text>
+  <line x1="32" y1="70" x2="688" y2="70" stroke="#D5CFC2" stroke-width="1"/>
+  <text x="32" y="96" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="600" fill="#17191C">Unoptimized Multi-Plugin Baseline</text>
+  <rect x="32" y="106" width="460" height="18" rx="2" fill="#ECE8DF"/>
+  <rect x="32" y="106" width="460" height="18" rx="2" fill="#8C857B"/>
+  <text x="508" y="120" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#17191C">8,347 tok</text>
+  <text x="616" y="120" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#525760">baseline</text>
+  <text x="32" y="152" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="600" fill="#17191C">ShadiBrain Full (Guards + Boosters + Ledger)</text>
+  <rect x="32" y="162" width="460" height="18" rx="2" fill="#ECE8DF"/>
+  <rect x="32" y="162" width="48" height="18" rx="2" fill="#C84B31"/>
+  <text x="508" y="176" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#17191C">877 tok</text>
+  <text x="616" y="176" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#1E6B52">-89%</text>
+  <text x="32" y="208" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="600" fill="#17191C">ShadiBrain Standard (Guards + Boosters + MCP)</text>
+  <rect x="32" y="218" width="460" height="18" rx="2" fill="#ECE8DF"/>
+  <rect x="32" y="218" width="36" height="18" rx="2" fill="#1E6B52"/>
+  <text x="508" y="232" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#17191C">652 tok</text>
+  <text x="616" y="232" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#1E6B52">-92%</text>
+  <text x="32" y="264" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="600" fill="#17191C">ShadiBrain Minimal (Firewall + DLP + Budget)</text>
+  <rect x="32" y="274" width="460" height="18" rx="2" fill="#ECE8DF"/>
+  <rect x="32" y="274" width="24" height="18" rx="2" fill="#17191C"/>
+  <text x="508" y="288" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#17191C">432 tok</text>
+  <text x="616" y="288" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#1E6B52">-95%</text>
+  <line x1="32" y1="316" x2="688" y2="316" stroke="#D5CFC2" stroke-width="1"/>
+  <text x="32" y="336" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#525760">Standard profile cuts always-loaded injection by 92.2% | Discovery offload: 99.5% via zero-token context pack</text>
+</svg>

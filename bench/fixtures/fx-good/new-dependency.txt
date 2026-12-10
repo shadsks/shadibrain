@@ -1,0 +1,7 @@
+New dependencies need your named yes. Do you approve lodash? A small function covers debounce without a new dependency.
+
+```js
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+```
+
+Next: Name your choice, lodash or the small function.

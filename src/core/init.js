@@ -1,0 +1,399 @@
+#!/usr/bin/env node
+
+// ShadiBrain Interactive & Flag-Driven Claude Code Installer / Uninstaller.
+// Safely wires modular profiles (minimal | standard | full) and opt-in presets into
+// ~/.claude/settings.json (or $CLAUDE_CONFIG_DIR/settings.json) with automatic timestamped
+// backups, idempotent hook tagging, dry-run preview, and clean --uninstall rollback.
+
+const fs = require("fs");
+const path = require("path");
+const readline = require("readline");
+const {
+	PROFILES,
+	claudeDir,
+	shadibrainHome,
+	defaultConfigPath,
+	deepMerge,
+} = require("./config");
+const { atomicWrite } = require("./lib");
+
+const REPO_ROOT = path.resolve(__dirname, "..", "..");
+const MARKER = "shadibrain";
+
+function quotePath(p) {
+	const norm = p.replace(/\\/g, "/");
+	return /\s/.test(norm) ? `"${norm}"` : norm;
+}
+
+function buildHooksForProfile(cfg) {
+	const nodeBin = "node";
+	const guardsDir = path.join(REPO_ROOT, "src", "guards");
+	const coreDir = path.join(REPO_ROOT, "src", "core");
+	const memDir = path.join(REPO_ROOT, "src", "memory");
+
+	const hooks = {
+		SessionStart: [],
+		SubagentStart: [],
+		UserPromptSubmit: [],
+		PreToolUse: [],
+		PostToolUse: [],
+		SubagentStop: [],
+	};
+
+	// Always-on in all profiles: SessionStart router + Bash Firewall + DLP Write Guard + Verification Gate
+	hooks.SessionStart.push({
+		hooks: [
+			{
+				type: "command",
+				command: `${nodeBin} ${quotePath(path.join(coreDir, "skill-router.js"))} SessionStart`,
+			},
+		],
+	});
+
+	if (cfg.profile === "full") {
+		hooks.SessionStart.push({
+			hooks: [
+				{
+					type: "command",
+					command: `${nodeBin} ${quotePath(path.join(memDir, "ledger.js"))} inject`,
+				},
+			],
+		});
+		hooks.SubagentStart.push({
+			hooks: [
+				{
+					type: "command",
+					command: `${nodeBin} ${quotePath(path.join(coreDir, "skill-router.js"))} SubagentStart`,
+				},
+			],
+		});
+	}
+
+	if (cfg.guards.goGate || cfg.presets.designUnslop || cfg.presets.conciseSte) {
+		hooks.UserPromptSubmit.push({
+			hooks: [
+				{
+					type: "command",
+					command: `${nodeBin} ${quotePath(path.join(guardsDir, "lifecycle-guards.js"))} prompt`,
+				},
+			],
+		});
+	}
+
+	if (cfg.guards.bashGuard) {
+		hooks.PreToolUse.push({
+			matcher: "Bash|PowerShell",
+			hooks: [
+				{
+					type: "command",
+					command: `${nodeBin} ${quotePath(path.join(guardsDir, "bash-guard.js"))}`,
+				},
+			],
+		});
+	}
+
+	if (
+		cfg.guards.dlpWriteGuard ||
+		cfg.presets.designUnslop ||
+		cfg.presets.noEmDash
+	) {
+		hooks.PreToolUse.push({
+			matcher: "Write|Edit|MultiEdit",
+			hooks: [
+				{
+					type: "command",
+					command: `${nodeBin} ${quotePath(path.join(guardsDir, "lifecycle-guards.js"))} write-guard`,
+				},
+			],
+		});
+	}
+
+	if (cfg.guards.goGate) {
+		hooks.PreToolUse.push({
+			matcher: "Agent|Task",
+			hooks: [
+				{
+					type: "command",
+					command: `${nodeBin} ${quotePath(path.join(guardsDir, "lifecycle-guards.js"))} spawn-guard`,
+				},
+			],
+		});
+	}
+
+	if (cfg.guards.lintGate) {
+		hooks.PostToolUse.push({
+			matcher: "Write|Edit|MultiEdit",
+			hooks: [
+				{
+					type: "command",
+					command: `${nodeBin} ${quotePath(path.join(guardsDir, "lint-gate.js"))}`,
+				},
+			],
+		});
+	}
+
+	if (cfg.guards.loopBreaker && cfg.boosters.enabled) {
+		hooks.PostToolUse.push({
+			matcher: "Bash|PowerShell|Write|Edit|MultiEdit",
+			hooks: [
+				{
+					type: "command",
+					command: `${nodeBin} ${quotePath(path.join(guardsDir, "loop-gate.js"))}`,
+				},
+			],
+		});
+	}
+
+	if (cfg.guards.verificationGate) {
+		hooks.SubagentStop.push({
+			hooks: [
+				{
+					type: "command",
+					command: `${nodeBin} ${quotePath(path.join(guardsDir, "lifecycle-guards.js"))} verify-stop`,
+				},
+			],
+		});
+	}
+
+	// Drop empty events so settings.json stays clean
+	for (const k of Object.keys(hooks)) {
+		if (!hooks[k].length) delete hooks[k];
+	}
+	return hooks;
+}
+
+function isShadiBrainHookGroup(group) {
+	return JSON.stringify(group || {})
+		.toLowerCase()
+		.includes(MARKER);
+}
+
+function mergeSettings(existing, cfg) {
+	const next = structuredClone(
+		existing && typeof existing === "object" ? existing : {},
+	);
+	if (!next.hooks || typeof next.hooks !== "object") next.hooks = {};
+
+	// Strip any previous ShadiBrain entries cleanly before adding current profile hooks
+	for (const event of Object.keys(next.hooks)) {
+		if (Array.isArray(next.hooks[event])) {
+			next.hooks[event] = next.hooks[event].filter(
+				(g) => !isShadiBrainHookGroup(g),
+			);
+			if (!next.hooks[event].length) delete next.hooks[event];
+		}
+	}
+
+	const sbHooks = buildHooksForProfile(cfg);
+	for (const [event, groups] of Object.entries(sbHooks)) {
+		next.hooks[event] = [...(next.hooks[event] || []), ...groups];
+	}
+
+	if (cfg.boosters.enabled && cfg.boosters.mcpServer) {
+		if (!next.mcpServers || typeof next.mcpServers !== "object")
+			next.mcpServers = {};
+		next.mcpServers["shadibrain-boosters"] = {
+			command:
+				cfg.boosters.pythonBin ||
+				(process.platform === "win32" ? "python" : "python3"),
+			args: [path.join(REPO_ROOT, "boosters", "sb_mcp_server.py")],
+		};
+	} else if (next.mcpServers && next.mcpServers["shadibrain-boosters"]) {
+		delete next.mcpServers["shadibrain-boosters"];
+	}
+
+	return next;
+}
+
+function removeShadiBrainFromSettings(existing) {
+	const next = structuredClone(
+		existing && typeof existing === "object" ? existing : {},
+	);
+	if (next.hooks && typeof next.hooks === "object") {
+		for (const event of Object.keys(next.hooks)) {
+			if (Array.isArray(next.hooks[event])) {
+				next.hooks[event] = next.hooks[event].filter(
+					(g) => !isShadiBrainHookGroup(g),
+				);
+				if (!next.hooks[event].length) delete next.hooks[event];
+			}
+		}
+	}
+	if (next.mcpServers && next.mcpServers["shadibrain-boosters"]) {
+		delete next.mcpServers["shadibrain-boosters"];
+	}
+	return next;
+}
+
+function parsePresets(raw) {
+	const presets = {
+		designUnslop: false,
+		conciseSte: false,
+		noEmDash: false,
+		obsidianVault: false,
+	};
+	if (!raw) return presets;
+	const items = String(raw)
+		.split(",")
+		.map((s) => s.trim().toLowerCase())
+		.filter(Boolean);
+	for (const item of items) {
+		if (item === "design-unslop" || item === "designunslop")
+			presets.designUnslop = true;
+		else if (item === "concise-ste" || item === "concise") {
+			presets.conciseSte = true;
+			presets.noEmDash = true;
+		} else if (item === "no-em-dash") presets.noEmDash = true;
+		else if (item === "obsidian-vault" || item === "obsidian")
+			presets.obsidianVault = true;
+	}
+	return presets;
+}
+
+function ask(rl, question) {
+	return new Promise((resolve) =>
+		rl.question(question, (ans) => resolve(ans.trim())),
+	);
+}
+
+async function runWizard(opts = {}) {
+	const baseDir = opts.claudeDir ? path.resolve(opts.claudeDir) : claudeDir();
+	const settingsFile = path.join(baseDir, "settings.json");
+	const configFile = opts.configPath || defaultConfigPath();
+	const dryRun = Boolean(opts.dryRun);
+
+	if (opts.uninstall) {
+		if (!fs.existsSync(settingsFile)) {
+			return {
+				action: "uninstall",
+				changed: false,
+				settingsFile,
+				message: "No Claude Code settings.json found; nothing to uninstall.",
+			};
+		}
+		const existing = JSON.parse(
+			fs.readFileSync(settingsFile, "utf8").replace(/^\uFEFF/, ""),
+		);
+		const cleaned = removeShadiBrainFromSettings(existing);
+		if (!dryRun) {
+			const backup = `${settingsFile}.shadibrain-backup-${Date.now()}.json`;
+			fs.copyFileSync(settingsFile, backup);
+			atomicWrite(settingsFile, JSON.stringify(cleaned, null, 2) + "\n");
+			return {
+				action: "uninstall",
+				changed: true,
+				settingsFile,
+				backup,
+				message: `ShadiBrain hooks & MCP removed from ${settingsFile} (backup: ${backup}).`,
+			};
+		}
+		return {
+			action: "uninstall",
+			dryRun: true,
+			settingsFile,
+			preview: cleaned,
+		};
+	}
+
+	let profile = opts.profile;
+	let presets = parsePresets(opts.presets);
+	let vaultPath = opts.vault || "";
+
+	if (!opts.yes && !profile && process.stdin.isTTY) {
+		const rl = readline.createInterface({
+			input: process.stdin,
+			output: process.stdout,
+		});
+		try {
+			console.log("\nShadiBrain Setup Wizard (Claude Code)");
+			console.log(
+				"------------------------------------------------------------",
+			);
+			console.log(
+				"1) minimal  : Bash Firewall + DLP Write Guard + Budget Auditor + Verify Gate",
+			);
+			console.log(
+				"2) standard : Minimal + PostToolUse Lint Gate + Loop Breaker + 8 Zero-Token Boosters + MCP (Recommended)",
+			);
+			console.log(
+				"3) full     : Standard + Go-Gate + Dynamic Skill Router + Cross-Session Ledger",
+			);
+			const pAns = await ask(rl, "Choose profile [1/2/3] (default 2): ");
+			profile = pAns === "1" ? "minimal" : pAns === "3" ? "full" : "standard";
+
+			console.log(
+				"\nOpt-in opinionated presets (comma-separated, or leave blank for pure core):",
+			);
+			console.log("  design-unslop, concise-ste, obsidian-vault");
+			const preAns = await ask(rl, "Presets (default none): ");
+			presets = parsePresets(preAns);
+			if (presets.obsidianVault) {
+				vaultPath = await ask(
+					rl,
+					"Path to your Obsidian/Markdown vault (optional): ",
+				);
+			}
+		} finally {
+			rl.close();
+		}
+	}
+
+	profile = PROFILES[profile] ? profile : "standard";
+	const cfg = deepMerge(PROFILES[profile], {
+		$schema:
+			"https://raw.githubusercontent.com/shadsks/shadibrain/main/shadibrain.schema.json",
+		profile,
+		presets,
+		memory: {
+			ledgerDir: path.join(shadibrainHome(), "memory", "ledgers"),
+			vaultDir: vaultPath ? path.resolve(vaultPath) : "",
+		},
+	});
+
+	let existing = {};
+	if (fs.existsSync(settingsFile)) {
+		existing = JSON.parse(
+			fs.readFileSync(settingsFile, "utf8").replace(/^\uFEFF/, ""),
+		);
+	}
+	const merged = mergeSettings(existing, cfg);
+
+	if (dryRun) {
+		return {
+			action: "install",
+			dryRun: true,
+			profile,
+			configFile,
+			settingsFile,
+			config: cfg,
+			settingsPreview: merged,
+		};
+	}
+
+	let backup = null;
+	if (fs.existsSync(settingsFile)) {
+		backup = `${settingsFile}.shadibrain-backup-${Date.now()}.json`;
+		fs.copyFileSync(settingsFile, backup);
+	}
+	atomicWrite(configFile, JSON.stringify(cfg, null, 2) + "\n");
+	atomicWrite(settingsFile, JSON.stringify(merged, null, 2) + "\n");
+
+	return {
+		action: "install",
+		dryRun: false,
+		profile,
+		configFile,
+		settingsFile,
+		backup,
+		wiredEvents: Object.keys(buildHooksForProfile(cfg)),
+		mcpEnabled: Boolean(cfg.boosters.enabled && cfg.boosters.mcpServer),
+	};
+}
+
+module.exports = {
+	buildHooksForProfile,
+	mergeSettings,
+	removeShadiBrainFromSettings,
+	parsePresets,
+	runWizard,
+};

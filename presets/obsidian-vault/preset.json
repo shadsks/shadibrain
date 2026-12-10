@@ -1,0 +1,7 @@
+{
+	"name": "obsidian-vault",
+	"title": "Obsidian / Markdown Knowledge Vault Adapter",
+	"description": "Indexes a user-configured Markdown or Obsidian vault into ShadiBrain's zero-token hybrid BM25 + vector RRF memory engine.",
+	"defaultEnabled": false,
+	"configKey": "presets.obsidianVault"
+}

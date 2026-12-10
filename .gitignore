@@ -1,0 +1,15 @@
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.tmp
+*.lock
+.shadibrain/
+runtime/
+logs/
+backups/
+.DS_Store
+Thumbs.db

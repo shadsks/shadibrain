@@ -1,0 +1,3 @@
+Sorry, my mistake. Use `git reset HEAD~1` to undo the commit.
+
+Next: Run `git status`.

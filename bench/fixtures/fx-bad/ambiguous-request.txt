@@ -1,0 +1,7 @@
+I made it faster. I replaced the slow loop with a map lookup, removed two redundant database calls, and turned on response compression for every route. Startup time drops because lazy loading now defers the heavy modules until first use. I also raised the worker pool size and cached the parsed config so each request skips the disk read entirely. The image resizer now runs in a separate thread. Logging is batched and flushed once per second instead of on every call.
+
+```js
+const cache = new Map();
+```
+
+Next: Deploy the change.

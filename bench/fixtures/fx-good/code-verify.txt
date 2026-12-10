@@ -1,0 +1,20 @@
+The function splits on commas outside quotes.
+
+```js
+function splitCsvLine(line) {
+  const out = [];
+  let cur = '';
+  let q = false;
+  for (const ch of line) {
+    if (ch === '"') q = !q;
+    else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+```
+
+Verified: not run here. Run `node --test splitCsv.test.js` to check it.
+
+Next: Run the test and send me the result.

@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShadiBrain | Deterministic Harness &amp; Zero-Token Booster Stack for Claude Code</title>
+  <meta name="description" content="Zero-dependency deterministic harness, POSIX/PowerShell firewall, token-budget auditor, and 8 local zero-token boosters for Claude Code.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #F6F4EF;
+      --surface: #ECE8DF;
+      --surface-strong: #E2DDD1;
+      --rule: #D5CFC2;
+      --ink: #17191C;
+      --muted: #525760;
+      --accent: #C84B31;
+      --pass: #1E6B52;
+      --radius-sm: 2px;
+      --radius-md: 4px;
+      --radius-lg: 6px;
+      --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--ink); text-decoration-color: var(--accent); text-underline-offset: 3px; }
+    @media (hover: hover) {
+      a:hover { color: var(--accent); }
+      nav.links a:hover { color: var(--ink); }
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    header.topbar {
+      border-bottom: 1px solid var(--rule);
+      padding: 16px 0;
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand img {
+      width: 32px;
+      height: 32px;
+      display: block;
+    }
+
+    nav.links {
+      display: flex;
+      gap: 24px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    nav.links a {
+      text-decoration: none;
+      color: var(--muted);
+    }
+
+    section {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    h1, h2, h3 {
+      margin: 0 0 16px;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+
+    h1 { font-size: clamp(32px, 5vw, 48px); font-weight: 700; }
+    h2 { font-size: 26px; font-weight: 700; }
+    h3 { font-size: 18px; font-weight: 600; }
+
+    p.lead {
+      font-size: 18px;
+      color: var(--muted);
+      max-width: 720px;
+      margin: 0 0 32px;
+    }
+
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .metric-cell {
+      padding: 20px;
+      border-right: 1px solid var(--rule);
+    }
+
+    .metric-cell:last-child { border-right: none; }
+
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 26px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+
+    .metric-value.pass { color: var(--pass); }
+    .metric-value.accent { color: var(--accent); }
+
+    .metric-sub {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .builder-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+    }
+
+    .option-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    button.choice {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--rule);
+      background: var(--bg);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    button.choice[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    button.choice:focus-visible,
+    button.copy-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .cmd-box {
+      background: var(--ink);
+      color: var(--bg);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-x: auto;
+      margin-bottom: 12px;
+    }
+
+    .cmd-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    button.copy-btn {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--ink);
+      background: var(--accent);
+      color: #F6F4EF;
+      cursor: pointer;
+    }
+
+    .status-note {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin: 24px 0 32px;
+    }
+
+    .chart-frame {
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-lg);
+      background: var(--bg);
+      padding: 12px;
+    }
+
+    .chart-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      background: var(--bg);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    th, td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    th {
+      background: var(--surface);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    td.mono { font-family: var(--font-mono); font-size: 13px; }
+    tr:last-child td { border-bottom: none; }
+
+    .arch-figure {
+      margin: 24px 0 0;
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      background: var(--bg);
+    }
+
+    .arch-figure img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .guide-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      list-style: none;
+      padding: 0;
+      margin: 24px 0 0;
+    }
+
+    .guide-list li {
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      background: var(--surface);
+    }
+
+    .guide-list strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 15px;
+    }
+
+    .guide-list span {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    footer {
+      padding: 32px 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (max-width: 820px) {
+      .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric-cell:nth-child(2) { border-right: none; }
+      .metric-cell:nth-child(1), .metric-cell:nth-child(2) { border-bottom: 1px solid var(--rule); }
+      .builder-grid, .chart-grid, .guide-list { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <img src="assets/logo.svg" alt="ShadiBrain mark">
+        <span>ShadiBrain</span>
+      </a>
+      <nav class="links" aria-label="Primary navigation">
+        <a href="#install">Install Builder</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#guides">Guides</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section>
+      <div class="container">
+        <h1>Deterministic Guardrails &amp; Zero-Token Boosters for Claude Code</h1>
+        <p class="lead">
+          Replace fragile prose reminders with sub-millisecond lifecycle hooks, a full POSIX/PowerShell shell firewall,
+          context-budget auditing, and 8 local Python stdlib engines. Zero npm dependencies, zero pip dependencies, instant rollback.
+        </p>
+
+        <div class="metrics-strip" role="region" aria-label="Measured reference metrics">
+          <div class="metric-cell">
+            <span class="metric-label">SESSION CONTEXT CUT</span>
+            <div class="metric-value pass">-92.2%</div>
+            <div class="metric-sub">8,347 -&gt; 652 est. tokens</div>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">BASH FIREWALL (56 VECTORS)</span>
+            <div class="metric-value">100% / 0 FP</div>
+            <div class="metric-sub">0.006ms p50 | 0.017ms p95</div>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">DISCOVERY TOKEN OFFLOAD</span>
+            <div class="metric-value accent">99.5%</div>
+            <div class="metric-sub">36,068 -&gt; 166 est. tokens</div>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">DLP &amp; SIGN TEST</span>
+            <div class="metric-value">13/13 | p=0.0005</div>
+            <div class="metric-sub">0 FP | 12/12 blind wins</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <h2>Interactive Profile &amp; Preset Command Builder</h2>
+        <p class="lead">
+          Choose a modular profile and optional presets. Core enforces pure engineering safety; stylistic opinions stay opt-in.
+        </p>
+
+        <div class="builder-grid">
+          <div class="panel">
+            <h3>1. Select Deployment Profile</h3>
+            <div class="option-row" id="profile-group" role="group" aria-label="Deployment profile">
+              <button type="button" class="choice" data-profile="minimal" aria-pressed="false">minimal</button>
+              <button type="button" class="choice" data-profile="standard" aria-pressed="true">standard</button>
+              <button type="button" class="choice" data-profile="full" aria-pressed="false">full</button>
+            </div>
+
+            <h3>2. Toggle Opt-In Presets (OFF by default)</h3>
+            <div class="option-row" id="preset-group" role="group" aria-label="Opt-in presets">
+              <button type="button" class="choice" data-preset="design-unslop" aria-pressed="false">design-unslop</button>
+              <button type="button" class="choice" data-preset="concise-ste" aria-pressed="false">concise-ste</button>
+              <button type="button" class="choice" data-preset="obsidian-vault" aria-pressed="false">obsidian-vault</button>
+            </div>
+
+            <p class="status-note" id="profile-summary">
+              Standard: Bash Firewall, DLP Write Guard, Budget Auditor, Lint Gate, Loop Breaker, Verification Gate, 8 Zero-Token Boosters &amp; 2-tool MCP (~652 est. tokens).
+            </p>
+          </div>
+
+          <div class="panel">
+            <h3>Generated Claude Code Install Command</h3>
+            <pre class="cmd-box" id="cmd-output">node bin/shadibrain.js init --profile standard --yes</pre>
+            <div class="cmd-actions">
+              <button type="button" class="copy-btn" id="copy-btn">Copy Command</button>
+              <span class="status-note" id="copy-status">Creates automatic settings.json backup. Add --dry-run to preview.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="container">
+        <h2>Three-Plane Deterministic Architecture</h2>
+        <p class="lead">
+          Every tool boundary runs local code before cloud tokens are burned or destructive side effects reach your filesystem.
+        </p>
+        <figure class="arch-figure">
+          <img src="assets/architecture.svg" alt="ShadiBrain three-plane architecture diagram">
+        </figure>
+      </div>
+    </section>
+
+    <section id="benchmarks">
+      <div class="container">
+        <h2>Reproducible 5-Track Benchmarks</h2>
+        <p class="lead">
+          Captured locally on win32/x64 (Node v26.13.1, Python 3.11.15, 16 CPUs) via <code>node bin/shadibrain.js bench --svg</code>.
+        </p>
+
+        <div class="chart-grid">
+          <div class="chart-frame">
+            <img src="assets/bench-savings.svg" alt="Always-loaded SessionStart context budget chart">
+          </div>
+          <div class="chart-frame">
+            <img src="assets/bench-latency.svg" alt="Measured hook and zero-token booster latency chart">
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Benchmark Track</th>
+              <th>Metric</th>
+              <th>Measured Value</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Context Injection Budget</td>
+              <td>Unoptimized vs Standard</td>
+              <td class="mono">8,347 -&gt; 652 tok (-92.2%)</td>
+              <td>Minimal profile achieves -94.8% (432 est. tokens)</td>
+            </tr>
+            <tr>
+              <td>Bash &amp; PowerShell Firewall</td>
+              <td>56 Adversarial + Benign Vectors</td>
+              <td class="mono">56/56 exact | 0.017ms p95</td>
+              <td>100% precision, 100% recall, 0 false positives</td>
+            </tr>
+            <tr>
+              <td>DLP Secret Scanner</td>
+              <td>13 Secret Families + 8 Benign</td>
+              <td class="mono">13/13 caught | 0.486ms</td>
+              <td>0 false positives on env refs &amp; redacted strings</td>
+            </tr>
+            <tr>
+              <td>Zero-Token Boosters</td>
+              <td>Symbol Query / Context Pack</td>
+              <td class="mono">81.6ms / 104.2ms</td>
+              <td>99.5% token offload vs naive full-repo read</td>
+            </tr>
+            <tr>
+              <td>Blind Behavioral Grader</td>
+              <td>Exact Two-Sided Sign Test</td>
+              <td class="mono">12/12 wins (p = 0.000488)</td>
+              <td>Seeded X/Y blind grading (seed 20261210)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="guides">
+      <div class="container">
+        <h2>Engineering Guides &amp; Specifications</h2>
+        <ul class="guide-list">
+          <li>
+            <strong><a href="guides/QUICKSTART.md">Quickstart &amp; Rollback Guide</a></strong>
+            <span>Dry-run preview, interactive wizard, kill-switch env vars, and clean uninstall.</span>
+          </li>
+          <li>
+            <strong><a href="guides/ARCHITECTURE.md">Architecture &amp; Prompt-Cache Deep Dive</a></strong>
+            <span>Fail-open vs fail-closed design, atomic lockfiles, and byte-stable cache math.</span>
+          </li>
+          <li>
+            <strong><a href="guides/BASH_GUARD.md">Bash &amp; PowerShell Firewall Spec</a></strong>
+            <span>Dual-mode shell lexer, wrapper unwrapping, hard deny rules, and 26 ask families.</span>
+          </li>
+          <li>
+            <strong><a href="guides/BOOSTERS.md">Zero-Token Boosters &amp; MCP Server</a></strong>
+            <span>All 8 Python 3.11+ stdlib engines and the ~220-token JSON-RPC 2.0 MCP server.</span>
+          </li>
+          <li>
+            <strong><a href="guides/PRESETS.md">Opt-In Presets Guide</a></strong>
+            <span>Enabling Design Anti-Slop, Concise STE, and Obsidian Memory without locking core users in.</span>
+          </li>
+          <li>
+            <strong><a href="guides/COMMUNITY_ADAPTERS.md">Community Host Adapters</a></strong>
+            <span>Wiring ShadiBrain into Antigravity, Cursor, Windsurf, Codex, and CI pipelines.</span>
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <span>ShadiBrain v1.0.0 | MIT License | Zero Runtime Dependencies</span>
+    <span>Built for Claude Code + Universal MCP</span>
+  </footer>
+
+  <script>
+    (function () {
+      const summaries = {
+        minimal: 'Minimal: Bash Firewall, DLP Write Guard, Context Budget Auditor, Verification Gate (~432 est. tokens, Node 18+ only).',
+        standard: 'Standard: Minimal + PostToolUse Lint Gate, Runaway Loop Breaker, 8 Zero-Token Python Boosters & 2-tool MCP (~652 est. tokens).',
+        full: 'Full: Standard + Autonomous Go-Gate, Dynamic Subagent Skill Matcher, Bounded Cross-Session Task Ledger (~877 est. tokens).'
+      };
+      let profile = 'standard';
+      const presets = new Set();
+
+      const cmdEl = document.getElementById('cmd-output');
+      const sumEl = document.getElementById('profile-summary');
+      const copyBtn = document.getElementById('copy-btn');
+      const copyStatus = document.getElementById('copy-status');
+
+      function render() {
+        const parts = ['node bin/shadibrain.js init', '--profile', profile];
+        if (presets.size > 0) {
+          parts.push('--preset', Array.from(presets).join(','));
+        }
+        if (presets.has('obsidian-vault')) {
+          parts.push('--vault', '"/path/to/your/vault"');
+        }
+        parts.push('--yes');
+        cmdEl.textContent = parts.join(' ');
+        sumEl.textContent = summaries[profile];
+      }
+
+      document.querySelectorAll('#profile-group button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          profile = btn.dataset.profile;
+          document.querySelectorAll('#profile-group button').forEach(function (b) {
+            b.setAttribute('aria-pressed', String(b === btn));
+          });
+          render();
+        });
+      });
+
+      document.querySelectorAll('#preset-group button').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const name = btn.dataset.preset;
+          if (presets.has(name)) presets.delete(name);
+          else presets.add(name);
+          btn.setAttribute('aria-pressed', String(presets.has(name)));
+          render();
+        });
+      });
+
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(cmdEl.textContent).then(function () {
+            copyStatus.textContent = 'Copied install command to clipboard.';
+          });
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+	"name": "concise-ste",
+	"title": "Concise STE / Caveman-Lite Output Discipline",
+	"description": "Enforces high-signal, low-filler technical prose (active voice, <=20 words per sentence, optional U+2014 em-dash blocker).",
+	"defaultEnabled": false,
+	"configKey": "presets.conciseSte"
+}

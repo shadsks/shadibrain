@@ -1,0 +1,7 @@
+{
+	"name": "design-unslop",
+	"title": "Design Anti-Slop Gate",
+	"description": "Blocks generic AI-template frontend cliches (overused SaaS fonts, gradient text, glassmorphism blur spam, sparkle/emoji UI icons) on PreToolUse writes to UI files.",
+	"defaultEnabled": false,
+	"configKey": "presets.designUnslop"
+}

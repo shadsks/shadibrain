@@ -1,0 +1,108 @@
+{
+	"version": 1,
+	"description": "Portable ShadiBrain multi-tier model routing matrix. Claude Code native tiers are first-class; external providers are optional fallback chains.",
+	"routes": {
+		"plan": {
+			"when": "Architecture trade-offs, system design, multi-file specs",
+			"chain": [
+				{
+					"provider": "claude-code",
+					"model": "opus",
+					"effort": "high",
+					"subagent": "Plan"
+				},
+				{
+					"provider": "claude-code",
+					"model": "sonnet",
+					"effort": "high",
+					"subagent": "Plan"
+				}
+			]
+		},
+		"audit": {
+			"when": "Security audit, deep diff review, bug hunt",
+			"chain": [
+				{
+					"provider": "claude-code",
+					"model": "opus",
+					"effort": "high",
+					"subagent": "check"
+				},
+				{
+					"provider": "claude-code",
+					"model": "sonnet",
+					"effort": "high",
+					"subagent": "check"
+				}
+			]
+		},
+		"build": {
+			"when": "Feature implementation, CLI compile, error recovery",
+			"chain": [
+				{
+					"provider": "claude-code",
+					"model": "sonnet",
+					"effort": "high",
+					"subagent": "build"
+				},
+				{
+					"provider": "claude-code",
+					"model": "opus",
+					"effort": "medium",
+					"subagent": "build"
+				}
+			]
+		},
+		"tests": {
+			"when": "Unit, integration, edge-case, and regression test suites",
+			"chain": [
+				{
+					"provider": "claude-code",
+					"model": "sonnet",
+					"effort": "high",
+					"subagent": "build"
+				},
+				{
+					"provider": "claude-code",
+					"model": "haiku",
+					"effort": "medium",
+					"subagent": "build"
+				}
+			]
+		},
+		"search": {
+			"when": "Wide read-only codebase search, inventory, context gathering",
+			"chain": [
+				{
+					"provider": "claude-code",
+					"model": "haiku",
+					"effort": "low",
+					"subagent": "Explore"
+				},
+				{
+					"provider": "claude-code",
+					"model": "sonnet",
+					"effort": "low",
+					"subagent": "Explore"
+				}
+			]
+		},
+		"small-edit": {
+			"when": "1-2 file typos, renames, single-function edits",
+			"chain": [
+				{
+					"provider": "claude-code",
+					"model": "haiku",
+					"effort": "low",
+					"subagent": "build"
+				},
+				{
+					"provider": "claude-code",
+					"model": "sonnet",
+					"effort": "low",
+					"subagent": "build"
+				}
+			]
+		}
+	}
+}

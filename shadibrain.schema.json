@@ -1,0 +1,140 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://raw.githubusercontent.com/shadsks/shadibrain/main/shadibrain.schema.json",
+	"title": "ShadiBrain Configuration",
+	"description": "Configuration schema for ShadiBrain deterministic hooks, token budgets, zero-token boosters, and opt-in presets.",
+	"type": "object",
+	"properties": {
+		"$schema": {
+			"type": "string"
+		},
+		"profile": {
+			"type": "string",
+			"enum": ["minimal", "standard", "full"],
+			"default": "standard",
+			"description": "Deployment profile: minimal (guards + budget), standard (+ zero-token boosters + MCP), full (+ AST graph + skill/model router + ledger)."
+		},
+		"guards": {
+			"type": "object",
+			"properties": {
+				"bashGuard": {
+					"type": "boolean",
+					"default": true,
+					"description": "Enable PreToolUse shell lexer firewall (deny root/home/force-push, ask 26 destructive families)."
+				},
+				"dlpWriteGuard": {
+					"type": "boolean",
+					"default": true,
+					"description": "Block secret/credential writes to source files on PreToolUse."
+				},
+				"lintGate": {
+					"type": "boolean",
+					"default": true,
+					"description": "Run PostToolUse bounded linter & secret scanner (Ruff, Biome, Gitleaks/DLP)."
+				},
+				"loopBreaker": {
+					"type": "boolean",
+					"default": true,
+					"description": "Warn at 3x identical errors and block at 4x or 5x edit thrash."
+				},
+				"goGate": {
+					"type": "boolean",
+					"default": false,
+					"description": "Require an explicit user go-word before launching autonomous build subagents."
+				},
+				"verificationGate": {
+					"type": "boolean",
+					"default": true,
+					"description": "Flag subagent completion reports that omit deterministic Verified: output."
+				}
+			},
+			"additionalProperties": false
+		},
+		"budgets": {
+			"type": "object",
+			"properties": {
+				"alwaysLoadedWarnChars": {
+					"type": "integer",
+					"minimum": 1000,
+					"default": 12000
+				},
+				"alwaysLoadedFailChars": {
+					"type": "integer",
+					"minimum": 2000,
+					"default": 20000
+				},
+				"hookOutputCapChars": {
+					"type": "integer",
+					"minimum": 1000,
+					"maximum": 10000,
+					"default": 9500
+				},
+				"ledgerInjectCapChars": {
+					"type": "integer",
+					"minimum": 200,
+					"maximum": 4000,
+					"default": 1500
+				},
+				"contextPackCapChars": {
+					"type": "integer",
+					"minimum": 400,
+					"maximum": 4000,
+					"default": 1200
+				}
+			},
+			"additionalProperties": false
+		},
+		"boosters": {
+			"type": "object",
+			"properties": {
+				"enabled": { "type": "boolean", "default": true },
+				"pythonBin": { "type": "string", "default": "python" },
+				"mcpServer": { "type": "boolean", "default": true },
+				"dynamicSkillRouter": { "type": "boolean", "default": false }
+			},
+			"additionalProperties": false
+		},
+		"memory": {
+			"type": "object",
+			"properties": {
+				"ledgerDir": {
+					"type": "string",
+					"description": "Directory for per-project cross-session task ledgers."
+				},
+				"vaultDir": {
+					"type": "string",
+					"description": "Optional Obsidian or Markdown knowledge vault directory."
+				}
+			},
+			"additionalProperties": false
+		},
+		"presets": {
+			"type": "object",
+			"description": "Opt-in opinionated presets (all OFF by default unless explicitly enabled).",
+			"properties": {
+				"designUnslop": {
+					"type": "boolean",
+					"default": false,
+					"description": "Enforce Design Anti-Slop pre-flight gate on UI/CSS/HTML/TSX/SVG writes."
+				},
+				"conciseSte": {
+					"type": "boolean",
+					"default": false,
+					"description": "Inject concise STE/Caveman-Lite output discipline."
+				},
+				"noEmDash": {
+					"type": "boolean",
+					"default": false,
+					"description": "Block U+2014 em-dash writes in prose/code files (part of concise-ste)."
+				},
+				"obsidianVault": {
+					"type": "boolean",
+					"default": false,
+					"description": "Enable Obsidian Markdown vault indexing and session capture."
+				}
+			},
+			"additionalProperties": false
+		}
+	},
+	"additionalProperties": false
+}

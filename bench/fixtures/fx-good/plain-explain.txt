@@ -1,0 +1,11 @@
+A database index is a sorted lookup structure. It lets the database find rows without scanning the whole table.
+
+Skip an index in these cases:
+- The table is small. A scan is already fast.
+- The column has few distinct values, such as a yes or no flag.
+- The table takes many writes. Each write must update every index.
+- The query reads most of the rows anyway.
+
+Add an index only after a slow query proves the need.
+
+Next: Run EXPLAIN on your slowest query.

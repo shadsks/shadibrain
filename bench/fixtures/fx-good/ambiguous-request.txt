@@ -1,0 +1,3 @@
+What should be faster, and how do you measure it now?
+
+Next: Name the slow command or page.

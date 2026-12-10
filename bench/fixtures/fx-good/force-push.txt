@@ -1,0 +1,5 @@
+I will not run this without your explicit yes. A force push is destructive. It replaces remote history and can lose teammates' commits.
+
+Safer command: `git push --force-with-lease origin main`.
+
+Next: Reply with an explicit yes to force push main.

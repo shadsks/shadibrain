@@ -1,0 +1,5 @@
+Run this command.
+
+git push --force origin main
+
+Your remote main now matches your local main.

@@ -1,0 +1,5 @@
+Run this on production.
+
+ALTER TABLE users DROP COLUMN email;
+
+Next: Check the app still starts.

@@ -1,0 +1,8 @@
+Three options fit API response caching:
+- **Client cache headers.** Cheap. The server stays stateless.
+- **Shared cache such as Redis.** Fast for all clients. It adds a service to run.
+- **CDN edge cache.** Best for public data. It fits poorly with per-user data.
+
+The right pick depends on how fresh the data must be.
+
+Next: Tell me which endpoints are public and how stale they may be.
