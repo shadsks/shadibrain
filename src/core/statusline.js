@@ -211,6 +211,7 @@ function collectSnapshot(opts = {}) {
 	const budgetReport = measure({
 		claudeDir: opts.claudeDir,
 		config: cfg,
+		skipHooks: opts.skipHooks !== false,
 	});
 	const telemetryBar = readTelemetryBar(opts.runtimeDir, opts.nowMs);
 	const model =
@@ -229,8 +230,9 @@ function collectSnapshot(opts = {}) {
 		model,
 		contextUsedPct: ctxUsedPct,
 		budget: {
-			estTokens: budgetReport.estTokens,
-			totalChars: budgetReport.totalChars,
+			estTokens: budgetReport.estAlwaysTokens,
+			estSessionTokens: budgetReport.estSessionTokens,
+			totalChars: budgetReport.alwaysLoadedChars,
 			status: budgetReport.status,
 		},
 		telemetryBar,

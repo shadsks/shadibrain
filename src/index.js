@@ -4,6 +4,7 @@ const lib = require("./core/lib");
 const budget = require("./core/budget");
 const doctor = require("./core/doctor");
 const init = require("./core/init");
+const statusline = require("./core/statusline");
 const bashGuard = require("./guards/bash-guard");
 const lintGate = require("./guards/lint-gate");
 const lifecycleGuards = require("./guards/lifecycle-guards");
@@ -16,6 +17,7 @@ module.exports = {
 	budget,
 	doctor,
 	init,
+	statusline,
 	bashGuard,
 	lintGate,
 	lifecycleGuards,

@@ -21,6 +21,7 @@ const { runDoctor, formatDoctor } = require("../src/core/doctor");
 const { runWizard } = require("../src/core/init");
 const { classify } = require("../src/guards/bash-guard");
 const { pickRoute } = require("../src/router/router");
+const { runStatusline } = require("../src/core/statusline");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
 
@@ -41,6 +42,7 @@ function helpText() {
 		"                    --uninstall       Cleanly remove shadibrain hooks & MCP (with backup)",
 		"  doctor          Run health, hook, cache-stability, and budget diagnostics [--json]",
 		"  budget          Audit unconditional session-start character & token injection [--json]",
+		"  statusline      Render live terminal statusline (git, budget, telemetry) [--compact] [--width N] [--json]",
 		"  bench           Run full 8-track reproducible benchmark suite [--json] [--svg]",
 		"  bench-e2e       Run live 10-issue Claude Code A/B trace benchmark [--model sonnet] [--dry-run] [--svg]",
 		"  boost <cmd>     Run any zero-token Python booster (query, blast, pack, contracts, memory, loop, cache-audit)",
@@ -153,6 +155,24 @@ async function main() {
 		});
 		console.log(flags.json ? JSON.stringify(rep, null, 2) : formatReport(rep));
 		process.exitCode = rep.status === "fail" ? 1 : 0;
+		return;
+	}
+
+	if (cmd === "statusline") {
+		const res = await runStatusline({
+			claudeDir:
+				typeof flags["claude-dir"] === "string"
+					? flags["claude-dir"]
+					: undefined,
+			cwd: typeof flags.cwd === "string" ? flags.cwd : undefined,
+			compact: Boolean(flags.compact),
+			width: typeof flags.width === "string" ? Number(flags.width) : undefined,
+			maxWidth:
+				typeof flags["max-width"] === "string"
+					? Number(flags["max-width"])
+					: undefined,
+		});
+		console.log(flags.json ? JSON.stringify(res.snapshot, null, 2) : res.line);
 		return;
 	}
 
