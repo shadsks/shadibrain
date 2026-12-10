@@ -39,3 +39,12 @@ shadibrain enforces cache hygiene in two ways:
 - **Atomic file writes (`src/core/lib.js`)**: All config, gate state, and task ledger writes go to a PID+nonce `.tmp` file in the same directory followed by `fs.renameSync()`, ensuring concurrent readers never observe partial JSON or truncated Markdown.
 - **Cross-platform lockfiles (`withLock`)**: Uses `fs.openSync(lock, 'wx')` (`O_EXCL`) with automatic stale-lock recovery (`5s`) and Windows `EPERM`/`EACCES` retry handling.
 - **Zero runtime dependencies**: Every JS file runs on pure Node.js 18+ stdlib; every booster runs on pure Python 3.11+ stdlib (including built-in `sqlite3` FTS5 and `ast`). No supply-chain bloat, no native binary compilation issues, identical behavior on Linux, macOS, and Windows.
+
+## 5. Live Statusline & Privacy-First Session Capture
+
+- **Statusline (`src/core/statusline.js`)**: Reads Claude Code hook JSON from stdin (`model`, `context_window.used_percentage`, `cwd`), inspects `.git/HEAD` directly (supporting standard repos, detached HEADs, and git worktree pointer files), evaluates always-loaded injection budget in fast `skipHooks` mode, and optionally appends provider-health/cache telemetry. Adapts deterministically to wide (`>= 80` cols) vs compact (`< 80` cols) terminals.
+- **Opt-In Session Capture (`src/core/session-capture.js`)**: Disabled by default (`memory.sessionCapture: false`). When enabled via `--session-capture` or `obsidian-vault`, it streams JSONL transcripts line-by-line on `SessionEnd` / `PreCompact` with zero LLM calls and enforces four privacy guarantees:
+  1. **15-pattern DLP redaction**: Runs `redact()` across the full markdown summary before atomic write so API keys, JWTs, private keys, bearer tokens, URL credentials, and personal emails are replaced with `[REDACTED]`.
+  2. **Command heads only**: Records only the executable name (e.g. `git (3)`), stripping quotes, env vars, and all command arguments so flags and secrets never touch disk.
+  3. **Paths only, never file contents**: Records edited file paths without storing `Write`/`Edit` file bodies or diffs.
+  4. **Bounded retention & fail-open execution**: Rotates notes per project via `memory.maxSessionNotes` (default `50`), links idempotently from Obsidian daily notes when a vault is configured, and exits `0` on missing transcripts or malformed JSON.

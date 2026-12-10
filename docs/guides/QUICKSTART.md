@@ -40,6 +40,9 @@ npx shadibrain init --profile full --yes
 ```bash
 npx shadibrain init --profile standard --preset design-unslop,concise-ste --yes
 
+# Or with opt-in redacted session summaries (standalone, no vault required)
+npx shadibrain init --profile standard --session-capture --yes
+
 # Or with an Obsidian/Markdown vault (zero hardcoded paths)
 npx shadibrain init --profile full --preset obsidian-vault --vault "/path/to/Obsidian Vault" --yes
 ```
@@ -51,7 +54,24 @@ Before modifying `~/.claude/settings.json`, `shadibrain init` always writes a ti
 ```bash
 node bin/shadibrain.js doctor
 node bin/shadibrain.js budget
+node bin/shadibrain.js statusline
+node bin/shadibrain.js statusline --json
 ```
+
+### Wire the Live Statusline into Claude Code
+
+To show your active profile, git branch + dirty state, model, context window %, and always-loaded injection budget in Claude Code's footer, point `statusLine.command` in `~/.claude/settings.json` to:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "node ~/.claude/shadibrain/app/src/core/statusline.js"
+  }
+}
+```
+
+Use `--compact` (or terminals narrower than 80 columns) to hide the model and telemetry bar automatically.
 
 ## 4. Test the Bash Firewall Live
 
@@ -88,6 +108,7 @@ Every guard has an environment-variable kill switch for emergencies:
 | `SHADIBRAIN_GO_GATE=0` | Disables autonomous build-worker Go-Gate |
 | `SHADIBRAIN_VERIFY_GATE=0` | Disables SubagentStop verification check |
 | `SHADIBRAIN_SKILL_ROUTER=0` | Disables SessionStart/SubagentStart skill router |
+| `SHADIBRAIN_SESSION_CAPTURE=0` | Disables opt-in SessionEnd/PreCompact session capture hook |
 
 To cleanly remove every shadibrain hook and MCP entry from Claude Code (while keeping all of your other hooks intact):
 
