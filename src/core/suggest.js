@@ -540,6 +540,88 @@ function advise(opts = {}) {
 	};
 }
 
+function formatSuggestions(result) {
+	const repo = result.repo || {};
+	const state = !repo.inRepo
+		? "no-git"
+		: repo.clean
+			? "clean"
+			: `dirty(staged=${repo.staged}, unstaged=${repo.unstaged}, untracked=${repo.untracked}${repo.conflicts ? `, conflicts=${repo.conflicts}` : ""})`;
+	const header = [
+		`shadibrain suggest | project=${result.project} | branch=${repo.branch || "none"} | state=${state}`,
+		"====================================================================",
+	];
+
+	const lines = result.suggestions.length
+		? result.suggestions.map(
+				(s, idx) =>
+					`${idx + 1}. [${s.category.toUpperCase()} | score=${s.score}] ${s.title}\n   cmd: ${s.command}\n   why: ${s.reason}`,
+			)
+		: ["No suggestions available."];
+
+	if (result.mined && result.mined.items && result.mined.items.length > 0) {
+		lines.push("");
+		lines.push(
+			`Mined repeated sequences (${result.mined.items.length} from ${result.mined.total} actions across ${result.mined.sessions} sessions):`,
+		);
+		for (const item of result.mined.items.slice(0, 5)) {
+			lines.push(
+				`  - ${item.total}x in ${item.sessions} sessions: ${item.key}`,
+			);
+		}
+		if (result.mined.written) {
+			lines.push(`  Written to: ${result.mined.file}`);
+		}
+	}
+
+	return header.concat(lines).join("\n");
+}
+
+function runSuggestCli(argv = process.argv.slice(2)) {
+	const opts = {
+		mine: false,
+		write: false,
+		json: false,
+	};
+	for (let i = 0; i < argv.length; i++) {
+		const a = argv[i];
+		if (a === "--mine") opts.mine = true;
+		else if (a === "--write") opts.write = true;
+		else if (a === "--json") opts.json = true;
+		else if (a === "--no-budget") opts.includeBudget = false;
+		else if (a === "--cwd" && argv[i + 1]) opts.cwd = argv[++i];
+		else if (a === "--logs" && argv[i + 1]) opts.logsDir = argv[++i];
+		else if (a === "--claude-dir" && argv[i + 1]) opts.claudeDir = argv[++i];
+		else if (a === "--limit" && argv[i + 1]) opts.limit = Number(argv[++i]);
+	}
+
+	if (opts.mine) {
+		const mined = mineSkillSuggestions(opts.logsDir || defaultLogsDir(), {
+			write: opts.write,
+		});
+		if (opts.json) {
+			console.log(JSON.stringify(mined, null, 2));
+		} else if (opts.write) {
+			console.log(
+				`${mined.items.length} suggestion(s) written to ${mined.file}`,
+			);
+		} else {
+			console.log(mined.markdown.trimEnd());
+		}
+		return mined;
+	}
+
+	const res = advise(opts);
+	console.log(
+		opts.json ? JSON.stringify(res, null, 2) : formatSuggestions(res),
+	);
+	return res;
+}
+
+if (require.main === module) {
+	runSuggestCli();
+}
+
 module.exports = {
 	MIN_STEPS,
 	MAX_STEPS,
@@ -558,4 +640,6 @@ module.exports = {
 	inspectRepoState,
 	rankSuggestions,
 	advise,
+	formatSuggestions,
+	runSuggestCli,
 };

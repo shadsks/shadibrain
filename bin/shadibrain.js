@@ -22,6 +22,12 @@ const { runWizard } = require("../src/core/init");
 const { classify } = require("../src/guards/bash-guard");
 const { pickRoute } = require("../src/router/router");
 const { runStatusline } = require("../src/core/statusline");
+const {
+	advise,
+	formatSuggestions,
+	mineSkillSuggestions,
+	defaultLogsDir,
+} = require("../src/core/suggest");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
 
@@ -44,6 +50,7 @@ function helpText() {
 		"  doctor          Run health, hook, cache-stability, and budget diagnostics [--json]",
 		"  budget          Audit unconditional session-start character & token injection [--json]",
 		"  statusline      Render live terminal statusline (git, budget, telemetry) [--compact] [--width N] [--json]",
+		"  suggest         Rank contextual next actions from repo state and action logs [--cwd DIR] [--mine] [--write] [--limit N] [--json]",
 		"  bench           Run full 8-track reproducible benchmark suite [--json] [--svg]",
 		"  bench-e2e       Run live 10-issue Claude Code A/B trace benchmark [--model sonnet] [--dry-run] [--svg]",
 		"  boost <cmd>     Run any zero-token Python booster (query, blast, pack, contracts, memory, loop, cache-audit)",
@@ -175,6 +182,41 @@ async function main() {
 					: undefined,
 		});
 		console.log(flags.json ? JSON.stringify(res.snapshot, null, 2) : res.line);
+		return;
+	}
+
+	if (cmd === "suggest") {
+		const logsDir =
+			typeof flags.logs === "string" ? flags.logs : defaultLogsDir();
+		if (flags.mine) {
+			const mined = mineSkillSuggestions(logsDir, {
+				write: Boolean(flags.write),
+			});
+			if (flags.json) {
+				console.log(JSON.stringify(mined, null, 2));
+			} else if (flags.write) {
+				console.log(
+					`${mined.items.length} suggestion(s) written to ${mined.file}`,
+				);
+			} else {
+				console.log(mined.markdown.trimEnd());
+			}
+			return;
+		}
+		const res = advise({
+			cwd: typeof flags.cwd === "string" ? flags.cwd : undefined,
+			logsDir,
+			claudeDir:
+				typeof flags["claude-dir"] === "string"
+					? flags["claude-dir"]
+					: undefined,
+			limit: typeof flags.limit === "string" ? Number(flags.limit) : undefined,
+			write: Boolean(flags.write),
+			includeBudget: !flags["no-budget"],
+		});
+		console.log(
+			flags.json ? JSON.stringify(res, null, 2) : formatSuggestions(res),
+		);
 		return;
 	}
 
