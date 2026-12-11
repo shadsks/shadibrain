@@ -65,6 +65,24 @@ function helpText() {
 	].join("\n");
 }
 
+const BOOL_FLAGS = new Set([
+	"json",
+	"dry-run",
+	"link",
+	"yes",
+	"uninstall",
+	"session-capture",
+	"compact",
+	"svg",
+	"powershell",
+	"mine",
+	"write",
+	"no-budget",
+	"check",
+	"auto",
+	"all-plugins",
+]);
+
 function parseFlags(args) {
 	const flags = { _: [] };
 	for (let i = 0; i < args.length; i++) {
@@ -76,7 +94,7 @@ function parseFlags(args) {
 			} else {
 				const key = a.slice(2);
 				const next = args[i + 1];
-				if (next && !next.startsWith("-")) {
+				if (!BOOL_FLAGS.has(key) && next && !next.startsWith("-")) {
 					flags[key] = next;
 					i++;
 				} else {
