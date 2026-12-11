@@ -9,6 +9,7 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const { claudeDir, defaultConfigPath, loadConfig } = require("./config");
 const { measure } = require("./budget");
+const pmManual = require("./pm-manual");
 
 function checkCmd(bin, args = ["--version"]) {
 	const r = spawnSync(bin, args, {
@@ -154,6 +155,36 @@ function runDoctor(opts = {}) {
 	const activePresets = Object.entries(cfg.presets)
 		.filter(([, v]) => v)
 		.map(([k]) => k);
+
+	const pmCacheRoot = path.join(
+		baseDir,
+		"plugins",
+		"cache",
+		pmManual.DEFAULT_PLUGIN,
+	);
+	if (fs.existsSync(pmCacheRoot)) {
+		const pmRes = pmManual.run(path.join(baseDir, "plugins"), { check: true });
+		if (pmRes.errors.length > 0) {
+			checks.push({
+				name: "pm-skills manual-only flag",
+				status: "warn",
+				detail: `${pmRes.errors.length} error(s) reading plugin cache`,
+			});
+		} else if (pmRes.changed.length > 0) {
+			checks.push({
+				name: "pm-skills manual-only flag",
+				status: "warn",
+				detail: `missing on ${pmRes.changed.length} of ${pmRes.total} file(s); run "shadibrain pm-manual"`,
+			});
+		} else {
+			checks.push({
+				name: "pm-skills manual-only flag",
+				status: "pass",
+				detail: `enforced on ${pmRes.total} cached file(s)`,
+			});
+		}
+	}
+
 	const ok = !checks.some((c) => c.status === "fail");
 	return {
 		ok,

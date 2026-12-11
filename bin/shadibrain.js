@@ -28,6 +28,7 @@ const {
 	mineSkillSuggestions,
 	defaultLogsDir,
 } = require("../src/core/suggest");
+const pmManual = require("../src/core/pm-manual");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
 
@@ -51,6 +52,7 @@ function helpText() {
 		"  budget          Audit unconditional session-start character & token injection [--json]",
 		"  statusline      Render live terminal statusline (git, budget, telemetry) [--compact] [--width N] [--json]",
 		"  suggest         Rank contextual next actions from repo state and action logs [--cwd DIR] [--mine] [--write] [--limit N] [--json]",
+		"  pm-manual       Enforce disable-model-invocation: true on cached plugin skills [--check] [--auto] [--plugin NAME] [--all-plugins] [--json]",
 		"  bench           Run full 8-track reproducible benchmark suite [--json] [--svg]",
 		"  bench-e2e       Run live 10-issue Claude Code A/B trace benchmark [--model sonnet] [--dry-run] [--svg]",
 		"  boost <cmd>     Run any zero-token Python booster (query, blast, pack, contracts, memory, loop, cache-audit)",
@@ -217,6 +219,30 @@ async function main() {
 		console.log(
 			flags.json ? JSON.stringify(res, null, 2) : formatSuggestions(res),
 		);
+		return;
+	}
+
+	if (cmd === "pm-manual") {
+		const res = pmManual.run(
+			flags._[0] ||
+				pmManual.defaultPluginsDir(
+					typeof flags["claude-dir"] === "string"
+						? flags["claude-dir"]
+						: undefined,
+				),
+			{
+				check: Boolean(flags.check),
+				mode: flags.auto ? "auto" : "manual",
+				plugin: typeof flags.plugin === "string" ? flags.plugin : undefined,
+				allPlugins: Boolean(flags["all-plugins"]),
+			},
+		);
+		console.log(
+			flags.json ? JSON.stringify(res, null, 2) : pmManual.formatPmManual(res),
+		);
+		if (res.errors.length > 0) process.exitCode = 2;
+		else if (flags.check && res.changed.length > 0) process.exitCode = 1;
+		else process.exitCode = 0;
 		return;
 	}
 
