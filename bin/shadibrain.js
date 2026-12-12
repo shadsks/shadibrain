@@ -30,6 +30,7 @@ const {
 } = require("../src/core/suggest");
 const pmManual = require("../src/core/pm-manual");
 const graphifyLocal = require("../src/memory/graphify-local");
+const precommit = require("../src/precommit/install");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
 
@@ -56,6 +57,7 @@ function helpText() {
 		"  pm-manual       Enforce disable-model-invocation: true on cached plugin skills [--check] [--auto] [--plugin NAME] [--all-plugins] [--json]",
 		"  graph <cmd>     Local zero-API AST code graph (build|update|query|path|explain|stats) [--cwd DIR] [--undirected] [--limit N] [--json]",
 		"  refine <cmd>    Evidence-backed lesson store (apply|list|index|promote|rollback|show) [--session L] [--go QUOTE] [--dry-run] [--dedupe]",
+		"  precommit <cmd> Opt-in git pre-commit hook (install|uninstall|check) [repoPath] [--cmd CMD] [--chain] [--json]",
 		"  bench           Run full 8-track reproducible benchmark suite [--json] [--svg]",
 		"  bench-e2e       Run live 10-issue Claude Code A/B trace benchmark [--model sonnet] [--dry-run] [--svg]",
 		"  boost <cmd>     Run any zero-token Python booster (query, blast, pack, contracts, memory, loop, cache-audit)",
@@ -85,6 +87,7 @@ const BOOL_FLAGS = new Set([
 	"auto",
 	"all-plugins",
 	"undirected",
+	"chain",
 ]);
 
 function parseFlags(args) {
@@ -472,6 +475,65 @@ async function main() {
 			stdio: "inherit",
 		});
 		process.exitCode = r.status ?? 0;
+		return;
+	}
+
+	if (cmd === "precommit") {
+		const sub = flags._[0];
+		const repoPath = flags._[1] || process.cwd();
+		try {
+			if (sub === "install") {
+				const res = precommit.installHook(repoPath, flags.cmd, {
+					chain: Boolean(flags.chain),
+				});
+				console.log(
+					flags.json
+						? JSON.stringify(res, null, 2)
+						: res.chained
+							? `chained into existing ${res.manager} hook: ${res.hookFile}\nbackup: ${res.backupFile}\ncommand: ${res.command}`
+							: `installed: ${res.hookFile}\ncommand: ${res.command}\nBlocks a commit when the command fails. Skip once: git commit --no-verify. Remove: shadibrain precommit uninstall.`,
+				);
+				return;
+			}
+			if (sub === "uninstall") {
+				const res = precommit.uninstallHook(repoPath);
+				console.log(
+					flags.json
+						? JSON.stringify(res, null, 2)
+						: res.removed
+							? res.chained
+								? `removed shadibrain chain block from ${res.hookFile} (existing hook preserved)`
+								: `removed: ${res.hookFile}`
+							: `no pre-commit hook at ${res.hookFile}, nothing to remove`,
+				);
+				return;
+			}
+			if (sub === "check") {
+				const res = precommit.checkHook(repoPath);
+				console.log(
+					flags.json
+						? JSON.stringify(res, null, 2)
+						: res.ours || res.chained
+							? `installed (${res.chained ? `chained with ${res.manager}` : "standalone"}): ${res.hookFile} (command: ${res.command})`
+							: res.foreign
+								? `foreign ${res.manager || "custom"} hook present: ${res.hookFile} (use --chain to append)`
+								: `not installed (${res.hookFile})`,
+				);
+				process.exitCode = res.ours || res.chained ? 0 : 1;
+				return;
+			}
+			console.error(
+				'Usage: shadibrain precommit <install|uninstall|check> [repoPath] [--cmd "<test command>"] [--chain] [--json]',
+			);
+			process.exitCode = 2;
+		} catch (err) {
+			if (err instanceof precommit.PrecommitError) {
+				console.error(err.message);
+				process.exitCode = err.exitCode || 1;
+				return;
+			}
+			throw err;
+		}
 		return;
 	}
 
