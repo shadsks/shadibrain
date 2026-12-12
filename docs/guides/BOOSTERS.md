@@ -58,3 +58,43 @@ shadibrain boost contracts snapshot --cwd .
 shadibrain boost contracts diff --cwd .
 ```
 Exits `2` if a required parameter was added, a return type changed, or an exported schema field was removed.
+
+---
+
+## Local AST Code Graph (`shadibrain graph`) vs Symbol Index (`shadibrain boost query|blast`)
+
+ShadiBrain includes two complementary zero-token code intelligence engines. Choosing the right one avoids redundant scans and gives faster, tighter context:
+
+| Dimension | `shadibrain graph` (`src/memory/graphify-local.js`) | `shadibrain boost query\|blast` (`boosters/sb_boost.py`) |
+| :--- | :--- | :--- |
+| **Runtime** | Pure Node.js (zero dependencies, works without Python) | Python 3.11+ stdlib + SQLite FTS5 |
+| **Languages** | JavaScript, TypeScript, Python | Python, JS/TS, Rust, Go |
+| **Primary Data Model** | Directed property graph (`graphify-out/graph.json`): `defines`, `imports`, `calls`, `extends` | FTS5 BM25 symbol table + git temporal co-change matrix |
+| **Cache Strategy** | Incremental `.graph-cache.json` (`mtimeMs` + `size` fast-path, `sha256` hash reuse on touch, delete pruning) | SQLite `mtime` incremental table |
+| **Best For** | Multi-hop call/import shortest paths (`graph path A B`), inheritance trees, and explaining a concept's neighborhood (`graph explain X`) | Sub-10ms fuzzy symbol lookup (`boost query`), historical git co-change blast radius (`boost blast`), and Rust/Go repos |
+| **Artifact Output** | Shareable `graphify-out/graph.json` + `GRAPH_REPORT.md` hub summary | Local SQLite cache under `.shadibrain/` |
+
+### When to Use Which
+
+- **Use `shadibrain boost query <term>`** when you need to jump straight to a symbol definition across JS/TS/Python/Rust/Go with BM25 ranking.
+- **Use `shadibrain boost blast <file>`** before editing a shared module when git co-change history and exact impacted test slicing matter.
+- **Use `shadibrain graph`** when tracing **how A reaches B across multiple hops**, inspecting class/interface `extends` hierarchies, or working in a Node-only environment where Python is unavailable.
+
+### Local AST Code Graph Workflow
+
+```bash
+# Full build (writes graphify-out/graph.json, GRAPH_REPORT.md, and .graph-cache.json)
+shadibrain graph build --cwd .
+
+# Incremental update after edits (reuses unchanged files via mtime/size and SHA-256)
+shadibrain graph update --cwd .
+
+# Query nodes with 1-hop incoming/outgoing neighbors
+shadibrain graph query atomicWrite --limit 5
+
+# Shortest directed call/import path between two symbols or files
+shadibrain graph path runDoctor atomicWrite
+
+# Explain one concept (defines, imports, callers, callees, inheritance)
+shadibrain graph explain withFlag
+```
