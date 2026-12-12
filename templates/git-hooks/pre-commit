@@ -1,0 +1,13 @@
+#!/bin/sh
+# shadibrain-precommit v1: cross-platform git pre-commit gate template
+# Skip once with: git commit --no-verify (or SHADIBRAIN_PRECOMMIT=0)
+[ "${SHADIBRAIN_PRECOMMIT:-1}" = "0" ] && exit 0
+CMD='__SHADIBRAIN_CMD__'
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+(eval "$CMD")
+status=$?
+if [ "$status" -ne 0 ]; then
+  printf '%s\n' "pre-commit: test command failed (exit $status), commit blocked: $CMD" >&2
+fi
+exit $status
