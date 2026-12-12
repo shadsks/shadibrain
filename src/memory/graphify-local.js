@@ -589,6 +589,310 @@ function loadGraph(rootDir = process.cwd(), opts = {}) {
 	return JSON.parse(fs.readFileSync(graphFile, "utf8"));
 }
 
+function buildAdjacency(graph) {
+	const byId = new Map();
+	const outgoing = new Map();
+	const incoming = new Map();
+	const undirected = new Map();
+
+	for (const n of graph.nodes || []) {
+		byId.set(n.id, n);
+		outgoing.set(n.id, []);
+		incoming.set(n.id, []);
+		undirected.set(n.id, []);
+	}
+
+	for (const e of graph.edges || []) {
+		if (!byId.has(e.from) || !byId.has(e.to)) continue;
+		outgoing.get(e.from).push(e);
+		incoming.get(e.to).push(e);
+		undirected.get(e.from).push({ edge: e, next: e.to, dir: "out" });
+		undirected.get(e.to).push({ edge: e, next: e.from, dir: "in" });
+	}
+
+	return { byId, outgoing, incoming, undirected };
+}
+
+function scoreNode(node, rawTerm) {
+	const term = String(rawTerm || "")
+		.trim()
+		.toLowerCase();
+	if (!term) return 0;
+	const idLow = node.id.toLowerCase();
+	const nameLow = node.name.toLowerCase();
+	const fileLow = node.file.toLowerCase();
+	const sigLow = String(node.signature || "").toLowerCase();
+
+	let score = 0;
+	if (idLow === term) score += 200;
+	if (nameLow === term) score += 120;
+	else if (nameLow.startsWith(term)) score += 70;
+	else if (nameLow.includes(term)) score += 45;
+
+	if (fileLow === term || fileLow.endsWith(`/${term}`)) score += 90;
+	else if (fileLow.includes(term)) score += 30;
+
+	if (sigLow.includes(term)) score += 15;
+
+	const tokens = term.split(/[^a-z0-9_]+/).filter((t) => t.length >= 2);
+	if (tokens.length > 1) {
+		let matched = 0;
+		for (const tok of tokens) {
+			if (
+				nameLow.includes(tok) ||
+				fileLow.includes(tok) ||
+				sigLow.includes(tok)
+			) {
+				matched++;
+				score += 12;
+			}
+		}
+		if (matched === tokens.length) score += 25;
+	}
+
+	// Prefer symbols slightly over container file nodes when scores tie
+	if (score > 0 && node.kind !== "file") score += 2;
+	return score;
+}
+
+function queryGraph(graph, term, opts = {}) {
+	const limit = opts.limit && opts.limit > 0 ? opts.limit : 10;
+	const adj = buildAdjacency(graph);
+	const scored = [];
+
+	for (const node of graph.nodes || []) {
+		const score = scoreNode(node, term);
+		if (score > 0) scored.push({ node, score });
+	}
+
+	scored.sort(
+		(a, b) => b.score - a.score || a.node.id.localeCompare(b.node.id),
+	);
+
+	const hits = scored.slice(0, limit).map(({ node, score }) => ({
+		...node,
+		score,
+		outgoing: (adj.outgoing.get(node.id) || []).slice(0, 8).map((e) => ({
+			type: e.type,
+			to: e.to,
+			name: adj.byId.get(e.to)?.name || e.to,
+		})),
+		incoming: (adj.incoming.get(node.id) || []).slice(0, 8).map((e) => ({
+			type: e.type,
+			from: e.from,
+			name: adj.byId.get(e.from)?.name || e.from,
+		})),
+	}));
+
+	return { term, count: hits.length, hits };
+}
+
+function resolveNode(graph, term) {
+	const q = queryGraph(graph, term, { limit: 1 });
+	return q.hits.length ? q.hits[0] : null;
+}
+
+function shortestPath(graph, fromTerm, toTerm, opts = {}) {
+	const directed = opts.directed !== false;
+	const maxDepth = opts.maxDepth && opts.maxDepth > 0 ? opts.maxDepth : 8;
+	const adj = buildAdjacency(graph);
+	const start = resolveNode(graph, fromTerm);
+	const goal = resolveNode(graph, toTerm);
+
+	if (!start || !goal) {
+		return {
+			found: false,
+			reason: !start
+				? `source node not found: ${fromTerm}`
+				: `target node not found: ${toTerm}`,
+			from: start ? start.id : null,
+			to: goal ? goal.id : null,
+			hops: 0,
+			nodes: [],
+			edges: [],
+		};
+	}
+
+	if (start.id === goal.id) {
+		return {
+			found: true,
+			directed,
+			from: start.id,
+			to: goal.id,
+			hops: 0,
+			nodes: [adj.byId.get(start.id)],
+			edges: [],
+		};
+	}
+
+	const queue = [{ id: start.id, depth: 0 }];
+	const visited = new Set([start.id]);
+	const prev = new Map();
+
+	while (queue.length > 0) {
+		const cur = queue.shift();
+		if (cur.depth >= maxDepth) continue;
+
+		const neighbors = directed
+			? (adj.outgoing.get(cur.id) || []).map((e) => ({
+					next: e.to,
+					edge: e,
+					dir: "out",
+				}))
+			: adj.undirected.get(cur.id) || [];
+
+		for (const step of neighbors) {
+			if (visited.has(step.next)) continue;
+			visited.add(step.next);
+			prev.set(step.next, {
+				fromId: cur.id,
+				edge: step.edge,
+				dir: step.dir,
+			});
+			if (step.next === goal.id) {
+				const pathNodes = [];
+				const pathEdges = [];
+				let walk = goal.id;
+				while (walk) {
+					pathNodes.push(adj.byId.get(walk));
+					const p = prev.get(walk);
+					if (!p) break;
+					pathEdges.push({ ...p.edge, dir: p.dir });
+					walk = p.fromId;
+				}
+				pathNodes.reverse();
+				pathEdges.reverse();
+				return {
+					found: true,
+					directed,
+					from: start.id,
+					to: goal.id,
+					hops: pathEdges.length,
+					nodes: pathNodes,
+					edges: pathEdges,
+				};
+			}
+			queue.push({ id: step.next, depth: cur.depth + 1 });
+		}
+	}
+
+	return {
+		found: false,
+		directed,
+		reason: `no ${directed ? "directed" : "undirected"} path within ${maxDepth} hops`,
+		from: start.id,
+		to: goal.id,
+		hops: 0,
+		nodes: [],
+		edges: [],
+	};
+}
+
+function explainConcept(graph, term) {
+	const adj = buildAdjacency(graph);
+	const target = resolveNode(graph, term);
+	if (!target) {
+		return { found: false, term, reason: `concept not found: ${term}` };
+	}
+
+	const node = adj.byId.get(target.id);
+	const outEdges = adj.outgoing.get(node.id) || [];
+	const inEdges = adj.incoming.get(node.id) || [];
+	const fmtRef = (id) => {
+		const n = adj.byId.get(id);
+		return n
+			? { id: n.id, name: n.name, kind: n.kind, loc: `${n.file}:${n.line}` }
+			: { id };
+	};
+
+	return {
+		found: true,
+		term,
+		node,
+		defines: outEdges
+			.filter((e) => e.type === "defines")
+			.map((e) => fmtRef(e.to)),
+		imports: outEdges
+			.filter((e) => e.type === "imports")
+			.map((e) => fmtRef(e.to)),
+		importedBy: inEdges
+			.filter((e) => e.type === "imports")
+			.map((e) => fmtRef(e.from)),
+		calls: outEdges.filter((e) => e.type === "calls").map((e) => fmtRef(e.to)),
+		calledBy: inEdges
+			.filter((e) => e.type === "calls")
+			.map((e) => fmtRef(e.from)),
+		extends: outEdges
+			.filter((e) => e.type === "extends")
+			.map((e) => fmtRef(e.to)),
+		extendedBy: inEdges
+			.filter((e) => e.type === "extends")
+			.map((e) => fmtRef(e.from)),
+	};
+}
+
+function formatQuery(res) {
+	if (!res.hits.length) return `No graph nodes matched "${res.term}".`;
+	const lines = [`Graph query "${res.term}" (${res.count} hit(s)):`];
+	for (const h of res.hits) {
+		lines.push(
+			`- [${h.kind}] ${h.name} (${h.file}:${h.line}) score=${h.score}`,
+		);
+		if (h.outgoing.length) {
+			lines.push(
+				`    out: ${h.outgoing.map((e) => `${e.type}->${e.name}`).join(", ")}`,
+			);
+		}
+		if (h.incoming.length) {
+			lines.push(
+				`    in : ${h.incoming.map((e) => `${e.name}-[${e.type}]`).join(", ")}`,
+			);
+		}
+	}
+	return lines.join("\n");
+}
+
+function formatPath(res) {
+	if (!res.found) return `No path: ${res.reason}`;
+	if (res.hops === 0) {
+		const n = res.nodes[0];
+		return `Same node (0 hops): ${n.name} (${n.file}:${n.line})`;
+	}
+	const parts = [];
+	for (let i = 0; i < res.nodes.length; i++) {
+		const n = res.nodes[i];
+		parts.push(`${n.name} (${n.file}:${n.line})`);
+		if (i < res.edges.length) {
+			const e = res.edges[i];
+			const arrow = e.dir === "in" ? `<-[${e.type}]-` : `-[${e.type}]->`;
+			parts.push(arrow);
+		}
+	}
+	return `Path (${res.hops} hop(s), ${res.directed ? "directed" : "undirected"}):\n  ${parts.join(" ")}`;
+}
+
+function formatExplain(res) {
+	if (!res.found) return res.reason;
+	const n = res.node;
+	const lines = [`Concept: ${n.name} [${n.kind}] (${n.file}:${n.line})`];
+	if (n.signature) lines.push(`Signature: ${n.signature}`);
+	const addSection = (label, arr) => {
+		if (!arr.length) return;
+		lines.push(`${label} (${arr.length}):`);
+		for (const item of arr.slice(0, 12)) {
+			lines.push(`  - ${item.name} (${item.loc})`);
+		}
+	};
+	addSection("Defines", res.defines);
+	addSection("Imports", res.imports);
+	addSection("Imported by", res.importedBy);
+	addSection("Calls", res.calls);
+	addSection("Called by", res.calledBy);
+	addSection("Extends", res.extends);
+	addSection("Extended by", res.extendedBy);
+	return lines.join("\n");
+}
+
 module.exports = {
 	GRAPH_VERSION,
 	DEFAULT_OUT_DIR,
@@ -607,4 +911,12 @@ module.exports = {
 	renderGraphReport,
 	buildGraph,
 	loadGraph,
+	buildAdjacency,
+	queryGraph,
+	resolveNode,
+	shortestPath,
+	explainConcept,
+	formatQuery,
+	formatPath,
+	formatExplain,
 };

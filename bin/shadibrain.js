@@ -29,6 +29,7 @@ const {
 	defaultLogsDir,
 } = require("../src/core/suggest");
 const pmManual = require("../src/core/pm-manual");
+const graphifyLocal = require("../src/memory/graphify-local");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
 
@@ -53,6 +54,7 @@ function helpText() {
 		"  statusline      Render live terminal statusline (git, budget, telemetry) [--compact] [--width N] [--json]",
 		"  suggest         Rank contextual next actions from repo state and action logs [--cwd DIR] [--mine] [--write] [--limit N] [--json]",
 		"  pm-manual       Enforce disable-model-invocation: true on cached plugin skills [--check] [--auto] [--plugin NAME] [--all-plugins] [--json]",
+		"  graph <cmd>     Local zero-API AST code graph (build|query|path|explain|stats) [--cwd DIR] [--undirected] [--limit N] [--json]",
 		"  bench           Run full 8-track reproducible benchmark suite [--json] [--svg]",
 		"  bench-e2e       Run live 10-issue Claude Code A/B trace benchmark [--model sonnet] [--dry-run] [--svg]",
 		"  boost <cmd>     Run any zero-token Python booster (query, blast, pack, contracts, memory, loop, cache-audit)",
@@ -81,6 +83,7 @@ const BOOL_FLAGS = new Set([
 	"check",
 	"auto",
 	"all-plugins",
+	"undirected",
 ]);
 
 function parseFlags(args) {
@@ -261,6 +264,118 @@ async function main() {
 		if (res.errors.length > 0) process.exitCode = 2;
 		else if (flags.check && res.changed.length > 0) process.exitCode = 1;
 		else process.exitCode = 0;
+		return;
+	}
+
+	if (cmd === "graph") {
+		const sub = flags._[0] || "stats";
+		const cwd =
+			typeof flags.cwd === "string" ? path.resolve(flags.cwd) : process.cwd();
+		const outDir =
+			typeof flags["out-dir"] === "string" ? flags["out-dir"] : undefined;
+
+		if (sub === "build") {
+			const built = graphifyLocal.buildGraph(cwd, { outDir });
+			if (flags.json) {
+				console.log(
+					JSON.stringify(
+						{
+							graphFile: built.graphFile,
+							reportFile: built.reportFile,
+							stats: built.graph.stats,
+						},
+						null,
+						2,
+					),
+				);
+			} else {
+				const s = built.graph.stats;
+				console.log(
+					`Graph built: ${s.files} files, ${s.nodes} nodes, ${s.edges} edges in ${s.elapsedMs}ms -> ${built.graphFile}`,
+				);
+			}
+			return;
+		}
+
+		const graph =
+			graphifyLocal.loadGraph(cwd, { outDir }) ||
+			graphifyLocal.buildGraph(cwd, { outDir, write: false }).graph;
+
+		if (sub === "query") {
+			const term = flags._.slice(1).join(" ");
+			if (!term) {
+				console.error(
+					'Usage: shadibrain graph query "<term>" [--cwd DIR] [--limit N] [--json]',
+				);
+				process.exitCode = 1;
+				return;
+			}
+			const res = graphifyLocal.queryGraph(graph, term, {
+				limit:
+					typeof flags.limit === "string" ? Number(flags.limit) : undefined,
+			});
+			console.log(
+				flags.json
+					? JSON.stringify(res, null, 2)
+					: graphifyLocal.formatQuery(res),
+			);
+			return;
+		}
+
+		if (sub === "path") {
+			const from = flags._[1];
+			const to = flags._[2];
+			if (!from || !to) {
+				console.error(
+					'Usage: shadibrain graph path "<from>" "<to>" [--undirected] [--cwd DIR] [--json]',
+				);
+				process.exitCode = 1;
+				return;
+			}
+			const res = graphifyLocal.shortestPath(graph, from, to, {
+				directed: !flags.undirected,
+			});
+			console.log(
+				flags.json
+					? JSON.stringify(res, null, 2)
+					: graphifyLocal.formatPath(res),
+			);
+			process.exitCode = res.found ? 0 : 1;
+			return;
+		}
+
+		if (sub === "explain") {
+			const term = flags._.slice(1).join(" ");
+			if (!term) {
+				console.error(
+					'Usage: shadibrain graph explain "<concept>" [--cwd DIR] [--json]',
+				);
+				process.exitCode = 1;
+				return;
+			}
+			const res = graphifyLocal.explainConcept(graph, term);
+			console.log(
+				flags.json
+					? JSON.stringify(res, null, 2)
+					: graphifyLocal.formatExplain(res),
+			);
+			process.exitCode = res.found ? 0 : 1;
+			return;
+		}
+
+		if (sub === "stats") {
+			console.log(
+				flags.json
+					? JSON.stringify(graph.stats, null, 2)
+					: `Graph stats: files=${graph.stats.files}, nodes=${graph.stats.nodes}, edges=${graph.stats.edges}`,
+			);
+			return;
+		}
+
+		console.error(
+			`Unknown graph subcommand: ${sub} (expected build|query|path|explain|stats)`,
+		);
+		process.exitCode = 1;
 		return;
 	}
 
