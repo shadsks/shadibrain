@@ -38,3 +38,29 @@ test("blind grader scores fx-good over fx-bad deterministically with fixed seed"
 	assert.strictEqual(r1.wins[goodKey], 12);
 	assert.strictEqual(r1.significant, true);
 });
+
+test("telemetry-strip.svg enforces per-column clipPath and non-overlapping text budgets", () => {
+	const svg = fs.readFileSync(
+		path.join(__dirname, "..", "docs", "assets", "telemetry-strip.svg"),
+		"utf8",
+	);
+	assert.ok(svg.includes('viewBox="0 0 920 120"'), "expected 920px wide strip");
+	for (let i = 0; i < 4; i++) {
+		assert.ok(
+			svg.includes(`id="kpi-col-${i}"`),
+			`missing clipPath for column ${i}`,
+		);
+	}
+	const smallTexts = [
+		...svg.matchAll(/<text[^>]*font-size="9\.5"[^>]*>([^<]+)<\/text>/g),
+	].map((m) =>
+		m[1].replace(/&amp;/g, "&").replace(/&gt;/g, ">").replace(/&lt;/g, "<"),
+	);
+	assert.strictEqual(smallTexts.length, 8);
+	for (const label of smallTexts) {
+		assert.ok(
+			label.length <= 31,
+			`telemetry-strip caption too wide (${label.length} chars): ${label}`,
+		);
+	}
+});

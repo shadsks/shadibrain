@@ -107,14 +107,14 @@ def index_dirs(dirs: list[tuple[str, Path]], con: sqlite3.Connection) -> dict[st
                     continue
                 first_h = re.search(r"^#\s+(.+)$", body, re.MULTILINE)
                 title = first_h.group(1).strip() if first_h else fp.stem
-                vec = json.dumps(embed_text(f"{title}\n{body[:4000]}"))
+                vec = json.dumps(embed_text(f"{title}\n{body[:16000]}"))
                 snippet = re.sub(r"\s+", " ", body[:240]).strip()
                 con.execute(
                     "INSERT OR REPLACE INTO docs(path, source, title, mtime, size, vec, snippet) VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (key, source, title, st.st_mtime, st.st_size, vec, snippet),
                 )
                 con.execute("DELETE FROM docs_fts WHERE path = ?", (key,))
-                con.execute("INSERT INTO docs_fts(path, title, body) VALUES (?, ?, ?)", (key, title, body[:8000]))
+                con.execute("INSERT INTO docs_fts(path, title, body) VALUES (?, ?, ?)", (key, title, body[:32000]))
                 indexed += 1
     con.commit()
     total = con.execute("SELECT COUNT(*) FROM docs").fetchone()[0]

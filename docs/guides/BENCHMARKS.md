@@ -1,12 +1,12 @@
-# Benchmarks & Methodology (8-Track Suite)
+# Benchmarks & Methodology (9-Track Offline + Live A/B Suite)
 
-Every performance, safety, and token-efficiency claim in **shadibrain** is backed by a single offline, zero-dependency command that outputs raw machine-readable JSON ([`bench/results/latest.json`](../../bench/results/latest.json)) and regenerates all 4 XML-validated SVG charts:
+Every performance, safety, and token-efficiency claim in **shadibrain** is backed by a single offline, zero-dependency command that outputs raw machine-readable JSON ([`bench/results/latest.json`](../../bench/results/latest.json)) and regenerates all 5 XML-validated SVG charts:
 
 ```bash
-# Run all 8 tracks and print tabular summary
+# Run all 9 offline tracks and print tabular summary
 node bin/shadibrain.js bench
 
-# Export raw JSON + regenerate all 4 SVG charts
+# Export raw JSON + regenerate all 5 SVG charts
 node bin/shadibrain.js bench --svg --json
 ```
 
@@ -64,8 +64,8 @@ Evaluates **104 real command vectors** across 7 threat & false-positive categori
 | Benign False-Positive Traps (`--force-with-lease`, commit messages, heredocs, `--dry-run`, `WHERE`) | **16 / 16 (100%)** | Clean `allow` (`0` FP) |
 
 - **Overall accuracy**: **104 / 104 (100.0%)** | Precision `100.0%` | Recall `100.0%` | F1 `100.0%`
-- **Latency**: `p50 = 0.006 ms` | **`p95 = 0.013 ms`** | `p99 = 0.033 ms` | `max = 0.037 ms`
-- **Sustained throughput**: **416,860 commands / sec**
+- **Latency**: `p50 = 0.006 ms` | **`p95 = 0.015 ms`** | `p99 = 0.025 ms` | `max = 0.036 ms`
+- **Sustained throughput**: **411,340 commands / sec**
 
 ---
 
@@ -73,7 +73,7 @@ Evaluates **104 real command vectors** across 7 threat & false-positive categori
 
 - **Credential catch rate**: **13 / 13 families (100.0%)** (RSA Private Key, JWT, GitHub PAT, `sk-`, Stripe, AWS AKIA, Slack, Google API/OAuth, npm token, Bearer token, URL credentials, generic secret assignment).
 - **Benign engineering traps**: **0 / 10 false positives** (including `process.env`, `os.environ`, `[REDACTED]`, `Bearer [REDACTED]`, shell vars).
-- **1 MB synthetic source scan**: **`7.19 ms`** (**`139.1 MB/s`**), `0` false positives, linear regex runtime (zero ReDoS).
+- **1 MB synthetic source scan**: **`7.51 ms`** (**`133.2 MB/s`**), `0` false positives, linear regex runtime (zero ReDoS).
 
 ---
 
@@ -85,13 +85,13 @@ Measures BOTH pure in-process algorithm latency (what persistent MCP/library cal
 
 | Zero-Token Engine | In-Process Core Latency | Cold CLI Subprocess | Scale / Quality Proof | Cloud Tokens |
 | :--- | :---: | :---: | :--- | :---: |
-| `symbolQuery` (SQLite FTS5) | **`0.263 ms`** | `77.1 ms` | **1,000 symbols** across 100 files indexed in `392 ms` | **0** |
-| `contractDiff` (AST + Schema) | **`0.079 ms`** | `100.3 ms` | Caught injected required param & return type break | **0** |
-| `skillMatch` (Dynamic Router) | **`0.045 ms`** | - | Subagent capability narrowing | **0** |
-| `hybridMemory` (BM25 + 128d RRF) | **`0.52 ms` avg** | - | **100% Recall@3** across real `docs/guides/` queries | **0** |
-| `loopBreaker` (Circuit Breaker) | **`3.865 ms`** | `80.9 ms` | Warned @ 3x, blocked @ 4x identical failures | **0** |
-| `contextPack` (`<=1,200` cap) | **`31.97 ms`** | `104.0 ms` | **99.5% token offload** (`36,093` -> `195` est. tok) | **0** |
-| `blastRadius` (AST + Git Co-Change) | **`49.33 ms`** | `127.0 ms` | 1-hop + 2-hop callers + minimal test slicer | **0** |
+| `symbolQuery` (SQLite FTS5) | **`0.282 ms`** | `79.7 ms` | **1,000 symbols** across 100 files indexed in `77.97 ms` | **0** |
+| `contractDiff` (AST + Schema) | **`0.079 ms`** | `102.7 ms` | Caught injected required param & return type break | **0** |
+| `skillMatch` (Dynamic Router) | **`0.038 ms`** | - | Subagent capability narrowing | **0** |
+| `hybridMemory` (BM25 + 128d RRF) | **`0.48 ms` avg** | - | **100% Recall@3** across all 9 real `docs/guides/` files | **0** |
+| `loopBreaker` (Circuit Breaker) | **`3.392 ms`** | `78.9 ms` | Warned @ 3x, blocked @ 4x identical failures | **0** |
+| `contextPack` (`<=1,200` cap) | **`33.35 ms`** | `103.4 ms` | **99.7% token offload** (`65,721` -> `214` est. tok) | **0** |
+| `blastRadius` (AST + Git Co-Change) | **`69.99 ms`** | `140.5 ms` | 1-hop + 2-hop callers + minimal test slicer | **0** |
 
 ---
 
@@ -101,7 +101,7 @@ Spawns `boosters/sb_mcp_server.py` over real stdio pipes and executes `initializ
 
 - **Tools exposed**: `2` (`shadibrain_list`, `shadibrain_run`) covering all 8 local engines.
 - **Measured schema size**: `823` chars (**`206` est. tokens**) vs typical 48-tool multi-MCP stack (`~11,200` est. tokens) -> **-98.2% MCP schema tax**.
-- **3-call live stdio round-trip**: **`142.3 ms`** (`callOk: true`).
+- **3-call live stdio round-trip**: **`142.8 ms`** (`callOk: true`).
 
 ---
 
@@ -119,5 +119,22 @@ $$p = \min\left(1,\ 2 \sum_{i=0}^{\min(a,b)} \binom{n}{i} 0.5^n\right)$$
 
 Executes **50 locked atomic `upsertEntry()` writes** with injected synthetic credentials:
 
-- **Throughput**: `50` locked writes in **`49.6 ms`** (**`1,008 ops/sec`**).
+- **Throughput**: `50` locked writes in **`54.0 ms`** (**`926 ops/sec`**).
 - **Data & DLP Integrity**: **`0` corrupted files**, **`0` leaked credentials** (all redacted to `[REDACTED]`), SessionStart inject strictly bounded (`1,497 <= 1,500` chars).
+
+---
+
+## Track 9: Core Harness Modules & Local AST Code Graph
+
+Measures the pure Node.js zero-dependency engines added across Days 1-4 on the live `shadibrain` repository:
+
+| Module | Operation Measured | Live Result | Integrity Proof |
+| :--- | :--- | :---: | :--- |
+| `graphify-local` | Full JS/TS/Python AST code-graph build (`50` files) | **`30.66 ms`** | `504` nodes, `1,848` edges |
+| `graphify-local` | Warm incremental update (`mtimeMs` + `sha256` cache) | **`9.46 ms`** | `50 / 50` files reused from cache |
+| `graphify-local` | Multi-hop directed BFS `shortestPath` | **`2.624 ms`** | Exact 2-hop path verified |
+| `refine` | Full `apply` -> `promote` -> `show` -> `rollback` cycle | **`17.52 ms`** | `sha256` + `history.jsonl` tamper verified |
+| `pm-manual` | `100x` `withFlag` + `withoutFlag` frontmatter round-trips | **`0.003 ms/op`** | `0.304 ms` total, byte-preserving |
+| `suggest` | `parsePorcelain` + deterministic `rankSuggestions` | **`0.240 ms`** | `5` deterministically ranked actions |
+| `statusline` | Wide terminal statusline render | **`0.505 ms`** | Zero external spawns in pure format path |
+| `precommit` | Husky hook `injectChain` + `stripChain` round-trip | **`0.168 ms`** | Byte-identical original hook restoration |

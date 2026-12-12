@@ -30,5 +30,5 @@
   <text x="594" y="352" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13.5" font-weight="600" fill="#1A1716">432 tok</text>
   <text x="704" y="352" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#495D3E">-94.8% vs base</text>
   <line x1="36" y1="382" x2="824" y2="382" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="36" y="404" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">Context cut: -92.2% standard | MCP schema: 206 tok (-98.2%) | Discovery offload: 99.4%</text>
+  <text x="36" y="404" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">Context cut: -92.2% standard | MCP schema: 206 tok (-98.2%) | Discovery offload: 99.7%</text>
 </svg>

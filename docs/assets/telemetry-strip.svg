@@ -1,20 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 116" width="860" height="116" role="img" aria-label="shadibrain live benchmark telemetry strip">
-  <rect width="860" height="116" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
-  <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 120" width="920" height="120" role="img" aria-label="shadibrain live benchmark telemetry strip">
+  <defs>
+    <clipPath id="kpi-col-0"><rect x="14" y="10" width="204" height="100"/></clipPath>
+    <clipPath id="kpi-col-1"><rect x="244" y="10" width="204" height="100"/></clipPath>
+    <clipPath id="kpi-col-2"><rect x="474" y="10" width="204" height="100"/></clipPath>
+    <clipPath id="kpi-col-3"><rect x="704" y="10" width="204" height="100"/></clipPath>
+  </defs>
+  <rect width="920" height="120" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+  <rect x="0" y="0" width="920" height="4" fill="#1A1716"/>
   
-  <text x="18" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#5C514B">SESSION &amp; MCP CONTEXT</text>
-  <text x="18" y="70" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#495D3E">-92.2% / -98.2%</text>
-  <text x="18" y="92" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" fill="#5C514B">652 tok session | 206 tok mcp</text>
-  <line x1="215" y1="18" x2="215" y2="100" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="233" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#5C514B">BASH FIREWALL (104 VECTORS)</text>
-  <text x="233" y="70" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#1A1716">421,145 /s</text>
-  <text x="233" y="92" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" fill="#5C514B">100% exact | 0.015ms p95 | 0 FP</text>
-  <line x1="430" y1="18" x2="430" y2="100" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="448" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#5C514B">1K-SYMBOL FTS5 &amp; RRF MEMORY</text>
-  <text x="448" y="70" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#9E4F46">0.265ms</text>
-  <text x="448" y="92" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" fill="#5C514B">100% recall@3 (0.45ms) | 99.4% offload</text>
-  <line x1="645" y1="18" x2="645" y2="100" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="663" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#5C514B">100-TURN PROMPT-CACHE SAVED</text>
-  <text x="663" y="70" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#495D3E">-91% cost</text>
-  <text x="663" y="92" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" fill="#5C514B">$9.38 -&gt; $0.84 | byte-stable</text>
+  <g clip-path="url(#kpi-col-0)">
+    <text x="18" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" font-weight="600" fill="#5C514B">SESSION &amp; MCP CONTEXT</text>
+    <text x="18" y="71" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#495D3E">-92.2% / -98.2%</text>
+    <text x="18" y="94" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" fill="#5C514B">652 tok sess | 206 tok mcp</text>
+  </g>
+  <line x1="230" y1="18" x2="230" y2="102" stroke="#C7B8AC" stroke-width="1"/>
+  <g clip-path="url(#kpi-col-1)">
+    <text x="248" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" font-weight="600" fill="#5C514B">BASH FIREWALL (104 VEC)</text>
+    <text x="248" y="71" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#1A1716">411,340 /s</text>
+    <text x="248" y="94" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" fill="#5C514B">100% exact | 0 FP | 0.015ms</text>
+  </g>
+  <line x1="460" y1="18" x2="460" y2="102" stroke="#C7B8AC" stroke-width="1"/>
+  <g clip-path="url(#kpi-col-2)">
+    <text x="478" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" font-weight="600" fill="#5C514B">1K-SYM FTS5 &amp; RRF MEM</text>
+    <text x="478" y="71" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#9E4F46">0.282ms</text>
+    <text x="478" y="94" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" fill="#5C514B">100% recall@3 | 99.7% offload</text>
+  </g>
+  <line x1="690" y1="18" x2="690" y2="102" stroke="#C7B8AC" stroke-width="1"/>
+  <g clip-path="url(#kpi-col-3)">
+    <text x="708" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" font-weight="600" fill="#5C514B">100-TURN CACHE SAVED</text>
+    <text x="708" y="71" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#495D3E">-91% cost</text>
+    <text x="708" y="94" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" fill="#5C514B">$9.38 -&gt; $0.84 | stable</text>
+  </g>
 </svg>

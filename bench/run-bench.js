@@ -27,6 +27,12 @@ const { classify } = require("../src/guards/bash-guard");
 const { detectSecrets, redact } = require("../src/core/lib");
 const { loadRouterText } = require("../src/core/skill-router");
 const { upsertEntry, formatInject } = require("../src/memory/ledger");
+const graphifyLocal = require("../src/memory/graphify-local");
+const refine = require("../src/core/refine");
+const pmManual = require("../src/core/pm-manual");
+const suggest = require("../src/core/suggest");
+const { formatStatusline } = require("../src/core/statusline");
+const precommit = require("../src/precommit/install");
 const { gradeDir } = require("./grade");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -880,10 +886,139 @@ function benchConcurrency() {
 	}
 }
 
+// ---------------------------------------------------------------- Track 9: Days 1-4 Core Harness & Local AST Graph
+function benchCoreModules() {
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "shadibrain-bench-core-"));
+	try {
+		// 1. graphify-local: full AST build + incremental warm update + shortest-path BFS
+		const graphOut = path.join(tmp, "graph-out");
+		const g0 = performance.now();
+		const built = graphifyLocal.buildGraph(REPO_ROOT, { outDir: graphOut });
+		const graphBuildMs = Number((performance.now() - g0).toFixed(2));
+
+		const g1 = performance.now();
+		const updated = graphifyLocal.updateGraph(REPO_ROOT, { outDir: graphOut });
+		const graphUpdateMs = Number((performance.now() - g1).toFixed(2));
+
+		const g2 = performance.now();
+		const pathRes = graphifyLocal.shortestPath(
+			updated.graph,
+			"runDoctor",
+			"atomicWrite",
+		);
+		const graphPathMs = Number((performance.now() - g2).toFixed(3));
+
+		// 2. refine: apply -> promote -> show -> tamper block -> rollback
+		const refineRoot = path.join(tmp, "refine-store");
+		const rCtx = {
+			root: refineRoot,
+			vaultNote: (id) => `Notes/ShadiBrain/${id}.md`,
+			lockWaitMs: 200,
+		};
+		const r0 = performance.now();
+		const rRow = refine.apply(
+			rCtx,
+			{
+				summary: "bench lesson",
+				evidence: ["docs/guides/BENCHMARKS.md:1"],
+				edits: [
+					{
+						action: "create",
+						kind: "prompt",
+						id: "bench-rule",
+						title: "Bench Rule",
+						content: "Verify deterministic output before claiming done.",
+					},
+				],
+			},
+			"bench-sess",
+			{ dedupe: true },
+		);
+		const pRow = refine.promote(rCtx, "bench-rule", "bench-sess", "go: bench");
+		const shown = refine.show(rCtx, "bench-rule", "bench-sess");
+		refine.rollback(rCtx, pRow.rid);
+		refine.rollback(rCtx, rRow.rid);
+		const refineCycleMs = Number((performance.now() - r0).toFixed(2));
+
+		// 3. pm-manual: 100 frontmatter withFlag + withoutFlag round-trips
+		const sampleMd =
+			'---\nname: demo\ndescription: "test"\n---\n# Demo\nBody\n';
+		const pmOps = 100;
+		const pm0 = performance.now();
+		for (let i = 0; i < pmOps; i++) {
+			const flagged = pmManual.withFlag(sampleMd);
+			pmManual.withoutFlag(flagged);
+		}
+		const pmMs = Number((performance.now() - pm0).toFixed(3));
+
+		// 4. suggest + statusline + precommit chaining round-trip
+		const s0 = performance.now();
+		const parsed = suggest.parsePorcelain(
+			"## main...origin/main [ahead 2]\nM  src/index.js\n?? tmp.txt\n",
+		);
+		const ranked = suggest.rankSuggestions({
+			repo: { inRepo: true, testCommand: "npm test", ...parsed },
+			budget: { status: "pass", alwaysLoadedChars: 2600 },
+			mined: { total: 0, sessions: 0, items: [] },
+		});
+		const suggestMs = Number((performance.now() - s0).toFixed(3));
+
+		const sl0 = performance.now();
+		formatStatusline(
+			{
+				profile: "standard",
+				project: "shadibrain",
+				git: { inRepo: true, branch: "main", dirty: false },
+				budget: { estTokens: 652, status: "pass" },
+			},
+			{ compact: false },
+		);
+		const statuslineMs = Number((performance.now() - sl0).toFixed(3));
+
+		const pc0 = performance.now();
+		const husky = "#!/bin/sh\n# husky\nexit 0\n";
+		const chained = precommit.injectChain(husky, "npm test");
+		const unchainedOk = precommit.stripChain(chained) === husky;
+		const precommitMs = Number((performance.now() - pc0).toFixed(3));
+
+		return {
+			graphify: {
+				files: built.graph.stats.files,
+				nodes: built.graph.stats.nodes,
+				edges: built.graph.stats.edges,
+				buildMs: graphBuildMs,
+				incrementalUpdateMs: graphUpdateMs,
+				cacheReused: updated.cache.reused,
+				shortestPathMs: graphPathMs,
+				shortestPathHops: pathRes.hops,
+				shortestPathFound: pathRes.found,
+			},
+			refine: {
+				cycleMs: refineCycleMs,
+				showVerified:
+					shown === "Verify deterministic output before claiming done.",
+			},
+			pmManual: {
+				roundTrips: pmOps,
+				totalMs: pmMs,
+				perOpMs: Number((pmMs / pmOps).toFixed(4)),
+			},
+			suggest: {
+				rankMs: suggestMs,
+				suggestionsCount: ranked.length,
+			},
+			statusline: { renderMs: statuslineMs },
+			precommit: { chainRoundTripMs: precommitMs, roundTripOk: unchainedOk },
+		};
+	} finally {
+		fs.rmSync(tmp, { recursive: true, force: true });
+	}
+}
+
 // ---------------------------------------------------------------- Artwork-Aligned XML-Safe SVG Generators
 // Palette anchored directly to shadibrain artwork:
 // Ground #EDE4DC | Surface #E2D6CC | Rule #C7B8AC | Ink #1A1716 | Muted #5C514B | Rose #9E4F46 | Moss #495D3E
-// Designed at 860px native width for crisp, full-width single-column readability on GitHub & GitHub Pages.
+// Designed for crisp, full-width single-column readability with strict non-overlapping column budgets.
 
 function generateTelemetryStripSvg(results) {
 	const cb = results.tracks.contextBudget;
@@ -896,49 +1031,63 @@ function generateTelemetryStripSvg(results) {
 		{
 			kicker: "SESSION & MCP CONTEXT",
 			big: `-${cb.cutStandardPct}% / -${mcp.schemaCutPct}%`,
-			sub: `${cb.profiles.shadibrainStandard.estTokens} tok session | ${mcp.shadibrainSchemaTokens} tok mcp`,
+			sub: `${cb.profiles.shadibrainStandard.estTokens} tok sess | ${mcp.shadibrainSchemaTokens} tok mcp`,
 			color: "#495D3E",
 		},
 		{
-			kicker: "BASH FIREWALL (104 VECTORS)",
+			kicker: "BASH FIREWALL (104 VEC)",
 			big: `${bg.cmdsPerSec.toLocaleString()} /s`,
-			sub: `100% exact | ${bg.latencyMs.p95}ms p95 | 0 FP`,
+			sub: `100% exact | 0 FP | ${bg.latencyMs.p95}ms`,
 			color: "#1A1716",
 		},
 		{
-			kicker: "1K-SYMBOL FTS5 & RRF MEMORY",
+			kicker: "1K-SYM FTS5 & RRF MEM",
 			big: `${bo.inProcess.query1kSymbolsMs}ms`,
-			sub: `${bo.inProcess.memoryRecallAt3Pct}% recall@3 (${bo.inProcess.memoryQueryAvgMs}ms) | ${bo.discoveryOffloadPct}% offload`,
+			sub: `${bo.inProcess.memoryRecallAt3Pct}% recall@3 | ${bo.discoveryOffloadPct}% offload`,
 			color: "#9E4F46",
 		},
 		{
-			kicker: "100-TURN PROMPT-CACHE SAVED",
+			kicker: "100-TURN CACHE SAVED",
 			big: `-${pc.sim100Turns.cacheSavingsPct}% cost`,
-			sub: `$${pc.sim100Turns.bustedCacheUsd.toFixed(2)} -> $${pc.sim100Turns.stableCacheUsd.toFixed(2)} | byte-stable`,
+			sub: `$${pc.sim100Turns.bustedCacheUsd.toFixed(2)} -> $${pc.sim100Turns.stableCacheUsd.toFixed(2)} | stable`,
 			color: "#495D3E",
 		},
 	];
 
-	const colW = 215;
+	const colW = 230;
+	const width = colW * cells.length;
+	const height = 120;
+	const clipsSvg = cells
+		.map(
+			(_, i) =>
+				`<clipPath id="kpi-col-${i}"><rect x="${i * colW + 14}" y="10" width="${colW - 26}" height="100"/></clipPath>`,
+		)
+		.join("\n    ");
+
 	const cellsSvg = cells
 		.map((c, i) => {
 			const x = i * colW;
 			const sep =
 				i > 0
-					? `<line x1="${x}" y1="18" x2="${x}" y2="100" stroke="#C7B8AC" stroke-width="1"/>`
+					? `<line x1="${x}" y1="18" x2="${x}" y2="102" stroke="#C7B8AC" stroke-width="1"/>`
 					: "";
 			return [
 				sep,
-				`<text x="${x + 18}" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" font-weight="600" fill="#5C514B">${escXml(c.kicker)}</text>`,
-				`<text x="${x + 18}" y="70" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="${c.color}">${escXml(c.big)}</text>`,
-				`<text x="${x + 18}" y="92" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10" fill="#5C514B">${escXml(c.sub)}</text>`,
+				`<g clip-path="url(#kpi-col-${i})">`,
+				`  <text x="${x + 18}" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" font-weight="600" fill="#5C514B">${escXml(c.kicker)}</text>`,
+				`  <text x="${x + 18}" y="71" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="${c.color}">${escXml(c.big)}</text>`,
+				`  <text x="${x + 18}" y="94" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" fill="#5C514B">${escXml(c.sub)}</text>`,
+				"</g>",
 			].join("\n  ");
 		})
 		.join("\n  ");
 
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 116" width="860" height="116" role="img" aria-label="shadibrain live benchmark telemetry strip">
-  <rect width="860" height="116" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
-  <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="shadibrain live benchmark telemetry strip">
+  <defs>
+    ${clipsSvg}
+  </defs>
+  <rect width="${width}" height="${height}" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+  <rect x="0" y="0" width="${width}" height="4" fill="#1A1716"/>
   ${cellsSvg}
 </svg>
 `;
@@ -1014,6 +1163,9 @@ function generateSavingsSvg(results) {
 function generateLatencySvg(results) {
 	const m = results.tracks.boosters.inProcess || {};
 	const bg = results.tracks.bashGuard;
+	const cm = results.tracks.coreModules || {};
+	const gr = cm.graphify || {};
+	const rf = cm.refine || {};
 	const items = [
 		{
 			label: "Bash / PowerShell Firewall Lexer (p95 across 104 vectors)",
@@ -1040,9 +1192,15 @@ function generateLatencySvg(results) {
 			color: "#1A1716",
 		},
 		{
-			label: "Runaway Loop Circuit Breaker (per-observation core)",
-			ms: m.loopBreakerCoreMs ?? 3.8,
-			note: "warn@3x / block@4x",
+			label: "Local AST Code Graph Incremental Update (mtime + SHA-256)",
+			ms: gr.incrementalUpdateMs ?? 5.0,
+			note: `${gr.nodes ?? 0} nodes | ${gr.shortestPathMs ?? 0}ms BFS`,
+			color: "#1A1716",
+		},
+		{
+			label: "Refine Lesson Store Full Cycle (apply + promote + tamper check)",
+			ms: rf.cycleMs ?? 12.0,
+			note: "sha256 + rollback",
 			color: "#1A1716",
 		},
 		{
@@ -1059,7 +1217,7 @@ function generateLatencySvg(results) {
 		},
 	];
 	const maxMs = Math.max(...items.map((x) => Number(x.ms) || 0.1), 1);
-	const barMaxW = 460;
+	const barMaxW = 440;
 
 	const barsSvg = items
 		.map((item, i) => {
@@ -1069,23 +1227,26 @@ function generateLatencySvg(results) {
 				`<text x="36" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">${escXml(item.label)}</text>`,
 				`<rect x="36" y="${y + 8}" width="${barMaxW}" height="15" rx="2" fill="#E2D6CC"/>`,
 				`<rect x="36" y="${y + 8}" width="${w}" height="15" rx="2" fill="${item.color}"/>`,
-				`<text x="${36 + barMaxW + 18}" y="${y + 20}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13" font-weight="600" fill="#1A1716">${escXml(item.ms)} ms</text>`,
-				`<text x="${36 + barMaxW + 112}" y="${y + 20}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">${escXml(item.note)}</text>`,
+				`<text x="${36 + barMaxW + 18}" y="${y + 20}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">${escXml(item.ms)} ms</text>`,
+				`<text x="${36 + barMaxW + 112}" y="${y + 20}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">${escXml(item.note)}</text>`,
 			].join("\n  ");
 		})
 		.join("\n  ");
 
+	const h = 102 + items.length * 48 + 46;
+	const footY = h - 18;
+	const ruleY = h - 40;
 	const metaLine = `Measured in-process on ${results.meta.platform}/${results.meta.arch} (Node ${results.meta.node}, Python stdlib, 0 external deps)`;
 	const footLine = `1 MB DLP scan: ${results.tracks.dlp.scan1MbMs} ms (${results.tracks.dlp.throughputMbPerSec} MB/s) | 50 atomic ledger writes: ${results.tracks.concurrency.opsPerSec} ops/s`;
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 474" width="860" height="474" role="img" aria-label="shadibrain in-process firewall and zero-token booster latency">
-  <rect width="860" height="474" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 ${h}" width="860" height="${h}" role="img" aria-label="shadibrain in-process firewall and zero-token booster latency">
+  <rect width="860" height="${h}" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
   <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
   <text x="36" y="42" font-family="'Newsreader', Georgia, serif" font-size="24" font-weight="700" fill="#1A1716">02. firewall &amp; zero-token engine latency (in-process)</text>
-  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">${escXml(metaLine)}</text>
+  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">${escXml(metaLine)}</text>
   <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
   ${barsSvg}
-  <line x1="36" y1="434" x2="824" y2="434" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="36" y="456" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">${escXml(footLine)}</text>
+  <line x1="36" y1="${ruleY}" x2="824" y2="${ruleY}" stroke="#C7B8AC" stroke-width="1"/>
+  <text x="36" y="${footY}" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">${escXml(footLine)}</text>
 </svg>
 `;
 }
@@ -1134,7 +1295,7 @@ function generateSecuritySvg(results) {
   <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
   ${rowsSvg}
   <line x1="36" y1="422" x2="824" y2="422" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="36" y="444" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">${escXml(foot)}</text>
+  <text x="36" y="444" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="10.5" fill="#5C514B">${escXml(foot)}</text>
 </svg>
 `;
 }
@@ -1239,6 +1400,7 @@ function runAll() {
 			mcpProtocol: benchMcpProtocol(),
 			behavioral: benchBehavioral(),
 			concurrency: benchConcurrency(),
+			coreModules: benchCoreModules(),
 		},
 	};
 }
@@ -1252,8 +1414,9 @@ function formatSummary(r) {
 	const mcp = r.tracks.mcpProtocol;
 	const bh = r.tracks.behavioral;
 	const cc = r.tracks.concurrency;
+	const cm = r.tracks.coreModules;
 	return [
-		"shadibrain reproducible 8-track benchmark suite",
+		"shadibrain reproducible 9-track offline benchmark suite",
 		`Env: ${r.meta.platform}/${r.meta.arch}, Node ${r.meta.node}, ${r.meta.cpus} CPUs`,
 		"==============================================================================",
 		`1. Context Budget       : ${cb.profiles.unoptimizedBaseline.estTokens} -> ${cb.profiles.shadibrainStandard.estTokens} tok (-${cb.cutStandardPct}% std / -${cb.cutMinimalPct}% min)`,
@@ -1264,6 +1427,7 @@ function formatSummary(r) {
 		`6. MCP Protocol & Tax   : ${mcp.toolCount} tools (${mcp.shadibrainSchemaTokens} tok vs ${mcp.typicalMultiServerTokens} tok, -${mcp.schemaCutPct}%) | 3-call RT=${mcp.threeCallRoundTripMs}ms`,
 		`7. Behavioral Sign Test : ${bh.goodWins}/${bh.cases} wins, ${bh.badWins} losses, ${bh.ties} ties | p=${bh.pValue} (${bh.significant ? "SIGNIFICANT" : "n.s."})`,
 		`8. Atomic Ledger Stress : ${cc.ops} locked writes in ${cc.elapsedMs}ms (${cc.opsPerSec} ops/s) | leaks=${cc.secretLeaks} | withinCap=${cc.withinCap}`,
+		`9. Core Harness Modules : graphify ${cm.graphify.nodes}n/${cm.graphify.edges}e (build ${cm.graphify.buildMs}ms, incr ${cm.graphify.incrementalUpdateMs}ms, BFS ${cm.graphify.shortestPathMs}ms) | refine ${cm.refine.cycleMs}ms | pm-manual ${cm.pmManual.perOpMs}ms/op`,
 		"==============================================================================",
 	].join("\n");
 }

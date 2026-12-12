@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>shadibrain | deterministic harness, shell firewall &amp; zero-token boosters for claude code</title>
-  <meta name="description" content="shadibrain: zero-dependency deterministic harness, 416k cmds/s POSIX/PowerShell firewall, context-budget auditor, and 8 zero-token Python boosters for Claude Code.">
+  <meta name="description" content="shadibrain: zero-dependency deterministic harness, 411k cmds/s POSIX/PowerShell firewall, local AST code graph, tamper-checked refine store, and 8 zero-token Python boosters for Claude Code.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -480,7 +480,7 @@
             </p>
             <div class="cta-row">
               <a class="cta-primary" href="#install">wire into claude code</a>
-              <a class="cta-secondary" href="#benchmarks">inspect 9-track benchmarks</a>
+              <a class="cta-secondary" href="#benchmarks">inspect 10-track benchmarks</a>
               <a class="cta-secondary" href="https://github.com/shadsks/shadibrain">view source on github</a>
             </div>
           </div>
@@ -502,17 +502,17 @@
           </div>
           <div class="metric-cell">
             <span class="metric-label">BASH FIREWALL (104 VECTORS)</span>
-            <div class="metric-value">100% / 0.013ms</div>
-            <div class="metric-sub">416,860 cmds/s | 0 false positives</div>
+            <div class="metric-value">100% / 0.015ms</div>
+            <div class="metric-sub">411,340 cmds/s | 0 false positives</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">ZERO-TOKEN BOOSTERS</span>
-            <div class="metric-value accent">0.263ms / 99.5%</div>
+            <div class="metric-value accent">0.282ms / 99.7%</div>
             <div class="metric-sub">1k-sym FTS5 | 100% RRF recall@3</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">DLP &amp; 100-TURN CACHE</span>
-            <div class="metric-value">139 MB/s | -91%</div>
+            <div class="metric-value">133 MB/s | -91%</div>
             <div class="metric-sub">13/13 secrets | $9.38 -&gt; $0.84</div>
           </div>
         </div>
@@ -573,10 +573,10 @@
 
     <section id="benchmarks">
       <div class="container">
-        <h2>reproducible 9-track benchmarks &amp; live claude code a/b</h2>
+        <h2>reproducible 10-track benchmarks &amp; live claude code a/b</h2>
         <p class="lead">
-          Tracks 01-08 measured offline on win32/x64 (Node v26.13.1, Python 3.11.15) via <code>npx shadibrain bench --svg</code>.
-          Track 09 measured live via hermetic <code>claude -p</code> A/B traces on <code>claude-sonnet-5-5</code> across 10 real engineering issues.
+          Tracks 01-09 measured offline on win32/x64 (Node v26.13.1, Python 3.11.15) via <code>npx shadibrain bench --svg</code>.
+          Track 10 measured live via hermetic <code>claude -p</code> A/B traces on <code>claude-sonnet-5-5</code> across 10 real engineering issues.
         </p>
 
         <div class="chart-grid">
@@ -623,26 +623,26 @@
               <tr>
                 <td class="mono">03</td>
                 <td>Bash &amp; PowerShell Firewall</td>
-                <td class="mono">104/104 exact | 0.013ms p95</td>
-                <td>416,860 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP</td>
+                <td class="mono">104/104 exact | 0.015ms p95</td>
+                <td>411,340 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP</td>
               </tr>
               <tr>
                 <td class="mono">04</td>
                 <td>DLP Secret Scanner + 1 MB Scan</td>
-                <td class="mono">13/13 caught | 139.1 MB/s</td>
-                <td>0 FP on 10 benign traps + 1 MB scan in 7.19ms (zero ReDoS)</td>
+                <td class="mono">13/13 caught | 133.2 MB/s</td>
+                <td>0 FP on 10 benign traps + 1 MB scan in 7.51ms (zero ReDoS)</td>
               </tr>
               <tr>
                 <td class="mono">05</td>
                 <td>8 Zero-Token Boosters (Core)</td>
-                <td class="mono">0.263ms 1k query | 0.52ms RRF</td>
-                <td>100% Recall@3 on guides; 99.5% context-pack offload; 0.079ms contract diff</td>
+                <td class="mono">0.282ms 1k query | 0.48ms RRF</td>
+                <td>100% Recall@3 on 9 guides; 99.7% context-pack offload; 0.079ms contract diff</td>
               </tr>
               <tr>
                 <td class="mono">06</td>
                 <td>Live MCP Protocol &amp; Schema Tax</td>
                 <td class="mono">206 tok vs 11,200 (-98.2%)</td>
-                <td>2-tool JSON-RPC multiplexer; 142.3ms live 3-call stdio round-trip</td>
+                <td>2-tool JSON-RPC multiplexer; 142.8ms live 3-call stdio round-trip</td>
               </tr>
               <tr>
                 <td class="mono">07</td>
@@ -653,11 +653,17 @@
               <tr>
                 <td class="mono">08</td>
                 <td>Atomic Ledger &amp; Lockfile Stress</td>
-                <td class="mono">50 writes / 49.6ms (1,008/s)</td>
+                <td class="mono">50 writes / 54.0ms (926/s)</td>
                 <td>0 corrupted writes, 0 leaked credentials, bounded 1,497/1,500 cap</td>
               </tr>
               <tr>
                 <td class="mono">09</td>
+                <td>Core Harness &amp; AST Code Graph</td>
+                <td class="mono">504 nodes / 9.46ms incr</td>
+                <td>Local JS/TS/Py AST graph (30.66ms full, 2.624ms BFS); refine cycle 17.52ms; pm-manual 0.003ms/op</td>
+              </tr>
+              <tr>
+                <td class="mono">10</td>
                 <td>Live 10-Issue Claude Code A/B</td>
                 <td class="mono">$0.6314 -&gt; $0.5039 (-20.2%)</td>
                 <td>10/10 pass, 10/10 cost wins (p = 0.00195), -16.0% tokens, -13.7% wall-clock on claude-sonnet-5-5</td>
@@ -685,8 +691,12 @@
             <span>dual-mode shell lexer, wrapper unwrapping, hard deny rules, and 26 ask families.</span>
           </li>
           <li>
-            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/BOOSTERS.md">zero-token boosters &amp; mcp server</a></strong>
-            <span>all 8 python 3.11+ stdlib engines and the 206-token json-rpc 2.0 mcp server.</span>
+            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/BOOSTERS.md">zero-token boosters, ast graph &amp; mcp server</a></strong>
+            <span>all 8 python 3.11+ stdlib engines, local js/ts/python ast code graph, and the 206-token mcp server.</span>
+          </li>
+          <li>
+            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/CLI_WORKFLOWS.md">cli workflows: suggest &amp; pm-manual</a></strong>
+            <span>repo-state next-action advisor, offline skill-sequence miner, and cached plugin manual-only enforcer.</span>
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/PRESETS.md">opt-in presets guide</a></strong>
