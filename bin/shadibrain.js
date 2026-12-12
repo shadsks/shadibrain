@@ -54,7 +54,7 @@ function helpText() {
 		"  statusline      Render live terminal statusline (git, budget, telemetry) [--compact] [--width N] [--json]",
 		"  suggest         Rank contextual next actions from repo state and action logs [--cwd DIR] [--mine] [--write] [--limit N] [--json]",
 		"  pm-manual       Enforce disable-model-invocation: true on cached plugin skills [--check] [--auto] [--plugin NAME] [--all-plugins] [--json]",
-		"  graph <cmd>     Local zero-API AST code graph (build|query|path|explain|stats) [--cwd DIR] [--undirected] [--limit N] [--json]",
+		"  graph <cmd>     Local zero-API AST code graph (build|update|query|path|explain|stats) [--cwd DIR] [--undirected] [--limit N] [--json]",
 		"  bench           Run full 8-track reproducible benchmark suite [--json] [--svg]",
 		"  bench-e2e       Run live 10-issue Claude Code A/B trace benchmark [--model sonnet] [--dry-run] [--svg]",
 		"  boost <cmd>     Run any zero-token Python booster (query, blast, pack, contracts, memory, loop, cache-audit)",
@@ -274,8 +274,11 @@ async function main() {
 		const outDir =
 			typeof flags["out-dir"] === "string" ? flags["out-dir"] : undefined;
 
-		if (sub === "build") {
-			const built = graphifyLocal.buildGraph(cwd, { outDir });
+		if (sub === "build" || sub === "update") {
+			const built =
+				sub === "update"
+					? graphifyLocal.updateGraph(cwd, { outDir })
+					: graphifyLocal.buildGraph(cwd, { outDir });
 			if (flags.json) {
 				console.log(
 					JSON.stringify(
@@ -290,8 +293,12 @@ async function main() {
 				);
 			} else {
 				const s = built.graph.stats;
+				const extra =
+					sub === "update"
+						? ` (reused=${s.reused}, hashHit=${s.reusedByHash}, reparsed=${s.reparsed}, removed=${s.removed})`
+						: "";
 				console.log(
-					`Graph built: ${s.files} files, ${s.nodes} nodes, ${s.edges} edges in ${s.elapsedMs}ms -> ${built.graphFile}`,
+					`Graph ${sub === "update" ? "updated" : "built"}: ${s.files} files, ${s.nodes} nodes, ${s.edges} edges in ${s.elapsedMs}ms${extra} -> ${built.graphFile}`,
 				);
 			}
 			return;

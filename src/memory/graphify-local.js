@@ -11,6 +11,7 @@ const { atomicWrite } = require("../core/lib");
 
 const GRAPH_VERSION = 1;
 const DEFAULT_OUT_DIR = "graphify-out";
+const CACHE_FILENAME = ".graph-cache.json";
 const COMMIT_MAX_PCT = 85;
 
 const SKIP_DIRS = new Set([
@@ -544,39 +545,177 @@ function renderGraphReport(graph) {
 	return `${lines.join("\n")}\n`;
 }
 
+function loadCache(outDir) {
+	const cacheFile = path.join(outDir, CACHE_FILENAME);
+	if (!fs.existsSync(cacheFile)) return { version: GRAPH_VERSION, files: {} };
+	try {
+		const parsed = JSON.parse(fs.readFileSync(cacheFile, "utf8"));
+		if (
+			parsed &&
+			parsed.version === GRAPH_VERSION &&
+			parsed.files &&
+			typeof parsed.files === "object"
+		) {
+			return parsed;
+		}
+	} catch {
+		// Corrupt cache triggers clean rebuild
+	}
+	return { version: GRAPH_VERSION, files: {} };
+}
+
 function buildGraph(rootDir = process.cwd(), opts = {}) {
 	const t0 = Date.now();
 	const root = path.resolve(rootDir);
 	const outDir = path.resolve(root, opts.outDir || DEFAULT_OUT_DIR);
 	const files = collectSourceFiles(root, opts);
 	const parsedFiles = [];
+	const cacheFiles = {};
 
 	for (const f of files) {
+		let content = "";
+		let st;
+		try {
+			st = fs.statSync(f.abs);
+			content = fs.readFileSync(f.abs, "utf8");
+		} catch {
+			continue;
+		}
+		const parsed = parseSourceFile(f, content);
+		parsedFiles.push(parsed);
+		cacheFiles[f.rel] = {
+			mtimeMs: st.mtimeMs,
+			size: st.size,
+			sha256: sha256(content),
+			parsed,
+		};
+	}
+
+	const graph = assembleGraph(root, parsedFiles, {
+		elapsedMs: Date.now() - t0,
+		mode: "full",
+		reused: 0,
+		reusedByHash: 0,
+		reparsed: parsedFiles.length,
+		removed: 0,
+	});
+
+	const graphFile = path.join(outDir, "graph.json");
+	const reportFile = path.join(outDir, "GRAPH_REPORT.md");
+	const cacheFile = path.join(outDir, CACHE_FILENAME);
+	if (opts.write !== false) {
+		atomicWrite(graphFile, JSON.stringify(graph, null, 2));
+		atomicWrite(reportFile, renderGraphReport(graph));
+		atomicWrite(
+			cacheFile,
+			JSON.stringify({ version: GRAPH_VERSION, files: cacheFiles }),
+		);
+	}
+
+	return {
+		graph,
+		graphFile,
+		reportFile,
+		cacheFile,
+	};
+}
+
+function updateGraph(rootDir = process.cwd(), opts = {}) {
+	const t0 = Date.now();
+	const root = path.resolve(rootDir);
+	const outDir = path.resolve(root, opts.outDir || DEFAULT_OUT_DIR);
+	const prevCache = loadCache(outDir);
+	const files = collectSourceFiles(root, opts);
+	const currentSet = new Set(files.map((f) => f.rel));
+	const nextCacheFiles = {};
+	const parsedFiles = [];
+
+	let reused = 0;
+	let reusedByHash = 0;
+	let reparsed = 0;
+
+	for (const f of files) {
+		let st;
+		try {
+			st = fs.statSync(f.abs);
+		} catch {
+			continue;
+		}
+
+		const prev = prevCache.files[f.rel];
+		if (
+			prev &&
+			prev.parsed &&
+			prev.mtimeMs === st.mtimeMs &&
+			prev.size === st.size
+		) {
+			parsedFiles.push(prev.parsed);
+			nextCacheFiles[f.rel] = prev;
+			reused++;
+			continue;
+		}
+
 		let content = "";
 		try {
 			content = fs.readFileSync(f.abs, "utf8");
 		} catch {
 			continue;
 		}
-		parsedFiles.push(parseSourceFile(f, content));
+		const hash = sha256(content);
+		if (prev && prev.parsed && prev.sha256 === hash) {
+			parsedFiles.push(prev.parsed);
+			nextCacheFiles[f.rel] = {
+				...prev,
+				mtimeMs: st.mtimeMs,
+				size: st.size,
+			};
+			reusedByHash++;
+			continue;
+		}
+
+		const parsed = parseSourceFile(f, content);
+		parsedFiles.push(parsed);
+		nextCacheFiles[f.rel] = {
+			mtimeMs: st.mtimeMs,
+			size: st.size,
+			sha256: hash,
+			parsed,
+		};
+		reparsed++;
+	}
+
+	let removed = 0;
+	for (const rel of Object.keys(prevCache.files)) {
+		if (!currentSet.has(rel)) removed++;
 	}
 
 	const graph = assembleGraph(root, parsedFiles, {
 		elapsedMs: Date.now() - t0,
-		mode: "full",
+		mode: "incremental",
+		reused,
+		reusedByHash,
+		reparsed,
+		removed,
 	});
 
+	const graphFile = path.join(outDir, "graph.json");
+	const reportFile = path.join(outDir, "GRAPH_REPORT.md");
+	const cacheFile = path.join(outDir, CACHE_FILENAME);
 	if (opts.write !== false) {
-		const graphFile = path.join(outDir, "graph.json");
-		const reportFile = path.join(outDir, "GRAPH_REPORT.md");
 		atomicWrite(graphFile, JSON.stringify(graph, null, 2));
 		atomicWrite(reportFile, renderGraphReport(graph));
+		atomicWrite(
+			cacheFile,
+			JSON.stringify({ version: GRAPH_VERSION, files: nextCacheFiles }),
+		);
 	}
 
 	return {
 		graph,
-		graphFile: path.join(outDir, "graph.json"),
-		reportFile: path.join(outDir, "GRAPH_REPORT.md"),
+		graphFile,
+		reportFile,
+		cacheFile,
+		cache: { reused, reusedByHash, reparsed, removed },
 	};
 }
 
@@ -896,6 +1035,7 @@ function formatExplain(res) {
 module.exports = {
 	GRAPH_VERSION,
 	DEFAULT_OUT_DIR,
+	CACHE_FILENAME,
 	COMMIT_MAX_PCT,
 	parseCommitPct,
 	commitAllowed,
@@ -909,7 +1049,9 @@ module.exports = {
 	parseSourceFile,
 	assembleGraph,
 	renderGraphReport,
+	loadCache,
 	buildGraph,
+	updateGraph,
 	loadGraph,
 	buildAdjacency,
 	queryGraph,
