@@ -10,6 +10,7 @@ const suggest = require("./core/suggest");
 const pmManual = require("./core/pm-manual");
 const refine = require("./core/refine");
 const bashGuard = require("./guards/bash-guard");
+const bashGuardRegister = require("./guards/bash-guard-register");
 const lintGate = require("./guards/lint-gate");
 const lifecycleGuards = require("./guards/lifecycle-guards");
 const ledger = require("./memory/ledger");
@@ -29,6 +30,7 @@ module.exports = {
 	pmManual,
 	refine,
 	bashGuard,
+	bashGuardRegister,
 	lintGate,
 	lifecycleGuards,
 	ledger,
