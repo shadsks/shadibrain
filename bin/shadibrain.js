@@ -55,6 +55,7 @@ function helpText() {
 		"  suggest         Rank contextual next actions from repo state and action logs [--cwd DIR] [--mine] [--write] [--limit N] [--json]",
 		"  pm-manual       Enforce disable-model-invocation: true on cached plugin skills [--check] [--auto] [--plugin NAME] [--all-plugins] [--json]",
 		"  graph <cmd>     Local zero-API AST code graph (build|update|query|path|explain|stats) [--cwd DIR] [--undirected] [--limit N] [--json]",
+		"  refine <cmd>    Evidence-backed lesson store (apply|list|index|promote|rollback|show) [--session L] [--go QUOTE] [--dry-run] [--dedupe]",
 		"  bench           Run full 8-track reproducible benchmark suite [--json] [--svg]",
 		"  bench-e2e       Run live 10-issue Claude Code A/B trace benchmark [--model sonnet] [--dry-run] [--svg]",
 		"  boost <cmd>     Run any zero-token Python booster (query, blast, pack, contracts, memory, loop, cache-audit)",
@@ -459,6 +460,15 @@ async function main() {
 	if (cmd === "ledger") {
 		const ledgerScript = path.join(REPO_ROOT, "src", "memory", "ledger.js");
 		const r = spawnSync(process.execPath, [ledgerScript, ...rest], {
+			stdio: "inherit",
+		});
+		process.exitCode = r.status ?? 0;
+		return;
+	}
+
+	if (cmd === "refine") {
+		const refineScript = path.join(REPO_ROOT, "src", "core", "refine.js");
+		const r = spawnSync(process.execPath, [refineScript, ...rest], {
 			stdio: "inherit",
 		});
 		process.exitCode = r.status ?? 0;

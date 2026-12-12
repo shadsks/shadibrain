@@ -8,6 +8,7 @@ const statusline = require("./core/statusline");
 const sessionCapture = require("./core/session-capture");
 const suggest = require("./core/suggest");
 const pmManual = require("./core/pm-manual");
+const refine = require("./core/refine");
 const bashGuard = require("./guards/bash-guard");
 const lintGate = require("./guards/lint-gate");
 const lifecycleGuards = require("./guards/lifecycle-guards");
@@ -25,6 +26,7 @@ module.exports = {
 	sessionCapture,
 	suggest,
 	pmManual,
+	refine,
 	bashGuard,
 	lintGate,
 	lifecycleGuards,
