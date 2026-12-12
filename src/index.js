@@ -12,6 +12,7 @@ const bashGuard = require("./guards/bash-guard");
 const lintGate = require("./guards/lint-gate");
 const lifecycleGuards = require("./guards/lifecycle-guards");
 const ledger = require("./memory/ledger");
+const graphifyLocal = require("./memory/graphify-local");
 const router = require("./router/router");
 
 module.exports = {
@@ -28,5 +29,6 @@ module.exports = {
 	lintGate,
 	lifecycleGuards,
 	ledger,
+	graphifyLocal,
 	router,
 };
