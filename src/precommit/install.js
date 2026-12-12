@@ -8,11 +8,14 @@
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { atomicWrite } = require("../core/lib");
 
 const MARKER =
 	"# shadibrain-precommit v1: written by shadibrain/precommit/install.js";
+const CHAIN_START = "# >>> shadibrain-precommit-chain >>>";
+const CHAIN_END = "# <<< shadibrain-precommit-chain <<<";
 const USAGE =
-	'usage: shadibrain precommit install <repoPath> --cmd "<test command>"\n' +
+	'usage: shadibrain precommit install <repoPath> --cmd "<test command>" [--chain]\n' +
 	"       shadibrain precommit uninstall <repoPath>\n" +
 	"       shadibrain precommit check <repoPath>";
 
@@ -65,8 +68,81 @@ function isOurs(text) {
 	return String(text || "").split(/\r?\n/)[1] === MARKER;
 }
 
+function hasChainBlock(text) {
+	const raw = String(text || "");
+	return raw.includes(CHAIN_START) && raw.includes(CHAIN_END);
+}
+
+function detectHookManager(root, hookFile, text) {
+	const lower = `${hookFile}\n${text || ""}`.toLowerCase();
+	if (lower.includes("husky") || fs.existsSync(path.join(root, ".husky"))) {
+		return "husky";
+	}
+	if (
+		lower.includes("lefthook") ||
+		fs.existsSync(path.join(root, "lefthook.yml")) ||
+		fs.existsSync(path.join(root, ".lefthook.yml"))
+	) {
+		return "lefthook";
+	}
+	if (
+		lower.includes("pre-commit.com") ||
+		fs.existsSync(path.join(root, ".pre-commit-config.yaml"))
+	) {
+		return "pre-commit-framework";
+	}
+	return text ? "custom" : null;
+}
+
+function chainBlock(cmd) {
+	return [
+		CHAIN_START,
+		'if [ "${SHADIBRAIN_PRECOMMIT:-1}" != "0" ]; then',
+		`  SHADIBRAIN_CMD=${shQuote(cmd)}`,
+		'  (cd "$(git rev-parse --show-toplevel)" && eval "$SHADIBRAIN_CMD")',
+		"  sb_status=$?",
+		'  if [ "$sb_status" -ne 0 ]; then',
+		"    printf '%s\\n' \"pre-commit: test command failed (exit $sb_status), commit blocked: $SHADIBRAIN_CMD\" >&2",
+		"    exit $sb_status",
+		"  fi",
+		"fi",
+		CHAIN_END,
+	].join("\n");
+}
+
+function injectChain(existingText, cmd) {
+	const normalized = String(existingText || "").replace(/\r\n/g, "\n");
+	const block = chainBlock(cmd);
+	const exitRe = /^([ \t]*exit[ \t]+0[ \t]*(?:#.*)?)$/m;
+	const lines = normalized.split("\n");
+	// Insert right before a trailing `exit 0` if present at the bottom of the hook
+	let lastNonEmpty = lines.length - 1;
+	while (lastNonEmpty >= 0 && !lines[lastNonEmpty].trim()) lastNonEmpty--;
+	if (lastNonEmpty >= 0 && exitRe.test(lines[lastNonEmpty])) {
+		const before = lines.slice(0, lastNonEmpty).join("\n");
+		const tail = lines.slice(lastNonEmpty).join("\n");
+		const sep = before.endsWith("\n") || !before ? "" : "\n";
+		return `${before}${sep}\n${block}\n\n${tail}${tail.endsWith("\n") ? "" : "\n"}`;
+	}
+	const sep = normalized.endsWith("\n") || !normalized ? "" : "\n";
+	return `${normalized}${sep}\n${block}\n`;
+}
+
+function stripChain(existingText) {
+	const raw = String(existingText || "").replace(/\r\n/g, "\n");
+	const startIdx = raw.indexOf(CHAIN_START);
+	const endIdx = raw.indexOf(CHAIN_END);
+	if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) return null;
+	const afterEnd = endIdx + CHAIN_END.length;
+	const before = raw.slice(0, startIdx).replace(/\n+$/, "\n");
+	const after = raw.slice(afterEnd).replace(/^\n+/, "");
+	const combined = after ? `${before}${after}` : before;
+	return combined.endsWith("\n") ? combined : `${combined}\n`;
+}
+
 function extractCommand(text) {
-	const m = /^CMD='((?:[^']|'\\'')*)'$/m.exec(String(text || ""));
+	const raw = String(text || "");
+	const m = /^(?:[ \t]*)(?:SHADIBRAIN_)?CMD='((?:[^']|'\\'')*)'$/m.exec(raw);
 	return m ? m[1].replace(/'\\''/g, "'") : null;
 }
 
@@ -108,24 +184,29 @@ function checkHook(repoPath) {
 			hookFile: file,
 			installed: false,
 			ours: false,
+			chained: false,
 			foreign: false,
+			manager: detectHookManager(root, file, ""),
 			command: null,
 		};
 	}
 	const text = fs.readFileSync(file, "utf8");
 	const ours = isOurs(text);
+	const chained = !ours && hasChainBlock(text);
 	return {
 		root,
 		hooksDir: dir,
 		hookFile: file,
 		installed: true,
 		ours,
-		foreign: !ours,
-		command: ours ? extractCommand(text) : null,
+		chained,
+		foreign: !ours && !chained,
+		manager: ours ? "shadibrain" : detectHookManager(root, file, text),
+		command: ours || chained ? extractCommand(text) : null,
 	};
 }
 
-function installHook(repoPath, cmd) {
+function installHook(repoPath, cmd, opts = {}) {
 	if (typeof cmd !== "string" || !cmd.trim()) {
 		fail(`--cmd is required (the repo's test command).\n${USAGE}`, 2);
 	}
@@ -136,11 +217,44 @@ function installHook(repoPath, cmd) {
 	try {
 		// 'wx' fails atomically if any file or symlink exists, preventing race overwrites.
 		fs.writeFileSync(file, hookText(cmd), { flag: "wx", mode: 0o755 });
+		return {
+			action: "install",
+			chained: false,
+			root,
+			hookFile: file,
+			command: cmd,
+		};
 	} catch (e) {
-		if (e.code === "EEXIST") fail(chainHelp(file, cmd));
-		fail(`cannot write ${file}: ${e.message}`);
+		if (e.code !== "EEXIST") fail(`cannot write ${file}: ${e.message}`);
 	}
-	return { action: "install", root, hookFile: file, command: cmd };
+
+	const existing = fs.readFileSync(file, "utf8");
+	if (!opts.chain) fail(chainHelp(file, cmd));
+	if (isOurs(existing) || hasChainBlock(existing)) {
+		fail(
+			`shadibrain pre-commit gate is already installed in ${file}. Run uninstall first to replace it.`,
+		);
+	}
+
+	const manager = detectHookManager(root, file, existing);
+	const backupFile = `${file}.bak-shadibrain`;
+	fs.copyFileSync(file, backupFile);
+	const chainedText = injectChain(existing, cmd);
+	atomicWrite(file, chainedText);
+	try {
+		fs.chmodSync(file, 0o755);
+	} catch {
+		// Best-effort on Windows filesystems
+	}
+	return {
+		action: "chain",
+		chained: true,
+		manager,
+		backupFile,
+		root,
+		hookFile: file,
+		command: cmd,
+	};
 }
 
 function uninstallHook(repoPath) {
@@ -155,13 +269,30 @@ function uninstallHook(repoPath) {
 		}
 		fail(`cannot read ${file}: ${e.message}`);
 	}
+	if (hasChainBlock(text)) {
+		const restored = stripChain(text);
+		atomicWrite(file, restored);
+		return {
+			action: "unchain",
+			chained: true,
+			root,
+			hookFile: file,
+			removed: true,
+		};
+	}
 	if (!isOurs(text)) {
 		fail(
 			`${file} was not written by this tool (marker missing). Left in place.`,
 		);
 	}
 	fs.unlinkSync(file);
-	return { action: "uninstall", root, hookFile: file, removed: true };
+	return {
+		action: "uninstall",
+		chained: false,
+		root,
+		hookFile: file,
+		removed: true,
+	};
 }
 
 function parseCliArgs(argv) {
@@ -170,6 +301,7 @@ function parseCliArgs(argv) {
 		const t = argv[i];
 		if (t === "--uninstall") a.uninstall = true;
 		else if (t === "--check") a.check = true;
+		else if (t === "--chain") a.chain = true;
 		else if (t === "--json") a.json = true;
 		else if (t === "--cmd") a.cmd = argv[++i];
 		else if (t.startsWith("--")) fail(`unknown option: ${t}\n${USAGE}`, 2);
@@ -189,13 +321,13 @@ function runCli(argv = process.argv.slice(2)) {
 		console.log(
 			a.json
 				? JSON.stringify(res, null, 2)
-				: res.ours
-					? `installed: ${res.hookFile} (command: ${res.command})`
+				: res.ours || res.chained
+					? `installed (${res.chained ? `chained with ${res.manager}` : "standalone"}): ${res.hookFile} (command: ${res.command})`
 					: res.foreign
-						? `foreign hook present: ${res.hookFile}`
+						? `foreign ${res.manager || "custom"} hook present: ${res.hookFile} (use --chain to append)`
 						: `not installed (${res.hookFile})`,
 		);
-		return res.ours ? 0 : 1;
+		return res.ours || res.chained ? 0 : 1;
 	}
 	if (a.uninstall) {
 		const res = uninstallHook(a._[0]);
@@ -203,16 +335,20 @@ function runCli(argv = process.argv.slice(2)) {
 			a.json
 				? JSON.stringify(res, null, 2)
 				: res.removed
-					? `removed: ${res.hookFile}`
+					? res.chained
+						? `removed shadibrain chain block from ${res.hookFile} (existing hook preserved)`
+						: `removed: ${res.hookFile}`
 					: `no pre-commit hook at ${res.hookFile}, nothing to remove`,
 		);
 		return 0;
 	}
-	const res = installHook(a._[0], a.cmd);
+	const res = installHook(a._[0], a.cmd, { chain: Boolean(a.chain) });
 	console.log(
 		a.json
 			? JSON.stringify(res, null, 2)
-			: `installed: ${res.hookFile}\ncommand: ${res.command}\nBlocks a commit when the command fails. Skip once: git commit --no-verify. Remove: --uninstall.`,
+			: res.chained
+				? `chained into existing ${res.manager} hook: ${res.hookFile}\nbackup: ${res.backupFile}\ncommand: ${res.command}`
+				: `installed: ${res.hookFile}\ncommand: ${res.command}\nBlocks a commit when the command fails. Skip once: git commit --no-verify. Remove: --uninstall.`,
 	);
 	return 0;
 }
@@ -229,10 +365,17 @@ if (require.main === module) {
 
 module.exports = {
 	MARKER,
+	CHAIN_START,
+	CHAIN_END,
 	PrecommitError,
 	shQuote,
 	hookText,
 	isOurs,
+	hasChainBlock,
+	detectHookManager,
+	chainBlock,
+	injectChain,
+	stripChain,
 	extractCommand,
 	hooksDir,
 	chainHelp,
