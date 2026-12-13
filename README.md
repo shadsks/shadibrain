@@ -154,6 +154,7 @@ shadibrain pm-manual [--check] [--auto] [--plugin NAME] [--all-plugins] [--json]
 shadibrain graph <build|update|query|path|explain|stats> [--cwd DIR] [--undirected] [--json]  # Zero-API AST code graph
 shadibrain refine <apply|list|index|promote|rollback|show> [--session L] [--go QUOTE] [--dry-run] [--dedupe]
 shadibrain precommit <install|uninstall|check> [repoPath] [--cmd CMD] [--chain] [--json]  # Husky/lefthook-safe git gate
+shadibrain migrate [--vault DIR] [--db-dir DIR] [--dry-run] [--manifest-out FILE] [--final]  # Legacy memory importer
 shadibrain bench [--json] [--svg] [--assert-budget] # Run all 9 offline tracks, assert <700 tok ceiling & regenerate SVGs
 shadibrain check-bash "<cmd>" [--powershell]       # Test any shell command against the Bash/PowerShell Firewall
 shadibrain boost <index|query|blast|pack|contracts|memory|loop|cache-audit|skills> [args...]
@@ -167,6 +168,7 @@ shadibrain ledger <list|set|inject>                # Manage per-project DLP-reda
 ## Engineering Guides
 
 - [Quickstart & Rollback Guide](docs/guides/QUICKSTART.md)
+- [Migration Guide (Legacy `~/.claude` / `claude-mem` / `mem0` -> ShadiBrain)](docs/guides/MIGRATION.md)
 - [Architecture & Prompt-Cache Deep Dive](docs/guides/ARCHITECTURE.md)
 - [CLI Workflows: `suggest` & `pm-manual`](docs/guides/CLI_WORKFLOWS.md)
 - [Bash & PowerShell Firewall Specification](docs/guides/BASH_GUARD.md)
