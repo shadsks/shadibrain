@@ -71,9 +71,12 @@ npx shadibrain init --uninstall
 
 | Capability | `minimal` | `standard` (Recommended) | `full` |
 | :--- | :---: | :---: | :---: |
-| PreToolUse **Bash & PowerShell Firewall** (104-vector lexer + 26 ask families) | Yes | Yes | Yes |
+| PreToolUse **Bash & PowerShell Firewall** (104-vector lexer + 26 ask families + `bash-guard-register`) | Yes | Yes | Yes |
 | PreToolUse **15-Pattern DLP Secret Write Blocker** | Yes | Yes | Yes |
-| **Context Injection Budget Auditor** (`shadibrain budget`) | Yes | Yes | Yes |
+| **Context Injection Budget Auditor** (`shadibrain budget`, `<700` tok std) | Yes | Yes | Yes |
+| **Live Statusline & Opt-In Session Capture** (`statusline`, `--session-capture`) | Yes | Yes | Yes |
+| **Contextual Advisor, Plugin Manual Enforcer & Git Pre-Commit Gate** (`suggest`, `pm-manual`, `precommit`) | Yes | Yes | Yes |
+| **Zero-API Local AST Code Graph & Tamper-Checked Lesson Store** (`graph`, `refine`) | Yes | Yes | Yes |
 | SubagentStop **Verification Gate** (`Verified:` check) | Yes | Yes | Yes |
 | Prompt-Cache-Safe **SessionStart Router** + **Cache Guard** | Yes | Yes | Yes |
 | PostToolUse **Bounded Lint & Secret Gate** (DLP + Ruff/Biome) | - | Yes | Yes |
@@ -151,7 +154,7 @@ shadibrain pm-manual [--check] [--auto] [--plugin NAME] [--all-plugins] [--json]
 shadibrain graph <build|update|query|path|explain|stats> [--cwd DIR] [--undirected] [--json]  # Zero-API AST code graph
 shadibrain refine <apply|list|index|promote|rollback|show> [--session L] [--go QUOTE] [--dry-run] [--dedupe]
 shadibrain precommit <install|uninstall|check> [repoPath] [--cmd CMD] [--chain] [--json]  # Husky/lefthook-safe git gate
-shadibrain bench [--json] [--svg]                  # Run all 9 offline tracks & regenerate XML-safe SVGs
+shadibrain bench [--json] [--svg] [--assert-budget] # Run all 9 offline tracks, assert <700 tok ceiling & regenerate SVGs
 shadibrain check-bash "<cmd>" [--powershell]       # Test any shell command against the Bash/PowerShell Firewall
 shadibrain boost <index|query|blast|pack|contracts|memory|loop|cache-audit|skills> [args...]
 shadibrain mcp                                     # Launch the 206-token JSON-RPC 2.0 stdio MCP server
