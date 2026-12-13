@@ -21,6 +21,7 @@ const path = require("path");
 const { performance } = require("perf_hooks");
 const { spawnSync } = require("child_process");
 
+const pkg = require("../package.json");
 const { measure } = require("../src/core/budget");
 const { PROFILES, deepMerge } = require("../src/core/config");
 const { classify } = require("../src/guards/bash-guard");
@@ -195,8 +196,20 @@ function benchContextBudget() {
 		const savedPer100TurnsTokens = savedPerTurnTokens * 100;
 		const savedPer1000SessionsTokens = savedPer100TurnsTokens * 1000;
 
+		const standardMaxTokens = 700;
+		const minimalMaxTokens = 500;
+		const budgetCeiling = {
+			standardMaxTokens,
+			minimalMaxTokens,
+			standardWithinCeiling:
+				profiles.shadibrainStandard.estTokens < standardMaxTokens,
+			minimalWithinCeiling:
+				profiles.shadibrainMinimal.estTokens < minimalMaxTokens,
+		};
+
 		return {
 			profiles,
+			budgetCeiling,
 			cutMinimalPct,
 			cutStandardPct,
 			cutFullPct,
@@ -1384,7 +1397,7 @@ function runAll() {
 	const promptCache = benchPromptCache(contextBudget);
 	return {
 		meta: {
-			version: "1.0.0",
+			version: pkg.version,
 			timestamp: new Date().toISOString(),
 			platform: os.platform(),
 			arch: os.arch(),
@@ -1446,6 +1459,7 @@ module.exports = {
 if (require.main === module) {
 	const asJson = process.argv.includes("--json");
 	const writeSvg = process.argv.includes("--svg");
+	const assertBudget = process.argv.includes("--assert-budget");
 	const res = runAll();
 	const outDir = path.join(__dirname, "results");
 	fs.mkdirSync(outDir, { recursive: true });
@@ -1480,4 +1494,13 @@ if (require.main === module) {
 	}
 
 	console.log(asJson ? JSON.stringify(res, null, 2) : formatSummary(res));
+	if (assertBudget) {
+		const ceil = res.tracks.contextBudget.budgetCeiling;
+		if (!ceil.standardWithinCeiling || !ceil.minimalWithinCeiling) {
+			console.error(
+				`Budget ceiling exceeded: standard=${res.tracks.contextBudget.profiles.shadibrainStandard.estTokens} (<${ceil.standardMaxTokens}), minimal=${res.tracks.contextBudget.profiles.shadibrainMinimal.estTokens} (<${ceil.minimalMaxTokens})`,
+			);
+			process.exitCode = 1;
+		}
+	}
 }

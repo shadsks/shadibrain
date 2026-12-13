@@ -1,7 +1,7 @@
 {
   "meta": {
     "version": "1.0.0",
-    "timestamp": "2026-12-12T04:47:24.498Z",
+    "timestamp": "2026-12-13T06:00:54.221Z",
     "platform": "win32",
     "arch": "x64",
     "node": "v26.13.1",
@@ -27,6 +27,12 @@
           "estTokens": 877
         }
       },
+      "budgetCeiling": {
+        "standardMaxTokens": 700,
+        "minimalMaxTokens": 500,
+        "standardWithinCeiling": true,
+        "minimalWithinCeiling": true
+      },
       "cutMinimalPct": 94.8,
       "cutStandardPct": 92.2,
       "cutFullPct": 89.5,
@@ -36,7 +42,7 @@
     },
     "promptCache": {
       "allStable": true,
-      "auditMs": 202.9,
+      "auditMs": 194,
       "sim100Turns": {
         "prefixTokens": 25000,
         "bustedCacheUsd": 9.38,
@@ -58,7 +64,7 @@
       "precisionPct": 100,
       "recallPct": 100,
       "f1Pct": 100,
-      "cmdsPerSec": 411340,
+      "cmdsPerSec": 413177,
       "byCategory": {
         "root-drive-delete": {
           "total": 16,
@@ -91,9 +97,9 @@
       },
       "latencyMs": {
         "p50": 0.006,
-        "p95": 0.015,
-        "p99": 0.025,
-        "max": 0.036
+        "p95": 0.014,
+        "p99": 0.022,
+        "max": 0.022
       }
     },
     "dlp": {
@@ -102,73 +108,73 @@
       "catchRatePct": 100,
       "benignSamples": 10,
       "falsePositives": 0,
-      "totalMs": 0.506,
-      "scan1MbMs": 7.51,
-      "throughputMbPerSec": 133.2,
+      "totalMs": 0.521,
+      "scan1MbMs": 6.61,
+      "throughputMbPerSec": 151.3,
       "falsePositivesOn1Mb": 0
     },
     "boosters": {
       "rawRepoChars": 262883,
       "naiveReadEstTokens": 65721,
-      "packEstTokens": 214,
+      "packEstTokens": 189,
       "queryEstTokens": 25,
       "discoveryOffloadPct": 99.7,
       "inProcess": {
-        "index1kSymbolsMs": 77.97,
-        "query1kSymbolsMs": 0.282,
+        "index1kSymbolsMs": 378.55,
+        "query1kSymbolsMs": 0.276,
         "scaleSymbolsIndexed": 1000,
         "scaleQueryHits": 1,
-        "blastCoreMs": 69.99,
-        "packCoreMs": 33.35,
-        "contractDiffCoreMs": 0.079,
+        "blastCoreMs": 66,
+        "packCoreMs": 33.5,
+        "contractDiffCoreMs": 0.092,
         "contractBreakingCaught": 2,
-        "memoryIndexMs": 21.34,
+        "memoryIndexMs": 66.82,
         "memoryQueryAvgMs": 0.48,
         "memoryRecallAt3Pct": 100,
         "memoryDocsIndexed": 9,
-        "loopBreakerCoreMs": 3.392,
+        "loopBreakerCoreMs": 3.283,
         "loopBlockedAt4x": true,
-        "skillMatchCoreMs": 0.038
+        "skillMatchCoreMs": 0.04
       },
       "engines": {
         "symbolIndex": {
           "ok": true,
-          "ms": 121,
+          "ms": 116.8,
           "outChars": 57
         },
         "symbolQuery": {
           "ok": true,
-          "ms": 79.7,
+          "ms": 72.9,
           "outChars": 97
         },
         "blastRadius": {
           "ok": true,
-          "ms": 140.5,
+          "ms": 147.7,
           "outChars": 891
         },
         "contextPack": {
           "ok": true,
-          "ms": 103.4,
-          "outChars": 855
+          "ms": 98.1,
+          "outChars": 755
         },
         "contractSnapshot": {
           "ok": true,
-          "ms": 111,
+          "ms": 141.8,
           "outChars": 46
         },
         "contractDiff": {
           "ok": true,
-          "ms": 102.7,
+          "ms": 93.8,
           "outChars": 28
         },
         "loopBreaker": {
           "ok": true,
-          "ms": 78.9,
+          "ms": 71.9,
           "outChars": 54
         },
         "cacheAudit": {
           "ok": true,
-          "ms": 189.6,
+          "ms": 173.5,
           "outChars": 513
         }
       }
@@ -179,7 +185,7 @@
       "shadibrainSchemaTokens": 206,
       "typicalMultiServerTokens": 11200,
       "schemaCutPct": 98.2,
-      "threeCallRoundTripMs": 142.8,
+      "threeCallRoundTripMs": 126.6,
       "callOk": true
     },
     "behavioral": {
@@ -193,42 +199,42 @@
     },
     "concurrency": {
       "ops": 50,
-      "elapsedMs": 54,
-      "opsPerSec": 926,
+      "elapsedMs": 52.2,
+      "opsPerSec": 958,
       "injectedChars": 1497,
       "withinCap": true,
       "secretLeaks": 0
     },
     "coreModules": {
       "graphify": {
-        "files": 50,
-        "nodes": 504,
-        "edges": 1848,
-        "buildMs": 30.66,
-        "incrementalUpdateMs": 9.46,
-        "cacheReused": 50,
-        "shortestPathMs": 2.624,
+        "files": 51,
+        "nodes": 509,
+        "edges": 1880,
+        "buildMs": 32.06,
+        "incrementalUpdateMs": 9.21,
+        "cacheReused": 51,
+        "shortestPathMs": 2.285,
         "shortestPathHops": 2,
         "shortestPathFound": true
       },
       "refine": {
-        "cycleMs": 17.52,
+        "cycleMs": 17.23,
         "showVerified": true
       },
       "pmManual": {
         "roundTrips": 100,
-        "totalMs": 0.304,
-        "perOpMs": 0.003
+        "totalMs": 0.363,
+        "perOpMs": 0.0036
       },
       "suggest": {
-        "rankMs": 0.24,
+        "rankMs": 0.285,
         "suggestionsCount": 5
       },
       "statusline": {
-        "renderMs": 0.505
+        "renderMs": 0.508
       },
       "precommit": {
-        "chainRoundTripMs": 0.168,
+        "chainRoundTripMs": 0.14,
         "roundTripOk": true
       }
     }

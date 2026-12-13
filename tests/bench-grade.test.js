@@ -64,3 +64,23 @@ test("telemetry-strip.svg enforces per-column clipPath and non-overlapping text 
 		);
 	}
 });
+
+test("v1.1 always-loaded token budget stays strictly under 700 tokens standard and 500 minimal", () => {
+	const latest = JSON.parse(
+		fs.readFileSync(
+			path.join(__dirname, "..", "bench", "results", "latest.json"),
+			"utf8",
+		),
+	);
+	const cb = latest.tracks.contextBudget;
+	assert.ok(
+		cb.profiles.shadibrainStandard.estTokens < 700,
+		`standard estTokens=${cb.profiles.shadibrainStandard.estTokens} exceeded 700`,
+	);
+	assert.ok(
+		cb.profiles.shadibrainMinimal.estTokens < 500,
+		`minimal estTokens=${cb.profiles.shadibrainMinimal.estTokens} exceeded 500`,
+	);
+	assert.strictEqual(cb.budgetCeiling.standardWithinCeiling, true);
+	assert.strictEqual(cb.budgetCeiling.minimalWithinCeiling, true);
+});

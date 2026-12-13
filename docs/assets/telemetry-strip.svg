@@ -16,13 +16,13 @@
   <line x1="230" y1="18" x2="230" y2="102" stroke="#C7B8AC" stroke-width="1"/>
   <g clip-path="url(#kpi-col-1)">
     <text x="248" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" font-weight="600" fill="#5C514B">BASH FIREWALL (104 VEC)</text>
-    <text x="248" y="71" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#1A1716">411,340 /s</text>
-    <text x="248" y="94" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" fill="#5C514B">100% exact | 0 FP | 0.015ms</text>
+    <text x="248" y="71" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#1A1716">413,177 /s</text>
+    <text x="248" y="94" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" fill="#5C514B">100% exact | 0 FP | 0.014ms</text>
   </g>
   <line x1="460" y1="18" x2="460" y2="102" stroke="#C7B8AC" stroke-width="1"/>
   <g clip-path="url(#kpi-col-2)">
     <text x="478" y="36" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" font-weight="600" fill="#5C514B">1K-SYM FTS5 &amp; RRF MEM</text>
-    <text x="478" y="71" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#9E4F46">0.282ms</text>
+    <text x="478" y="71" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="21" font-weight="700" fill="#9E4F46">0.276ms</text>
     <text x="478" y="94" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="9.5" fill="#5C514B">100% recall@3 | 99.7% offload</text>
   </g>
   <line x1="690" y1="18" x2="690" y2="102" stroke="#C7B8AC" stroke-width="1"/>
