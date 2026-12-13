@@ -31,6 +31,7 @@ const {
 const pmManual = require("../src/core/pm-manual");
 const graphifyLocal = require("../src/memory/graphify-local");
 const precommit = require("../src/precommit/install");
+const { runMigrate } = require("../src/core/migrate");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
 
@@ -58,7 +59,8 @@ function helpText() {
 		"  graph <cmd>     Local zero-API AST code graph (build|update|query|path|explain|stats) [--cwd DIR] [--undirected] [--limit N] [--json]",
 		"  refine <cmd>    Evidence-backed lesson store (apply|list|index|promote|rollback|show) [--session L] [--go QUOTE] [--dry-run] [--dedupe]",
 		"  precommit <cmd> Opt-in git pre-commit hook (install|uninstall|check) [repoPath] [--cmd CMD] [--chain] [--json]",
-		"  bench           Run full 8-track reproducible benchmark suite [--json] [--svg]",
+		"  migrate [flags] Migrate legacy claude-mem/mem0 stores to Markdown vault [--vault DIR] [--dry-run] [--manifest-out FILE] [--final]",
+		"  bench           Run full 9-track offline benchmark suite [--json] [--svg] [--assert-budget]",
 		"  bench-e2e       Run live 10-issue Claude Code A/B trace benchmark [--model sonnet] [--dry-run] [--svg]",
 		"  boost <cmd>     Run any zero-token Python booster (query, blast, pack, contracts, memory, loop, cache-audit)",
 		"  mcp             Launch the zero-token JSON-RPC 2.0 stdio MCP server",
@@ -457,6 +459,13 @@ async function main() {
 			console.log(`${verdict.decision.toUpperCase()}: ${verdict.reason}`);
 			process.exitCode = verdict.decision === "deny" ? 2 : 0;
 		}
+		return;
+	}
+
+	if (cmd === "migrate") {
+		const res = runMigrate(rest, { inheritStdio: true });
+		if (res.error) console.error(`shadibrain migrate error: ${res.error}`);
+		process.exitCode = res.status ?? 0;
 		return;
 	}
 

@@ -16,6 +16,7 @@ const lifecycleGuards = require("./guards/lifecycle-guards");
 const ledger = require("./memory/ledger");
 const graphifyLocal = require("./memory/graphify-local");
 const precommit = require("./precommit/install");
+const migrate = require("./core/migrate");
 const router = require("./router/router");
 
 module.exports = {
@@ -36,5 +37,6 @@ module.exports = {
 	ledger,
 	graphifyLocal,
 	precommit,
+	migrate,
 	router,
 };

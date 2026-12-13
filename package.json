@@ -46,6 +46,7 @@
 		"boosters/",
 		"presets/",
 		"templates/",
+		"tools/",
 		"bench/",
 		"docs/",
 		"shadibrain.schema.json",
