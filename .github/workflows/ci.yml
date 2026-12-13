@@ -32,11 +32,14 @@ jobs:
       - name: Run Python booster & MCP tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
-      - name: Run 8-track benchmark suite
-        run: node bench/run-bench.js
+      - name: Run 9-track offline benchmark suite with <700 token ceiling check
+        run: node bench/run-bench.js --assert-budget
 
       - name: Verify 10-issue E2E trace harness (dry-run)
         run: node bin/shadibrain.js bench-e2e --dry-run
 
-      - name: Verify self-contained CLI dry-run install
-        run: node bin/shadibrain.js init --profile standard --dry-run --yes
+      - name: Verify self-contained CLI dry-run install (with session-capture)
+        run: node bin/shadibrain.js init --profile standard --session-capture --dry-run --yes
+
+      - name: Smoke-test precommit install, check, and uninstall on isolated repo
+        run: node -e "const fs=require('fs'),os=require('os'),path=require('path'),{spawnSync}=require('child_process');const d=fs.mkdtempSync(path.join(os.tmpdir(),'sb-ci-pc-'));const cfg=path.join(d,'empty.gitconfig');fs.writeFileSync(cfg,'');const env={...process.env,GIT_CONFIG_GLOBAL:cfg,GIT_CONFIG_NOSYSTEM:'1'};const r=(c,a)=>{const x=spawnSync(c,a,{cwd:d,env,encoding:'utf8'});if(x.status!==0)throw new Error(c+' '+a.join(' ')+' failed: '+x.stderr);};r('git',['init','-q','--template=']);const cli=path.resolve('bin/shadibrain.js');r(process.execPath,[cli,'precommit','install',d,'--cmd','true']);r(process.execPath,[cli,'precommit','check',d]);r(process.execPath,[cli,'precommit','uninstall',d]);fs.rmSync(d,{recursive:true,force:true});console.log('precommit CI smoke OK');"
