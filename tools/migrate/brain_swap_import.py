@@ -19,6 +19,7 @@ Secrets are redacted as [REDACTED]; counts per pattern are printed, never values
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
 import os
@@ -246,8 +247,44 @@ def quote(text: str) -> str:
 
 
 class Writer:
-    def __init__(self) -> None:
+    def __init__(self, dry_run: bool = False, max_preview: int = 25) -> None:
         self.stats: Counter[str] = Counter()
+        self.dry_run = dry_run
+        self.max_preview = max_preview
+        self.diff_preview: list[dict[str, object]] = []
+
+    def _record_preview(
+        self,
+        path: Path,
+        action: str,
+        before_text: str | None,
+        after_text: str | None,
+    ) -> None:
+        if len(self.diff_preview) >= self.max_preview:
+            return
+        entry: dict[str, object] = {
+            "path": path.as_posix(),
+            "action": action,
+            "before_bytes": (
+                len(before_text.encode("utf-8")) if before_text is not None else 0
+            ),
+            "after_bytes": (
+                len(after_text.encode("utf-8")) if after_text is not None else 0
+            ),
+        }
+        if action == "update" and before_text is not None and after_text is not None:
+            diff_lines = list(
+                difflib.unified_diff(
+                    before_text.splitlines(),
+                    after_text.splitlines(),
+                    fromfile="before",
+                    tofile="after",
+                    n=1,
+                    lineterm="",
+                )
+            )
+            entry["diff_sample"] = diff_lines[:12]
+        self.diff_preview.append(entry)
 
     def write(self, path: Path, text: str) -> None:
         if len(str(path)) > MAX_PATH:
@@ -257,6 +294,14 @@ class Writer:
         if existed and path.read_bytes() == data:
             self.stats["unchanged"] += 1
             return
+        action = "update" if existed else "create"
+        if self.dry_run:
+            before = (
+                path.read_text(encoding="utf-8", errors="replace") if existed else None
+            )
+            self._record_preview(path, action, before, text)
+            self.stats["updated" if existed else "created"] += 1
+            return
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         self.stats["updated" if existed else "created"] += 1
@@ -265,7 +310,15 @@ class Writer:
         """Write `<folder>/<stem>.md`; remove stale renamed notes for the same record id."""
         for old in folder.glob(f"????-??-?? {rid} *.md"):
             if old.stem != stem:
-                old.unlink()
+                if self.dry_run:
+                    self._record_preview(
+                        old,
+                        "remove_stale",
+                        old.read_text(encoding="utf-8", errors="replace"),
+                        None,
+                    )
+                else:
+                    old.unlink()
                 self.stats["removed_stale"] += 1
         self.write(folder / f"{stem}.md", text)
 
@@ -427,9 +480,8 @@ def write_chronological(
         months[e[0][:7]].append(e)
     keep = {f"{base} {m}.md" for m in months} if split else set()
     for old in folder.glob(f"{base} 20??-??.md"):
-        if old.name not in keep:
-            if not getattr(w, "dry_run", False):
-                old.unlink()
+        if old.name not in keep and not getattr(w, "dry_run", False):
+            old.unlink()
     if not split:
         w.write(folder / f"{base}.md", single)
         return
@@ -564,7 +616,9 @@ def _mem0(args: list[str]) -> dict:
     if not exe:
         raise SystemExit("mem0 CLI not found on PATH")
     env = {**os.environ, "PYTHONUTF8": "1"}
-    res = subprocess.run([exe, *args], capture_output=True, env=env, timeout=120)
+    res = subprocess.run(
+        [exe, *args], capture_output=True, env=env, timeout=120, check=False
+    )
     if res.returncode != 0:
         raise SystemExit(f"mem0 {args[0]} failed (exit {res.returncode})")
     return json.loads(res.stdout.decode("utf-8")) | {"_raw": res.stdout}
@@ -1020,6 +1074,38 @@ def verify_live(archive: Path, db_dir: Path) -> list[str]:
     return problems
 
 
+def build_backup_manifest(
+    manifest: dict[str, object],
+    archive_info: dict[str, object] | None,
+    write_stats: dict[str, int],
+    redactions: dict[str, int],
+    dry_run: bool = False,
+) -> dict[str, object]:
+    return {
+        "schema_version": 1,
+        "tool": "shadibrain-migrate",
+        "dry_run": dry_run,
+        "created_utc": manifest["created_utc"],
+        "db_counts": manifest["db_counts"],
+        "cutoff_max_id": manifest["cutoff_max_id"],
+        "mem0_records": manifest["mem0_records"],
+        "mem0_with_metadata": manifest["mem0_with_metadata"],
+        "claude_mem_files": manifest["claude_mem_files"],
+        "claude_mem_excluded": manifest["claude_mem_excluded"],
+        "write_stats": write_stats,
+        "redactions": redactions,
+        "archive": archive_info,
+    }
+
+
+def write_backup_manifest(payload: dict[str, object], out_path: Path) -> Path:
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    part = out_path.with_name(out_path.name + ".part")
+    part.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    os.replace(part, out_path)
+    return out_path
+
+
 def default_archive_path(final: bool) -> Path:
     base = Path(
         os.environ.get("SHADIBRAIN_HOME")
@@ -1050,6 +1136,17 @@ def main(argv: list[str] | None = None) -> int:
         default=os.environ.get("MEM0_USER_ID", "default"),
         help="mem0 user id when fetching live records",
     )
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview file changes and manifest without writing",
+    )
+    ap.add_argument(
+        "--manifest-out",
+        type=Path,
+        default=None,
+        help="Write backup-manifest JSON to this path",
+    )
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--final", action="store_true")
     ap.add_argument("--keep-temp", action="store_true")
@@ -1079,7 +1176,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.mem0_json and args.mem0_from_archive:
         raise SystemExit("use only one of --mem0-json and --mem0-from-archive")
 
-    check_archive_target(args.archive, args.force)
+    if not args.dry_run:
+        check_archive_target(args.archive, args.force)
     if args.mem0_from_archive:
         with zipfile.ZipFile(args.mem0_from_archive) as z:
             if "mem0-records.json" not in z.namelist():
@@ -1116,6 +1214,39 @@ def main(argv: list[str] | None = None) -> int:
             "claude_mem_files": [item_stats(i) for i in items],
             "claude_mem_excluded": sorted(EXCLUDE_TOP),
         }
+
+        if args.dry_run:
+            w = Writer(dry_run=True)
+            import_claude_mem(w, con, args.vault)
+            stems = import_mem0(w, mem0, args.vault, args.user_id)
+            con.close()
+            con = None
+            redactions = {k: v for k, v in REDACTION_COUNTS.items() if v}
+            backup_manifest = build_backup_manifest(
+                manifest,
+                {"path": str(args.archive), "bytes": 0, "sha256": None, "planned": True},
+                dict(w.stats),
+                redactions,
+                dry_run=True,
+            )
+            if args.manifest_out:
+                write_backup_manifest(backup_manifest, args.manifest_out)
+            report: dict[str, object] = {
+                "dry_run": True,
+                "db_counts": db_counts,
+                "cutoff_max_id": cutoff,
+                "mem0_count": len(mem0["data"]),
+                "mem0_notes": len(stems),
+                "write_stats": dict(w.stats),
+                "diff_preview": w.diff_preview,
+                "redactions": redactions,
+                "manifest": backup_manifest,
+            }
+            if args.manifest_out:
+                report["manifest_out"] = str(args.manifest_out)
+            print(json.dumps(report, indent=2))
+            return 0
+
         (work / "manifest.json").write_text(
             json.dumps(manifest, indent=2), encoding="utf-8"
         )
@@ -1123,20 +1254,33 @@ def main(argv: list[str] | None = None) -> int:
             work / n for n in (*MEM0_FILES, "manifest.json") if (work / n).exists()
         ]
         size, sha = build_archive(snap, extras, args.archive, args.force, items)
-        w = Writer()
+        w = Writer(dry_run=False)
         import_claude_mem(w, con, args.vault)
         stems = import_mem0(w, mem0, args.vault, args.user_id)
         problems = check_vault(args.vault, con, mem0)
         con.close()
         con = None
 
-        z_records, z_meta = zip_mem0_stats(args.archive)
+        _, z_meta = zip_mem0_stats(args.archive)
         _, note_meta = mem0_vault_stats(args.vault)
         if z_meta != manifest["mem0_with_metadata"]:
             problems.append(
                 f"mem0 metadata in zip {z_meta} != {manifest['mem0_with_metadata']}"
             )
-        report: dict[str, object] = {
+        redactions = {k: v for k, v in REDACTION_COUNTS.items() if v}
+        archive_info: dict[str, object] = {
+            "path": str(args.archive),
+            "bytes": size,
+            "sha256": sha,
+        }
+        backup_manifest = build_backup_manifest(
+            manifest, archive_info, dict(w.stats), redactions, dry_run=False
+        )
+        if args.manifest_out:
+            write_backup_manifest(backup_manifest, args.manifest_out)
+
+        report = {
+            "dry_run": False,
             "db_counts": db_counts,
             "cutoff_max_id": cutoff,
             "mem0_count": len(mem0["data"]),
@@ -1148,9 +1292,11 @@ def main(argv: list[str] | None = None) -> int:
                 "zip_with_metadata": z_meta,
             },
             "write_stats": dict(w.stats),
-            "redactions": {k: v for k, v in REDACTION_COUNTS.items() if v},
-            "archive": {"path": str(args.archive), "bytes": size, "sha256": sha},
+            "redactions": redactions,
+            "archive": archive_info,
         }
+        if args.manifest_out:
+            report["manifest_out"] = str(args.manifest_out)
         if problems:
             report["problems"] = problems
             print(json.dumps(report, indent=2))
