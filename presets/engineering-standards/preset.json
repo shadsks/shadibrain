@@ -1,0 +1,28 @@
+{
+	"name": "engineering-standards",
+	"title": "Engineering Standards & Language Tooling",
+	"description": "Opt-in coding, security, git, approval-gate, and per-language tooling reference packs loaded strictly on demand with zero always-loaded token overhead.",
+	"defaultEnabled": false,
+	"configKey": "presets.engineeringStandards",
+	"loadMode": "on-demand",
+	"files": [
+		{
+			"path": "engineering.md",
+			"role": "core-standards",
+			"chars": 3109,
+			"estTokens": 778
+		},
+		{
+			"path": "language-tooling.md",
+			"role": "language-tooling-reference",
+			"chars": 1867,
+			"estTokens": 467
+		}
+	],
+	"tokenBudget": {
+		"alwaysLoadedChars": 0,
+		"alwaysLoadedEstTokens": 0,
+		"onDemandChars": 4976,
+		"onDemandEstTokens": 1244
+	}
+}
