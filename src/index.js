@@ -17,6 +17,7 @@ const ledger = require("./memory/ledger");
 const graphifyLocal = require("./memory/graphify-local");
 const precommit = require("./precommit/install");
 const migrate = require("./core/migrate");
+const legacyCleanup = require("./core/legacy-cleanup");
 const router = require("./router/router");
 
 module.exports = {
@@ -38,5 +39,6 @@ module.exports = {
 	graphifyLocal,
 	precommit,
 	migrate,
+	legacyCleanup,
 	router,
 };
