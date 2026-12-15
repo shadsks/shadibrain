@@ -138,6 +138,37 @@ class TestShadibrainBoosters(unittest.TestCase):
         self.assertFalse(call_run["result"]["isError"])
         self.assertIn("contract-oracle", call_run["result"]["content"][0]["text"])
 
+        # Verify autofix and codemod subcommands are registered in CLI + MCP
+        self.assertIn("autofix", call_list["result"]["content"][0]["text"])
+        self.assertIn("codemod", call_list["result"]["content"][0]["text"])
+
+        sample = self.tmp_path / "mcp_demo.py"
+        sample.write_text("def old_name():\n    return 1\n", encoding="utf-8")
+
+        call_autofix = sb_mcp_server.handle_request({
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": {"name": "shadibrain_run", "arguments": {"cmd": "autofix", "args": ["detect", str(sample), "--json"]}},
+        })
+        self.assertFalse(call_autofix["result"]["isError"])
+        self.assertIn('"tool": "ruff"', call_autofix["result"]["content"][0]["text"])
+
+        call_codemod = sb_mcp_server.handle_request({
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {
+                "name": "shadibrain_run",
+                "arguments": {
+                    "cmd": "codemod",
+                    "args": ["--cwd", str(self.tmp_path), "--op", "rename-symbol", "--from", "old_name", "--to", "new_name", "--dry-run", "--json"],
+                },
+            },
+        })
+        self.assertFalse(call_codemod["result"]["isError"])
+        self.assertIn('"replacements": 1', call_codemod["result"]["content"][0]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

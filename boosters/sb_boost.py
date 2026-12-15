@@ -11,6 +11,8 @@ Subcommands:
   loop --session ... --tool  # Runaway error/edit-thrash circuit breaker
   cache-audit [--hook ...]   # Byte-stability prompt-cache prefix auditor
   skills --prompt "..."      # Zero-token TF-IDF/keyword dynamic skill matcher
+  autofix fix|detect|squeeze # Zero-token multi-language autofix & error squeezer
+  codemod --op ...|--spec .. # Safe multi-file AST codemod engine (Python & JS/TS)
 """
 
 from __future__ import annotations
@@ -33,6 +35,8 @@ DISPATCH: dict[str, tuple[str, list[str]]] = {
     "loop": ("sb_loop_breaker", []),
     "cache-audit": ("sb_cache_guard", ["audit"]),
     "skills": ("sb_skill_match", []),
+    "autofix": ("sb_autofix", []),
+    "codemod": ("sb_ast_codemod", []),
 }
 
 

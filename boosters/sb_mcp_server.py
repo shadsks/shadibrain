@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """shadibrain Zero-Token Local Stdio MCP Server (Pure Python 3.11+ stdlib).
 
-Exposes 2 ultra-compact tools (~220 tokens total schema overhead) over JSON-RPC 2.0 stdio:
-  - shadibrain_list : list all 8 zero-token boosters and their subcommands
+Exposes 2 ultra-compact tools (~230 tokens total schema overhead) over JSON-RPC 2.0 stdio:
+  - shadibrain_list : list all zero-token boosters and their subcommands
   - shadibrain_run  : run any booster (cmd, args, cwd) at 0 cloud LLM tokens (stdout capped <= 6,000 chars)
 """
 
@@ -29,14 +29,14 @@ TOOLS = [
         "name": "shadibrain_run",
         "description": (
             "Run a shadibrain zero-token local booster (0 LLM tokens, CPU-only). "
-            "Commands: index, query, blast, pack, contracts, memory, loop, cache-audit, skills."
+            "Commands: index, query, blast, pack, contracts, memory, loop, cache-audit, skills, autofix, codemod."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "cmd": {
                     "type": "string",
-                    "description": "Booster command: index | query | blast | pack | contracts | memory | loop | cache-audit | skills",
+                    "description": "Booster command: index | query | blast | pack | contracts | memory | loop | cache-audit | skills | autofix | codemod",
                 },
                 "args": {
                     "type": "array",
