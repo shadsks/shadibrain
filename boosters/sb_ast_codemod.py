@@ -11,9 +11,11 @@ from __future__ import annotations
 import argparse
 import ast
 import difflib
+import io
 import json
 import os
 import re
+import tokenize
 from pathlib import Path
 from typing import Any
 
@@ -217,8 +219,307 @@ def _rename_kwarg_python(text: str, func_name: str, old_kw: str, new_kw: str) ->
     return "".join(lines), count
 
 
+def _detect_eol(text: str) -> str:
+    return "\r\n" if "\r\n" in text else "\n"
+
+
+def _rename_symbol_python(text: str, old: str, new: str) -> tuple[str, int]:
+    """Token-exact Python identifier rename (never touches strings or comments)."""
+    if not old.isidentifier() or not new.isidentifier():
+        raise ValueError(f"Invalid Python identifier rename: {old!r} -> {new!r}")
+    tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    lines = text.splitlines(keepends=True)
+    edits_by_line: dict[int, list[tuple[int, int]]] = {}
+    count = 0
+    for tok in tokens:
+        if tok.type == tokenize.NAME and tok.string == old:
+            sline, scol = tok.start
+            _, ecol = tok.end
+            edits_by_line.setdefault(sline - 1, []).append((scol, ecol))
+            count += 1
+    if not count:
+        return text, 0
+    for lidx, spans in edits_by_line.items():
+        ln = lines[lidx]
+        for scol, ecol in sorted(spans, reverse=True):
+            ln = ln[:scol] + new + ln[ecol:]
+        lines[lidx] = ln
+    return "".join(lines), count
+
+
+def _rename_symbol_js(text: str, old: str, new: str) -> tuple[str, int]:
+    """Lexer-aware JS/TS identifier rename (skips strings, templates, comments)."""
+    ident_re = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$]*$")
+    if not ident_re.match(old) or not ident_re.match(new):
+        raise ValueError(f"Invalid JS/TS identifier rename: {old!r} -> {new!r}")
+    pat = re.compile(rf"\b{re.escape(old)}\b")
+    spans = _scan_js_code_spans(text)
+    parts: list[str] = []
+    pos = 0
+    total = 0
+    for start, end in spans:
+        if start > pos:
+            parts.append(text[pos:start])
+        seg, cnt = pat.subn(new, text[start:end])
+        parts.append(seg)
+        total += cnt
+        pos = end
+    if pos < len(text):
+        parts.append(text[pos:])
+    return "".join(parts), total
+
+
+def _add_import_python(
+    text: str,
+    module: str,
+    symbols: list[str] | None = None,
+    statement: str = "",
+) -> tuple[str, int]:
+    """AST-aware Python import insertion after docstring and __future__ imports."""
+    tree = ast.parse(text)
+    syms = [s.strip() for s in (symbols or []) if s.strip()]
+    stmt = statement.strip() or (f"from {module} import {', '.join(syms)}" if syms else f"import {module}")
+
+    # Idempotency check via AST
+    for node in tree.body:
+        if isinstance(node, ast.Import) and not syms:
+            if any(alias.name == module for alias in node.names):
+                return text, 0
+        elif isinstance(node, ast.ImportFrom) and node.module == module:
+            existing = {alias.name for alias in node.names}
+            if not syms or all(s in existing for s in syms):
+                return text, 0
+    if stmt in text.splitlines():
+        return text, 0
+
+    eol = _detect_eol(text)
+    lines = text.splitlines(keepends=True)
+    insert_at = 0
+
+    # Skip shebang and encoding comments
+    while insert_at < len(lines) and (
+        lines[insert_at].startswith("#!") or "coding" in lines[insert_at] and lines[insert_at].lstrip().startswith("#")
+    ):
+        insert_at += 1
+
+    # Advance past module docstring, __future__ imports, and existing top-level imports
+    body = tree.body
+    idx = 0
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+        insert_at = max(insert_at, body[0].end_lineno or body[0].lineno)
+        idx = 1
+
+    last_import_end = 0
+    for node in body[idx:]:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            last_import_end = node.end_lineno or node.lineno
+        else:
+            break
+    if last_import_end:
+        insert_at = max(insert_at, last_import_end)
+
+    line_to_add = stmt + eol
+    if insert_at > 0 and insert_at <= len(lines) and not lines[insert_at - 1].endswith(("\n", "\r")):
+        lines[insert_at - 1] += eol
+    lines.insert(insert_at, line_to_add)
+    return "".join(lines), 1
+
+
+def _add_import_js(
+    text: str,
+    module: str,
+    symbols: list[str] | None = None,
+    statement: str = "",
+    style: str = "",
+) -> tuple[str, int]:
+    """Insert an ESM or CJS import into JS/TS source without clobbering headers."""
+    syms = [s.strip() for s in (symbols or []) if s.strip()]
+    use_cjs = style == "cjs" or (
+        style != "esm" and "require(" in text and not re.search(r"^\s*import\s+", text, re.MULTILINE)
+    )
+    if statement.strip():
+        stmt = statement.strip()
+    elif use_cjs:
+        binding = f"{{ {', '.join(syms)} }}" if syms else re.sub(r"[^A-Za-z0-9_$]", "_", module.split("/")[-1])
+        stmt = f"const {binding} = require('{module}');"
+    else:
+        binding = f"{{ {', '.join(syms)} }}" if syms else re.sub(r"[^A-Za-z0-9_$]", "_", module.split("/")[-1])
+        stmt = f"import {binding} from '{module}';"
+
+    # Idempotency check
+    mod_pat = re.compile(rf"""(from\s+['"]|require\(\s*['"]){re.escape(module)}['"]""")
+    if stmt in text.splitlines():
+        return text, 0
+    if mod_pat.search(text) and (not syms or all(re.search(rf"\b{re.escape(s)}\b", text) for s in syms)):
+        return text, 0
+
+    eol = _detect_eol(text)
+    lines = text.splitlines(keepends=True)
+    insert_at = 0
+    in_block_comment = False
+
+    for idx, ln in enumerate(lines):
+        stripped = ln.strip()
+        if in_block_comment:
+            insert_at = idx + 1
+            if "*/" in stripped:
+                in_block_comment = False
+            continue
+        if idx == 0 and stripped.startswith("#!"):
+            insert_at = idx + 1
+            continue
+        if stripped.startswith("/*"):
+            insert_at = idx + 1
+            if "*/" not in stripped:
+                in_block_comment = True
+            continue
+        if stripped.startswith("//") or stripped in ("'use strict';", '"use strict";'):
+            insert_at = idx + 1
+            continue
+        if re.match(r"^(import\s+|const\s+.+=\s*require\()", stripped):
+            insert_at = idx + 1
+            continue
+        if not stripped:
+            continue
+        break
+
+    if insert_at > 0 and insert_at <= len(lines) and not lines[insert_at - 1].endswith(("\n", "\r")):
+        lines[insert_at - 1] += eol
+    lines.insert(insert_at, stmt + eol)
+    return "".join(lines), 1
+
+
+def _add_guard_clause_python(
+    text: str,
+    func_name: str,
+    condition: str,
+    return_value: str = "None",
+    statement: str = "",
+) -> tuple[str, int]:
+    """Inject an AST-verified early-return guard clause at top of Python functions."""
+    if not condition.strip():
+        raise ValueError("guard-clause requires a non-empty 'condition'")
+    tree = ast.parse(text)
+    eol = _detect_eol(text)
+    lines = text.splitlines(keepends=True)
+    guard_head = f"if {condition.strip()}:"
+    guard_body = statement.strip() or f"return {return_value}"
+
+    insertions: list[tuple[int, str]] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if func_name != "*" and node.name != func_name:
+            continue
+        if not node.body:
+            continue
+
+        body_idx = 0
+        first = node.body[0]
+        if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+            body_idx = 1
+
+        # Idempotency check in first 2 executable statements
+        already = False
+        for stmt_node in node.body[body_idx : body_idx + 2]:
+            src_line = lines[stmt_node.lineno - 1].strip()
+            if src_line == guard_head:
+                already = True
+                break
+        if already:
+            continue
+
+        if body_idx < len(node.body):
+            target_line = node.body[body_idx].lineno - 1
+            indent = re.match(r"^(\s*)", lines[target_line]).group(1)
+        else:
+            target_line = (first.end_lineno or first.lineno)
+            def_indent = re.match(r"^(\s*)", lines[node.lineno - 1]).group(1)
+            indent = def_indent + "    "
+
+        snippet = f"{indent}{guard_head}{eol}{indent}    {guard_body}{eol}"
+        insertions.append((target_line, snippet))
+
+    if not insertions:
+        return text, 0
+
+    for line_idx, snippet in sorted(insertions, key=lambda x: x[0], reverse=True):
+        lines.insert(line_idx, snippet)
+    return "".join(lines), len(insertions)
+
+
+def _add_guard_clause_js(
+    text: str,
+    func_name: str,
+    condition: str,
+    return_value: str = "null",
+    statement: str = "",
+) -> tuple[str, int]:
+    """Inject an early-return guard clause into JS/TS functions inside code spans."""
+    if not condition.strip():
+        raise ValueError("guard-clause requires a non-empty 'condition'")
+    eol = _detect_eol(text)
+    body_stmt = statement.strip() or f"return {return_value};"
+    guard_check = f"if ({condition.strip()})"
+
+    name_pat = r"[A-Za-z_$][A-Za-z0-9_$]*" if func_name == "*" else re.escape(func_name)
+    fn_re = re.compile(
+        rf"(?:(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+{name_pat}\s*\([^)]*\)\s*(?::[^{{]+)?\{{)"
+        rf"|(?:(?:export\s+)?(?:const|let|var)\s+{name_pat}\s*=\s*(?:async\s*)?\([^)]*\)\s*(?::[^=]+)?=>\s*\{{)"
+    )
+
+    insert_offsets: list[tuple[int, str]] = []
+    for start, end in _scan_js_code_spans(text):
+        seg = text[start:end]
+        for m in fn_re.finditer(seg):
+            brace_pos = start + m.end()
+            lookahead = text[brace_pos : brace_pos + 160]
+            if guard_check in lookahead:
+                continue
+            line_start = text.rfind("\n", 0, start + m.start()) + 1
+            base_indent = re.match(r"^([ \t]*)", text[line_start:]).group(1)
+            inner_indent = base_indent + "  "
+            snippet = f"{eol}{inner_indent}{guard_check} {{ {body_stmt} }}"
+            insert_offsets.append((brace_pos, snippet))
+
+    if not insert_offsets:
+        return text, 0
+
+    out = text
+    for offset, snippet in sorted(insert_offsets, key=lambda x: x[0], reverse=True):
+        out = out[:offset] + snippet + out[offset:]
+    return out, len(insert_offsets)
+
+
 def _dispatch_op(path: Path, orig: str, op: str, spec: dict[str, Any]) -> tuple[str, int]:
     suf = path.suffix.lower()
+    if op == "rename-symbol":
+        old, new = str(spec["from"]), str(spec["to"])
+        if suf == ".py":
+            return _rename_symbol_python(orig, old, new)
+        return _rename_symbol_js(orig, old, new)
+    if op == "add-import":
+        module = str(spec.get("module") or spec.get("from") or "")
+        symbols = spec.get("symbols") or ([spec["symbol"]] if spec.get("symbol") else [])
+        statement = str(spec.get("statement") or "")
+        if not module and not statement:
+            raise ValueError("add-import requires 'module' or 'statement'")
+        if suf == ".py":
+            return _add_import_python(orig, module, symbols, statement)
+        if suf in JS_SUFFIXES:
+            return _add_import_js(orig, module, symbols, statement, str(spec.get("style") or ""))
+        return orig, 0
+    if op == "guard-clause":
+        func = str(spec.get("func") or "*")
+        condition = str(spec.get("condition") or "")
+        statement = str(spec.get("statement") or "")
+        if suf == ".py":
+            ret = str(spec.get("returnValue") or spec.get("return_value") or "None")
+            return _add_guard_clause_python(orig, func, condition, ret, statement)
+        if suf in JS_SUFFIXES:
+            ret = str(spec.get("returnValue") or spec.get("return_value") or "null")
+            return _add_guard_clause_js(orig, func, condition, ret, statement)
+        return orig, 0
     if op == "replace-import":
         return _replace_import(orig, suf, str(spec["from"]), str(spec["to"]))
     if op == "rename-kwarg":
@@ -230,7 +531,14 @@ def _dispatch_op(path: Path, orig: str, op: str, spec: dict[str, Any]) -> tuple[
     raise ValueError(f"Unknown op: {op}")
 
 
-SUPPORTED_OPS = ("replace-import", "rename-kwarg", "regex-replace")
+SUPPORTED_OPS = (
+    "rename-symbol",
+    "add-import",
+    "guard-clause",
+    "replace-import",
+    "rename-kwarg",
+    "regex-replace",
+)
 
 
 def apply_codemod(cwd: Path, spec: dict[str, Any], dry_run: bool = False) -> dict[str, Any]:
@@ -251,7 +559,7 @@ def apply_codemod(cwd: Path, spec: dict[str, Any], dry_run: bool = False) -> dic
             continue
         try:
             updated, cnt = _dispatch_op(p, orig, op, spec)
-        except (SyntaxError, ValueError, KeyError, re.error) as exc:
+        except (SyntaxError, ValueError, KeyError, re.error, tokenize.TokenError) as exc:
             errors.append({"file": p.relative_to(root).as_posix(), "error": str(exc)})
             continue
 
@@ -315,6 +623,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--from", dest="src", default="")
     ap.add_argument("--to", dest="dst", default="")
     ap.add_argument("--func", default="*")
+    ap.add_argument("--module", default="", help="Module name for add-import")
+    ap.add_argument("--symbol", action="append", default=None, help="Symbol name(s) for add-import")
+    ap.add_argument("--style", default="", choices=["", "esm", "cjs"], help="Import style for JS/TS add-import")
+    ap.add_argument("--condition", default="", help="Guard condition expression for guard-clause")
+    ap.add_argument("--return-value", dest="return_value", default="", help="Early return value for guard-clause")
+    ap.add_argument("--statement", default="", help="Custom statement for add-import or guard-clause")
     ap.add_argument("--glob", action="append", default=None)
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--json", action="store_true")
@@ -324,7 +638,19 @@ def main(argv: list[str] | None = None) -> int:
         sp = Path(args.spec)
         spec = json.loads(sp.read_text(encoding="utf-8-sig")) if sp.is_file() else json.loads(args.spec)
     elif args.op:
-        spec = {"op": args.op, "from": args.src, "to": args.dst, "func": args.func, "globs": args.glob}
+        spec = {
+            "op": args.op,
+            "from": args.src,
+            "to": args.dst,
+            "func": args.func,
+            "module": args.module,
+            "symbols": args.symbol or [],
+            "style": args.style,
+            "condition": args.condition,
+            "returnValue": args.return_value,
+            "statement": args.statement,
+            "globs": args.glob,
+        }
         if args.op == "regex-replace":
             spec["pattern"] = args.src
             spec["replacement"] = args.dst
