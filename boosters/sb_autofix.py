@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """ShadiBrain Booster: Deterministic Zero-Token Auto-Fix & Error-Squeeze Runner.
 
-1. Auto-fixes mechanical lint/formatting issues immediately after Write/Edit
-   using already-installed zero-token CLI binaries (e.g., ruff, biome) before
-   spending LLM tokens on formatting turns.
+1. Auto-detects language and project linter/formatter config (ruff, eslint, biome,
+   gofmt, rustfmt) and runs zero-token fixes before spending LLM turns on formatting.
 2. Squeezes verbose compiler/test/lint stderr/stdout into <=15 deduplicated
    file:line: message lines.
 """
@@ -27,6 +26,26 @@ SKIP_RE = re.compile(
 )
 MAX_FILE_BYTES = 1_048_576
 MAX_SQUEEZE_LINES = 15
+
+PY_EXTS = {".py", ".pyi"}
+JS_TS_EXTS = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"}
+BIOME_ONLY_EXTS = {".json", ".jsonc", ".css"}
+GO_EXTS = {".go"}
+RUST_EXTS = {".rs"}
+
+BIOME_CONFIGS = ("biome.json", "biome.jsonc")
+ESLINT_CONFIGS = (
+    "eslint.config.js",
+    "eslint.config.mjs",
+    "eslint.config.cjs",
+    "eslint.config.ts",
+    ".eslintrc",
+    ".eslintrc.js",
+    ".eslintrc.cjs",
+    ".eslintrc.json",
+    ".eslintrc.yml",
+    ".eslintrc.yaml",
+)
 
 BinFinder = Callable[[str], str | None]
 CmdRunner = Callable[..., subprocess.CompletedProcess[str]]
@@ -85,32 +104,99 @@ def squeeze_errors(text: str, max_lines: int = MAX_SQUEEZE_LINES) -> list[str]:
     return kept
 
 
-def _basic_command(
-    fp: Path,
-    dry_run: bool,
-    diff_only: bool,
-    bin_finder: BinFinder,
-) -> tuple[str | None, list[str] | None, str | None]:
+def detect_tool(file_path: Path, bin_finder: BinFinder | None = None) -> dict[str, Any]:
+    """Auto-detect the language and preferred zero-token formatter/linter for a file."""
+    fp = file_path.resolve()
     ext = fp.suffix.lower()
-    if ext == ".py":
-        exe = bin_finder("ruff")
-        if not exe:
-            return "ruff", None, "ruff"
-        if dry_run or diff_only:
-            return "ruff", [exe, "check", "--diff", "--no-cache", str(fp)], None
-        return (
-            "ruff",
-            [exe, "check", "--fix", "--output-format", "concise", "--no-cache", str(fp)],
-            None,
-        )
-    if ext in {".js", ".jsx", ".ts", ".tsx", ".json", ".css"}:
-        exe = bin_finder("biome")
-        if not exe:
-            return "biome", None, "biome"
-        if dry_run or diff_only:
-            return "biome", [exe, "check", "--reporter=summary", str(fp)], None
-        return "biome", [exe, "check", "--write", "--reporter=summary", str(fp)], None
-    return None, None, None
+    finder = bin_finder or find_bin
+
+    def _result(language: str, tool: str, reason: str) -> dict[str, Any]:
+        exe = finder(tool)
+        return {
+            "file": str(fp),
+            "language": language,
+            "tool": tool,
+            "binary": exe,
+            "available": bool(exe),
+            "reason": reason,
+        }
+
+    if ext in PY_EXTS:
+        return _result("python", "ruff", "extension .py/.pyi")
+
+    if ext in JS_TS_EXTS:
+        has_biome = has_file_upward(fp.parent, BIOME_CONFIGS)
+        has_eslint = has_file_upward(fp.parent, ESLINT_CONFIGS)
+        if has_biome:
+            return _result("javascript/typescript", "biome", "biome config detected")
+        if has_eslint:
+            return _result("javascript/typescript", "eslint", "eslint config detected")
+        if finder("biome"):
+            return _result("javascript/typescript", "biome", "default js/ts tool (biome available)")
+        if finder("eslint"):
+            return _result("javascript/typescript", "eslint", "fallback js/ts tool (eslint available)")
+        return _result("javascript/typescript", "biome", "default js/ts tool (binary missing)")
+
+    if ext in BIOME_ONLY_EXTS:
+        return _result("web/config", "biome", f"extension {ext}")
+
+    if ext in GO_EXTS:
+        return _result("go", "gofmt", "extension .go")
+
+    if ext in RUST_EXTS:
+        return _result("rust", "rustfmt", "extension .rs")
+
+    return {
+        "file": str(fp),
+        "language": "unknown",
+        "tool": None,
+        "binary": None,
+        "available": False,
+        "reason": f"unsupported extension {ext or '(none)'}",
+    }
+
+
+def build_command(
+    file_path: Path,
+    dry_run: bool = False,
+    diff_only: bool = False,
+    bin_finder: BinFinder | None = None,
+) -> tuple[dict[str, Any], list[str] | None]:
+    """Build the exact argv list for the auto-detected tool in apply, dry-run, or diff-only mode."""
+    fp = file_path.resolve()
+    spec = detect_tool(fp, bin_finder=bin_finder)
+    tool = spec["tool"]
+    exe = spec["binary"]
+    if not tool or not exe:
+        return spec, None
+
+    readonly = dry_run or diff_only
+    if tool == "ruff":
+        if readonly:
+            return spec, [exe, "check", "--diff", "--no-cache", str(fp)]
+        return spec, [exe, "check", "--fix", "--output-format", "concise", "--no-cache", str(fp)]
+
+    if tool == "biome":
+        if readonly:
+            return spec, [exe, "check", "--reporter=summary", str(fp)]
+        return spec, [exe, "check", "--write", "--reporter=summary", str(fp)]
+
+    if tool == "eslint":
+        if readonly:
+            return spec, [exe, "--fix-dry-run", "--format", "compact", str(fp)]
+        return spec, [exe, "--fix", "--format", "compact", str(fp)]
+
+    if tool == "gofmt":
+        if readonly:
+            return spec, [exe, "-d", str(fp)]
+        return spec, [exe, "-w", str(fp)]
+
+    if tool == "rustfmt":
+        if readonly:
+            return spec, [exe, "--check", str(fp)]
+        return spec, [exe, str(fp)]
+
+    return spec, None
 
 
 def autofix_file(
@@ -124,6 +210,7 @@ def autofix_file(
     fp = file_path.resolve()
     base: dict[str, Any] = {
         "file": str(fp),
+        "language": "unknown",
         "tool": None,
         "skipped": False,
         "fixed": False,
@@ -142,16 +229,18 @@ def autofix_file(
 
     finder = bin_finder or find_bin
     exec_run = runner or subprocess.run
-    tool, cmd, missing = _basic_command(fp, dry_run, diff_only, finder)
-    base["tool"] = tool
-    if missing:
+    spec, cmd = build_command(fp, dry_run=dry_run, diff_only=diff_only, bin_finder=finder)
+    base["language"] = spec["language"]
+    base["tool"] = spec["tool"]
+    if spec["tool"] and not spec["available"]:
         base["skipped"] = True
-        base["missingBinary"] = missing
+        base["missingBinary"] = spec["tool"]
         return base
     if not cmd:
         base["skipped"] = True
         return base
 
+    tool = str(spec["tool"])
     before = fp.read_bytes()
     try:
         r = exec_run(
@@ -183,18 +272,44 @@ def autofix_file(
     return base
 
 
+def autofix_files(
+    paths: list[Path],
+    timeout: float = 4.0,
+    dry_run: bool = False,
+    diff_only: bool = False,
+    bin_finder: BinFinder | None = None,
+    runner: CmdRunner | None = None,
+) -> list[dict[str, Any]]:
+    return [
+        autofix_file(
+            p,
+            timeout=timeout,
+            dry_run=dry_run,
+            diff_only=diff_only,
+            bin_finder=bin_finder,
+            runner=runner,
+        )
+        for p in paths
+    ]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="sb_autofix.py",
-        description="Zero-token autofix runner and error-output squeezer",
+        description="Zero-token autofix runner (ruff, eslint, biome, gofmt, rustfmt) and error squeezer",
     )
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p_fix = sub.add_parser("fix", help="Autofix a file and print squeezed remaining errors")
-    p_fix.add_argument("file")
+
+    p_fix = sub.add_parser("fix", help="Autofix one or more files and print squeezed errors")
+    p_fix.add_argument("files", nargs="+")
     p_fix.add_argument("--dry-run", action="store_true", help="Check without modifying files")
     p_fix.add_argument("--diff-only", action="store_true", help="Emit diff without writing")
     p_fix.add_argument("--timeout", type=float, default=4.0)
     p_fix.add_argument("--json", action="store_true")
+
+    p_det = sub.add_parser("detect", help="Detect language and formatter/linter for a file")
+    p_det.add_argument("file")
+    p_det.add_argument("--json", action="store_true")
 
     p_sq = sub.add_parser("squeeze", help="Squeeze verbose error text from stdin")
     p_sq.add_argument("--max-lines", type=int, default=MAX_SQUEEZE_LINES)
@@ -206,21 +321,33 @@ def main(argv: list[str] | None = None) -> int:
             print(ln)
         return 0
 
+    if args.cmd == "detect":
+        spec = detect_tool(Path(args.file))
+        if args.json:
+            print(json.dumps(spec, indent=2))
+        else:
+            status = "available" if spec["available"] else "missing"
+            print(f"{spec['language']} -> {spec['tool'] or 'none'} ({status}; {spec['reason']})")
+        return 0
+
     if args.cmd == "fix":
-        res = autofix_file(
-            Path(args.file),
+        results = autofix_files(
+            [Path(f) for f in args.files],
             timeout=args.timeout,
             dry_run=args.dry_run,
             diff_only=args.diff_only,
         )
         if args.json:
-            print(json.dumps(res, indent=2))
+            payload: Any = results[0] if len(results) == 1 else results
+            print(json.dumps(payload, indent=2))
         else:
-            if res["diff"]:
-                print(res["diff"])
-            for err in res["errors"]:
-                print(err, file=sys.stderr)
-        return 2 if res["errors"] else 0
+            for res in results:
+                if res["diff"]:
+                    print(res["diff"])
+                for err in res["errors"]:
+                    print(err, file=sys.stderr)
+        has_errors = any(res["errors"] for res in results)
+        return 2 if has_errors else 0
     return 0
 
 
