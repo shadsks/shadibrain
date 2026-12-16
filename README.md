@@ -5,7 +5,7 @@
 <h1 align="center">shadibrain</h1>
 
 <p align="center">
-  <strong>deterministic guardrails &amp; zero-token local boosters for claude code</strong>
+  <strong>blocks secrets and destructive shell commands for claude code</strong>
 </p>
 
 <p align="center">
@@ -20,58 +20,58 @@
   <img src="docs/assets/telemetry-strip.svg" alt="shadibrain live benchmark telemetry" width="100%">
 </p>
 
-Stop hoping your coding agent obeys 10,000 tokens of prose rules in `CLAUDE.md`. **shadibrain** enforces destructive-command defense, secret blocking, retry-loop breaking, prompt-cache audits, and codebase search in sub-millisecond local code before a single cloud token is spent. Built **Claude Code first**, with a 230-token stdio MCP server for Antigravity, Cursor, Codex, and Windsurf.
+**shadibrain** blocks hardcoded secrets and destructive shell commands before an AI coding agent runs them.
+It runs locally in Node.js and Python standard library code with zero runtime dependencies and zero cloud tokens.
+Supporting features audit session context size, check prompt-cache stability, stop retry loops, and provide 15 local code-analysis tools over a 230-token MCP server (Claude Code first, compatible with Antigravity, Cursor, Codex, and Windsurf).
 
 ---
 
-## In Plain English: What Does ShadiBrain Do?
+## In Plain English: What Does shadibrain Do?
 
-Think of **shadibrain** as a **seatbelt, spellchecker, and local cheat-sheet** for your AI coding assistant.
+AI coding tools can run destructive terminal commands by mistake, write passwords or API keys into files, repeat the same failing edit, or re-read large folders of code on every task.
 
-AI coding tools are fast, but they have four everyday habits that cost teams money or cause headaches: they sometimes run scary terminal commands by mistake, accidentally paste passwords into files, get stuck repeating the same broken fix, and re-read huge folders of code over and over (which drives up your AI bill).
+shadibrain runs locally on your computer alongside Claude Code and stops those four problems before they happen, without sending extra data to the cloud or using extra AI tokens:
 
-ShadiBrain sits quietly on your computer and catches those problems automatically in milliseconds, **without sending extra data to the cloud or charging extra AI tokens**:
+- **Blocks destructive commands:** Recursive root or home deletes and force-pushes are blocked before they execute. Destructive commands that are sometimes legitimate (such as `git reset --hard` or `terraform destroy`) pause and ask for your confirmation first.
+- **Blocks leaked secrets:** If an agent attempts to write an API key, password, private key, or token into a file or staged commit, shadibrain blocks the write locally.
+- **Reduces token usage:** Instead of paying the model to re-read whole folders, 15 local Python tools search symbols, check edit impact, format files, run AST refactors, test changes in a temporary worktree, and compact long sessions at $0 in model tokens.
+- **Reversible setup:** Preview changes with `--dry-run`. Every install writes a timestamped backup of `~/.claude/settings.json`, and `npx shadibrain init --uninstall` removes every shadibrain hook and MCP entry.
 
-- **Stops risky commands before they run:** Dangerous deletes or destructive git pushes are blocked instantly, while risky-but-sometimes-needed actions pause and ask for your OK first.
-- **Keeps secrets out of your code:** If an AI tries to write an API key, password, or private token into a file or commit, ShadiBrain stops it on the spot.
-- **Cuts your AI bill and keeps sessions fast:** Instead of paying the AI to reread hundreds of files, 15 lightweight local helpers find functions, format code, run safe multi-file edits, test changes, and trim long sessions right on your laptop.
-- **Safe to try, effortless to remove:** You can preview every change with `--dry-run`, ShadiBrain backs up your settings automatically before touching anything, and one command (`npx shadibrain init --uninstall`) removes it cleanly.
-
-> **Do you need to be a senior developer to use it?** No. Run `npx shadibrain init`, accept the recommended `standard` profile, and forget about it. The rest of this README includes the exact engineering specs and reproducible benchmarks for teams auditing it.
+> You do not need to edit config files by hand. Run `npx shadibrain init` and choose the `standard` profile. The rest of this README documents the technical behavior and reproducible benchmarks.
 
 ---
 
-## Why Engineers Wire `shadibrain` Into Their Setup
+## What It Blocks and What It Saves
 
-| Failure Mode | Deterministic Fix | Measured Proof |
+| Failure Mode | Deterministic Fix | Measured Result |
 | :--- | :--- | :--- |
-| **SessionStart context bloat** (`CLAUDE.md` + plugins burning 8k+ tokens/turn) | `budget.js` audits `@import` chains + unconditional rules; `skill-router.js` caps hooks at `9,500` chars | **-92.2%** context (`8,347` -> `652` tok; **-94.8%** minimal) |
+| **Hardcoded secret writes** (AWS, GitHub PATs, private keys, JWTs, Stripe, URL creds) | 15-pattern linear DLP scanner blocks `PreToolUse` writes, scans staged git diffs (`boost precommit`), and redacts ledgers & `session-capture` summaries | **13/13 caught**, `0` FP |
+| **Bypassable shell deny globs** (`sh -c "rm -rf /"`, `env -iS`, `$'\x2f'`, `git --no-pager push -f`) | `bash-guard.js` runs a POSIX/PowerShell lexer + wrapper unwrapper + 26 interactive `ask` families + standalone `bash-guard-register.js` | **104/104 exact**, `0` FP, **`0.015 ms` p95** |
+| **SessionStart context bloat** (`CLAUDE.md` + plugins using 8k+ tokens/turn) | `budget.js` audits `@import` chains + unconditional rules; `skill-router.js` caps hooks at `9,500` chars | **-92.2%** context (`8,347` -> `652` tok; **-94.8%** minimal) |
 | **MCP tool-schema tax** (5-6 MCP servers adding 48 tools = ~11,200 tokens) | `sb_mcp_server.py` routes all 13 agent-facing engines through 2 compact JSON-RPC tools | **-97.9%** MCP schema (**230 tokens** total) |
-| **Bypassable shell deny globs** (`sh -c "rm -rf /"`, `env -iS`, `$'\x2f'`, `git --no-pager push -f`) | `bash-guard.js` runs a full POSIX/PowerShell lexer + wrapper unwrapper + 26 interactive `ask` families + standalone `bash-guard-register.js` | **104/104 exact**, `0` FP, **`0.022 ms` p95** (**351k cmds/s**) |
-| **Hardcoded secret writes** (AWS, GitHub PATs, private keys, JWTs, Stripe, URL creds) | 15-pattern linear DLP scanner blocks `PreToolUse` writes, scans staged git diffs (`boost precommit`), and redacts ledgers & `session-capture` summaries | **13/13 caught**, `0` FP, **136.6 MB/s** (`7.32 ms` / 1 MB) |
-| **Blind repo greps, repetitive edits & retry loops** (103k-token reads + 15x identical error loops) | 15 local Python 3.11+ stdlib engines (search, blast radius, autofix, AST codemod, staged precommit, shadow worktree sandbox, hook bridge, cross-host hooks, context evictor) + zero-API AST code graph (`shadibrain graph`) | **99.8%** discovery offload | **`0.318 ms`** 1k-symbol query | **100% Recall@3** |
-| **Post-task rule drift & unverified commits** (unreviewed lessons & broken commits) | `refine` tamper-checked lesson store (`--go` promotion, `sha256` + rollback) + `precommit` husky/lefthook gate + `sandbox` isolated worktree preflight/bisect | **`48.07 ms`** full refine cycle | **`15.79 ms`** incremental AST graph update |
+| **Blind repo greps, repetitive edits & retry loops** (104k-token reads + repeated identical error loops) | 15 local Python 3.11+ stdlib engines (search, blast radius, autofix, AST codemod, staged precommit, shadow worktree sandbox, hook bridge, cross-host hooks, context evictor) + zero-API AST code graph (`shadibrain graph`) | **99.8%** discovery offload \| **`0.314 ms`** 1k-symbol query \| **100% Recall@3** |
+| **Post-task rule drift & unverified commits** (unreviewed lessons & broken commits) | `refine` tamper-checked lesson store (`--go` promotion, `sha256` + rollback) + `precommit` husky/lefthook gate + `sandbox` isolated worktree preflight/bisect | **`17.01 ms`** full refine cycle \| **`15.26 ms`** incremental AST graph update |
 | **Silent prompt-cache busting** (volatile hook timestamps multiplying API bills) | `cache-guard` verifies 2x byte-identical SessionStart stdout in `shadibrain doctor` + live `statusline` telemetry | **-91.0%** 100-turn cache cost (`$9.38` -> `$0.84`) |
-| **Framework lock-in & personal rules** (forced style opinions & hardcoded paths) | Modular profiles (`minimal`, `standard`, `full`), opt-in presets OFF by default, backup + `--uninstall` | **Zero friction, 1-command rollback** |
+| **Framework lock-in & personal rules** (forced style opinions & hardcoded paths) | Modular profiles (`minimal`, `standard`, `full`), opt-in presets OFF by default, backup + `--uninstall` | **Timestamped backup, 1-command uninstall** |
 
 ---
 
-## 30-Second Quickstart
+## Install
 
-One command. Zero runtime dependencies. `npx shadibrain init` copies a self-contained runtime into `~/.claude/shadibrain/app`, backs up `~/.claude/settings.json`, and wires hooks cleanly:
+Requires Node.js 18+ (and Python 3.11+ for `standard` and `full` boosters). Zero runtime dependencies. `npx shadibrain init` copies a self-contained runtime into `~/.claude/shadibrain/app`, backs up `~/.claude/settings.json`, and wires hooks:
 
 ```bash
-# 1. Dry-run preview (touches zero files)
-npx shadibrain init --profile standard --dry-run --yes
-
-# 2. Wire into Claude Code (interactive wizard + automatic timestamped backup)
+# 1. Wire into Claude Code (interactive wizard + automatic timestamped backup)
 npx shadibrain init
 
-# 3. Verify health, hooks, prompt-cache determinism, and token budget
+# Optional: dry-run preview (touches zero files)
+npx shadibrain init --profile standard --dry-run --yes
+
+# 2. Verify health, hooks, prompt-cache determinism, and token budget
 npx shadibrain doctor
 npx shadibrain budget
 
-# 4. Run all 9 offline benchmark tracks (or 10-issue live Claude Code A/B trace)
+# 3. Run all 9 offline benchmark tracks (or 10-issue live Claude Code A/B trace)
 npx shadibrain bench --svg
 npx shadibrain bench-e2e --model sonnet --svg
 ```
@@ -147,15 +147,15 @@ Tracks 1-9 measured live (`win32/x64`, Node `v26.13.1`, Python `3.11.15`, 16 CPU
 | Track | Benchmark | Real Measured Result | Key Takeaway |
 | :--- | :--- | :--- | :--- |
 | **1** | **Context Injection Budget** | `8,347` -> `652` est. tokens (**-92.2%** std / **-94.8%** min) | Saves **769,500 tokens** per 100-turn session |
-| **2** | **Prompt-Cache Economics** | Byte-stable `true` | `$9.38` -> `$0.84` (**-91.0%**) | Prevents 10x cache-bust billing multipliers |
-| **3** | **Bash/PS Firewall (104 Vectors)** | **104/104 exact (100%)**, `0` FP, **`0.022 ms` p95** | Sustained **350,792 cmds/sec** across 7 threat classes |
-| **4** | **DLP Secret Scanner + 1 MB Scan** | **13/13 caught (100%)**, `0` FP, **`7.32 ms` / 1 MB** | **136.6 MB/s** ReDoS-free throughput |
-| **5** | **15 Zero-Token Boosters (Core + Scale)** | `0.318 ms` 1k-sym query | **100% Recall@3** (5/5 probes, `0.48 ms`) | **99.8% offload**, `3.11 ms` AST codemod, `0.035 ms` sandbox slop, `0.246 ms` hook-bridge DLP, `0.112 ms` evictor prune (-91.4%) |
-| **6** | **Live MCP Protocol & Schema Tax** | **2 tools = 230 tokens** vs 48 tools (`11,200` tok) | **-97.9% MCP schema tax**, `127.9 ms` 3-call JSON-RPC RT |
+| **2** | **Prompt-Cache Economics** | Byte-stable `true` \| `$9.38` -> `$0.84` (**-91.0%**) | Prevents 10x cache-bust billing multipliers |
+| **3** | **Bash/PS Firewall (104 Vectors)** | **104/104 exact (100%)**, `0` FP, **`0.015 ms` p95** | Sustained **416,216 cmds/sec** across 7 threat classes |
+| **4** | **DLP Secret Scanner + 1 MB Scan** | **13/13 caught (100%)**, `0` FP, **`7.07 ms` / 1 MB** | **141.5 MB/s** ReDoS-free throughput |
+| **5** | **15 Zero-Token Boosters (Core + Scale)** | `0.314 ms` 1k-sym query \| **100% Recall@3** (5/5 probes, `0.49 ms`) | **99.8% offload**, `2.912 ms` AST codemod, `0.033 ms` sandbox slop, `0.222 ms` hook-bridge DLP, `0.156 ms` evictor prune (-91.4%) |
+| **6** | **Live MCP Protocol & Schema Tax** | **2 tools = 230 tokens** vs 48 tools (`11,200` tok) | **-97.9% MCP schema tax**, `125.1 ms` 3-call JSON-RPC RT |
 | **7** | **Blind Behavioral Sign Test** | **12/12 wins**, `0` losses, `0` ties | Exact two-sided **`p = 0.000488`** (significant) |
-| **8** | **Atomic Ledger & Lockfile Stress** | **50 locked writes in `53.0 ms`** (**943 ops/s**) | `0` secret leaks, `1,497 / 1,500` cap verified |
-| **9** | **Core Harness & AST Code Graph** | **886 nodes / 3,685 edges** (`47.12 ms` build, `15.79 ms` incr, `2.984 ms` BFS) | `refine` full tamper-checked cycle **`48.07 ms`**; `pm-manual` **`0.0033 ms/op`** |
-| **10** | **Live 10-Issue Claude Code A/B** | **`$0.6314` -> `$0.5039` (-20.2%)** | **10/10 pass** (`claude-sonnet-5-5`) | **10/10 cost wins (`p = 0.00195`)**, **-16.0%** input tokens, **-9.8%** turns, **-13.7%** wall-clock |
+| **8** | **Atomic Ledger & Lockfile Stress** | **50 locked writes in `51.6 ms`** (**969 ops/s**) | `0` secret leaks, `1,497 / 1,500` cap verified |
+| **9** | **Core Harness & AST Code Graph** | **907 nodes / 3,815 edges** (`47.69 ms` build, `15.26 ms` incr, `5.656 ms` BFS) | `refine` full tamper-checked cycle **`17.01 ms`**; `pm-manual` **`0.0027 ms/op`** |
+| **10** | **Live 10-Issue Claude Code A/B** | **`$0.6314` -> `$0.5039` (-20.2%)** \| **10/10 pass** (`claude-sonnet-5-5`) | **10/10 cost wins (`p = 0.00195`)**, **-16.0%** input tokens, **-9.8%** turns, **-13.7%** wall-clock |
 
 ---
 
