@@ -1,0 +1,83 @@
+{
+	"name": "shadibrain",
+	"displayName": "shadibrain",
+	"version": "1.1.0",
+	"description": "Blocks hardcoded secrets and destructive shell commands before Claude Code runs them, with local context-budget, loop-breaker, and zero-token code analysis tools.",
+	"author": {
+		"name": "shad",
+		"url": "https://github.com/shadsks"
+	},
+	"homepage": "https://shadsks.github.io/shadibrain/",
+	"repository": "https://github.com/shadsks/shadibrain",
+	"license": "MIT",
+	"icon": "./docs/assets/shadibrain-logo.jpg",
+	"keywords": ["security", "hooks", "dlp", "firewall", "mcp", "token-budget"],
+	"hooks": {
+		"SessionStart": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"${CLAUDE_PLUGIN_ROOT}/src/core/skill-router.js\" SessionStart"
+					}
+				]
+			}
+		],
+		"PreToolUse": [
+			{
+				"matcher": "Bash|PowerShell",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"${CLAUDE_PLUGIN_ROOT}/src/guards/bash-guard.js\""
+					}
+				]
+			},
+			{
+				"matcher": "Write|Edit|MultiEdit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"${CLAUDE_PLUGIN_ROOT}/src/guards/lifecycle-guards.js\" write-guard"
+					}
+				]
+			}
+		],
+		"PostToolUse": [
+			{
+				"matcher": "Write|Edit|MultiEdit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"${CLAUDE_PLUGIN_ROOT}/src/guards/lint-gate.js\""
+					}
+				]
+			},
+			{
+				"matcher": "Bash|PowerShell|Write|Edit|MultiEdit",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"${CLAUDE_PLUGIN_ROOT}/src/guards/loop-gate.js\""
+					}
+				]
+			}
+		],
+		"SubagentStop": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "node \"${CLAUDE_PLUGIN_ROOT}/src/guards/lifecycle-guards.js\" verify-stop"
+					}
+				]
+			}
+		]
+	},
+	"mcpServers": {
+		"shadibrain-boosters": {
+			"command": "node",
+			"args": ["${CLAUDE_PLUGIN_ROOT}/bin/shadibrain.js", "mcp"]
+		}
+	}
+}
