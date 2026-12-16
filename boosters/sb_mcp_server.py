@@ -29,14 +29,14 @@ TOOLS = [
         "name": "shadibrain_run",
         "description": (
             "Run a shadibrain zero-token local booster (0 LLM tokens, CPU-only). "
-            "Commands: index, query, blast, pack, contracts, memory, loop, cache-audit, skills, autofix, codemod."
+            "Commands: index, query, blast, pack, contracts, memory, loop, cache-audit, skills, autofix, codemod, precommit, sandbox."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "cmd": {
                     "type": "string",
-                    "description": "Booster command: index | query | blast | pack | contracts | memory | loop | cache-audit | skills | autofix | codemod",
+                    "description": "Booster command: index | query | blast | pack | contracts | memory | loop | cache-audit | skills | autofix | codemod | precommit | sandbox",
                 },
                 "args": {
                     "type": "array",

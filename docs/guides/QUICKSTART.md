@@ -2,6 +2,14 @@
 
 Wire shadibrain into Claude Code in under 60 seconds with full dry-run visibility, automatic backup, and one-command rollback.
 
+## Plain-English Summary (No Jargon)
+
+If you just want to know what happens when you install ShadiBrain:
+
+1. **It makes a backup first:** Before changing your Claude Code settings, ShadiBrain saves a timestamped copy so nothing is ever lost.
+2. **It adds quiet safety checks:** Dangerous terminal commands get blocked or ask for confirmation, accidental password/API-key writes get stopped, and 12 fast local tools help your AI find and fix code without burning extra tokens.
+3. **You stay in complete control:** Every check has an instant off-switch, and `npx shadibrain init --uninstall` cleanly removes everything without touching your other settings.
+
 ## Prerequisites
 
 - **Node.js 18+** (required for core hooks, Bash Firewall, Budget Auditor, and CLI)
@@ -29,7 +37,7 @@ npx shadibrain init
 # Minimal: Bash Firewall + DLP Write Guard + Context Budget Auditor + Verification Gate
 npx shadibrain init --profile minimal --yes
 
-# Standard (Recommended): Minimal + PostToolUse Lint Gate + Loop Breaker + 8 Zero-Token Boosters + MCP
+# Standard (Recommended): Minimal + PostToolUse Lint Gate + Loop Breaker + 12 Zero-Token Boosters + MCP
 npx shadibrain init --profile standard --yes
 
 # Full: Standard + Go-Gate + Dynamic Skill Router + Cross-Session Task Ledger
@@ -86,13 +94,16 @@ node bin/shadibrain.js check-bash "git reset --hard HEAD~1"
 node bin/shadibrain.js check-bash "git push --force-with-lease origin main"
 ```
 
-## 5. Build Your Zero-Token Local Symbol Index
+## 5. Try the Zero-Token Local Helpers (Boosters)
 
 ```bash
 cd /path/to/your/project
 node /path/to/shadibrain/bin/shadibrain.js boost index .
 node /path/to/shadibrain/bin/shadibrain.js boost query MySymbol
 node /path/to/shadibrain/bin/shadibrain.js boost blast src/auth.ts --cwd .
+node /path/to/shadibrain/bin/shadibrain.js boost autofix detect src/app.py --json
+node /path/to/shadibrain/bin/shadibrain.js boost precommit --cwd .
+node /path/to/shadibrain/bin/shadibrain.js boost sandbox preflight --cwd . --isolated
 ```
 
 ## 6. Instant Off-Switches & Clean Uninstall

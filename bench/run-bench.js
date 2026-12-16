@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 
-// shadibrain reproducible 8-track god-tool benchmark & stress suite.
-// Usage: node bench/run-bench.js [--json] [--svg]
+// shadibrain reproducible 9-track offline benchmark & stress suite.
+// Usage: node bench/run-bench.js [--json] [--svg] [--assert-budget]
 //
 // Tracks:
 //   1. Context Injection Budget & Scaling Matrix (baseline vs minimal/standard/full + 100-turn savings)
 //   2. Prompt-Cache Prefix Stability & Economics (byte-determinism + cache-read vs cache-bust cost math)
 //   3. Bash/PowerShell Firewall Stress Matrix (104 categorized vectors across 7 classes + cmds/sec throughput)
 //   4. DLP Secret Firewall & 1 MB Throughput Benchmark (13 credential families + 10 benign traps + MB/s)
-//   5. Zero-Token Boosters: In-Process Core + CLI Subprocess + 1,000-Symbol Scale & Recall@3 Benchmarks
-//   6. Live MCP JSON-RPC 2.0 Protocol & Schema Tax Comparison (2-tool ~220 tok vs 48-tool stack)
+//   5. Zero-Token Boosters (12 engines): In-Process Core + CLI Subprocess + 1,000-Symbol Scale & Recall@3
+//   6. Live MCP JSON-RPC 2.0 Protocol & Schema Tax Comparison (2-tool compact schema vs 48-tool stack)
 //   7. Blind Behavioral Rule-Adherence Statistical Grader (12 cases, exact two-sided sign test)
 //   8. Cross-Session Atomic Ledger & Lockfile Stress Test (50 locked writes, 0 corruption, 0 secret leaks)
+//   9. Core Harness Modules & Local AST Code Graph (graphify-local, refine, pm-manual, suggest, statusline, precommit)
 //
-// Writes bench/results/latest.json and (with --svg) regenerates 4 XML-safe artwork-aligned SVG charts.
+// Writes bench/results/latest.json and (with --svg) regenerates 5 XML-safe artwork-aligned SVG charts.
 
 const fs = require("fs");
 const os = require("os");
@@ -628,7 +629,7 @@ function benchBoosters() {
 import json, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, str(Path(r"${REPO_ROOT.replace(/\\/g, "\\\\")}") / "boosters"))
-import sb_symbol_index, sb_blast_radius, sb_context_pack, sb_contract_oracle, sb_hybrid_memory, sb_loop_breaker, sb_skill_match
+import sb_symbol_index, sb_blast_radius, sb_context_pack, sb_contract_oracle, sb_hybrid_memory, sb_loop_breaker, sb_skill_match, sb_autofix, sb_ast_codemod, sb_git_precommit, sb_shadow_sandbox
 
 repo = Path(r"${REPO_ROOT.replace(/\\/g, "\\\\")}")
 out = {}
@@ -699,6 +700,33 @@ out["loopBlockedAt4x"] = (res["action"] == "block")
 t0 = time.perf_counter()
 sb_skill_match.match_skills("audit bash firewall and blast radius", sb_skill_match.BUILTIN_SKILLS)
 out["skillMatchCoreMs"] = round((time.perf_counter() - t0) * 1000, 3)
+
+# Day 8-9 boosters: autofix detect, AST codemod dry-run, staged precommit scan, shadow sandbox slop scan
+t0 = time.perf_counter()
+sb_autofix.detect_tool(repo / "boosters" / "sb_autofix.py", lambda n: f"/bin/{n}")
+out["autofixDetectMs"] = round((time.perf_counter() - t0) * 1000, 3)
+
+with tempfile.TemporaryDirectory() as td:
+    cm_file = Path(td) / "demo.py"
+    cm_file.write_text("def old_fn(x):\\n    return x + 1\\nval = old_fn(2)\\n", encoding="utf-8")
+    t0 = time.perf_counter()
+    cm_res = sb_ast_codemod.apply_codemod(Path(td), {"op": "rename-symbol", "from": "old_fn", "to": "new_fn"}, dry_run=True)
+    out["codemodRenameMs"] = round((time.perf_counter() - t0) * 1000, 3)
+    out["codemodOk"] = bool(cm_res.get("ok") and cm_res.get("replacements") == 2)
+
+sample_diff = (
+    "diff --git a/app.py b/app.py\\n--- a/app.py\\n+++ b/app.py\\n@@ -1,0 +1,2 @@\\n"
+    "+def safe_sum(a, b):\\n+    return a + b\\n"
+)
+t0 = time.perf_counter()
+pc_res = sb_git_precommit.run_staged_gate(repo, diff_text=sample_diff)
+out["precommitScanMs"] = round((time.perf_counter() - t0) * 1000, 3)
+out["precommitOk"] = bool(pc_res.get("ok"))
+
+t0 = time.perf_counter()
+sb_res = sb_shadow_sandbox.scan_diff_slop(sample_diff)
+out["sandboxSlopMs"] = round((time.perf_counter() - t0) * 1000, 3)
+out["sandboxVerdict"] = sb_res.get("verdict")
 
 print(json.dumps(out))
 `;
@@ -1202,6 +1230,18 @@ function generateLatencySvg(results) {
 			label: "Hybrid BM25 + 128-Dim Vector RRF Memory Query",
 			ms: m.memoryQueryAvgMs ?? 0.5,
 			note: `${m.memoryRecallAt3Pct ?? 100}% recall@3`,
+			color: "#1A1716",
+		},
+		{
+			label: "Staged Pre-Commit DLP + Slop + Taint Gate (diff scan)",
+			ms: m.precommitScanMs ?? 0.2,
+			note: "0 LLM tokens",
+			color: "#495D3E",
+		},
+		{
+			label: "AST Codemod Token-Safe Symbol Rename (dry-run + syntax check)",
+			ms: m.codemodRenameMs ?? 0.8,
+			note: "atomic rollback",
 			color: "#1A1716",
 		},
 		{

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>shadibrain | deterministic harness, shell firewall &amp; zero-token boosters for claude code</title>
-  <meta name="description" content="shadibrain: zero-dependency deterministic harness, 411k cmds/s POSIX/PowerShell firewall, local AST code graph, tamper-checked refine store, and 8 zero-token Python boosters for Claude Code.">
+  <meta name="description" content="shadibrain: a safety belt, secret blocker, and 12 fast zero-token local helper engines for Claude Code and AI coding assistants.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -425,6 +425,30 @@
       color: var(--muted);
     }
 
+    .plain-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+
+    .plain-card {
+      border: 1px solid var(--rule);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      background: var(--surface);
+    }
+
+    .plain-card h3 {
+      margin-bottom: 8px;
+    }
+
+    .plain-card p {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--muted);
+    }
+
     footer {
       padding: 32px 0;
       font-family: var(--font-mono);
@@ -442,7 +466,7 @@
       .metrics-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .metric-cell:nth-child(2) { border-right: none; }
       .metric-cell:nth-child(1), .metric-cell:nth-child(2) { border-bottom: 1px solid var(--rule); }
-      .builder-grid, .chart-grid, .guide-list { grid-template-columns: 1fr; }
+      .builder-grid, .chart-grid, .guide-list, .plain-grid { grid-template-columns: 1fr; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -458,6 +482,7 @@
         <span>shadibrain</span>
       </a>
       <nav class="links" aria-label="Primary navigation">
+        <a href="#plain-english">plain english</a>
         <a href="#install">install</a>
         <a href="#architecture">architecture</a>
         <a href="#benchmarks">benchmarks</a>
@@ -474,9 +499,9 @@
           <div>
             <h1>shadibrain</h1>
             <p class="lead">
-              Stop hoping your coding agent obeys 10,000 tokens of prose rules in <code>CLAUDE.md</code>.
-              Move shell defense, secret blocking, loop breaking, and codebase discovery into sub-millisecond
-              local hooks and zero-token SQLite/AST engines. Built Claude Code first with instant dry-run and rollback.
+              A <strong>seatbelt, secret blocker, and local cheat-sheet</strong> for your AI coding assistant.
+              Stop hoping Claude Code obeys 10,000 tokens of prose rules: enforce shell safety, block leaked
+              passwords, and run 12 zero-token local helper engines in milliseconds before a single cloud token is spent.
             </p>
             <div class="cta-row">
               <a class="cta-primary" href="#install">wire into claude code</a>
@@ -497,23 +522,63 @@
         <div class="metrics-strip" role="region" aria-label="Verified benchmark highlights">
           <div class="metric-cell">
             <span class="metric-label">SESSION &amp; MCP CUT</span>
-            <div class="metric-value pass">-92.2% / -98.2%</div>
-            <div class="metric-sub">652 tok session | 206 tok MCP</div>
+            <div class="metric-value pass">-92.2% / -98.0%</div>
+            <div class="metric-sub">652 tok session | 226 tok MCP</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">BASH FIREWALL (104 VECTORS)</span>
-            <div class="metric-value">100% / 0.015ms</div>
-            <div class="metric-sub">411,340 cmds/s | 0 false positives</div>
+            <div class="metric-value">100% / 0.016ms</div>
+            <div class="metric-sub">414,300 cmds/s | 0 false positives</div>
           </div>
           <div class="metric-cell">
-            <span class="metric-label">ZERO-TOKEN BOOSTERS</span>
-            <div class="metric-value accent">0.282ms / 99.7%</div>
+            <span class="metric-label">12 ZERO-TOKEN BOOSTERS</span>
+            <div class="metric-value accent">0.325ms / 99.8%</div>
             <div class="metric-sub">1k-sym FTS5 | 100% RRF recall@3</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">DLP &amp; 100-TURN CACHE</span>
-            <div class="metric-value">133 MB/s | -91%</div>
+            <div class="metric-value">139 MB/s | -91%</div>
             <div class="metric-sub">13/13 secrets | $9.38 -&gt; $0.84</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="plain-english">
+      <div class="container">
+        <h2>in plain english: what does shadibrain do?</h2>
+        <p class="lead">
+          You do not need to be a systems engineer to benefit from ShadiBrain. It sits quietly on your computer
+          alongside Claude Code and fixes the four everyday habits that waste AI budget or risk breaking projects.
+        </p>
+        <div class="plain-grid">
+          <div class="plain-card">
+            <h3>1. stops risky commands before they run</h3>
+            <p>
+              Dangerous file deletions or history-rewriting git pushes are blocked automatically. Risky-but-legitimate
+              commands pause and ask for your confirmation first.
+            </p>
+          </div>
+          <div class="plain-card">
+            <h3>2. keeps passwords and keys private</h3>
+            <p>
+              If an AI accidentally tries to save an API key, database password, or private token into a file or commit,
+              ShadiBrain catches and stops it locally before it ever leaves your machine.
+            </p>
+          </div>
+          <div class="plain-card">
+            <h3>3. lowers your AI token bill</h3>
+            <p>
+              Instead of paying the AI to re-read whole folders of code, 12 fast local tools search symbols, check
+              what an edit affects, format files, and refactor code on your laptop for $0 in AI tokens.
+            </p>
+          </div>
+          <div class="plain-card">
+            <h3>4. safe to preview, one command to remove</h3>
+            <p>
+              Every install backs up your existing settings automatically, supports a zero-touch dry-run preview,
+              and can be removed cleanly anytime with <code>npx shadibrain init --uninstall</code>.
+            </p>
           </div>
         </div>
       </div>
@@ -543,7 +608,7 @@
             </div>
 
             <p class="status-note" id="profile-summary">
-              standard: bash firewall, dlp write guard, budget auditor, lint gate, loop breaker, verify gate, 8 zero-token boosters &amp; 206-token mcp (~652 est. tokens).
+              standard: bash firewall, dlp write guard, budget auditor, lint gate, loop breaker, verify gate, 12 zero-token boosters &amp; 226-token mcp (~652 est. tokens).
             </p>
           </div>
 
@@ -623,26 +688,26 @@
               <tr>
                 <td class="mono">03</td>
                 <td>Bash &amp; PowerShell Firewall</td>
-                <td class="mono">104/104 exact | 0.015ms p95</td>
-                <td>411,340 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP</td>
+                <td class="mono">104/104 exact | 0.016ms p95</td>
+                <td>414,300 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP</td>
               </tr>
               <tr>
                 <td class="mono">04</td>
                 <td>DLP Secret Scanner + 1 MB Scan</td>
-                <td class="mono">13/13 caught | 133.2 MB/s</td>
-                <td>0 FP on 10 benign traps + 1 MB scan in 7.51ms (zero ReDoS)</td>
+                <td class="mono">13/13 caught | 138.9 MB/s</td>
+                <td>0 FP on 10 benign traps + 1 MB scan in 7.20ms (zero ReDoS)</td>
               </tr>
               <tr>
                 <td class="mono">05</td>
-                <td>8 Zero-Token Boosters (Core)</td>
-                <td class="mono">0.282ms 1k query | 0.48ms RRF</td>
-                <td>100% Recall@3 on 9 guides; 99.7% context-pack offload; 0.079ms contract diff</td>
+                <td>12 Zero-Token Boosters (Core)</td>
+                <td class="mono">0.325ms 1k query | 0.60ms RRF</td>
+                <td>100% Recall@3 on 10 guides; 99.8% offload; 6.43ms AST codemod; 0.034ms sandbox slop</td>
               </tr>
               <tr>
                 <td class="mono">06</td>
                 <td>Live MCP Protocol &amp; Schema Tax</td>
-                <td class="mono">206 tok vs 11,200 (-98.2%)</td>
-                <td>2-tool JSON-RPC multiplexer; 142.8ms live 3-call stdio round-trip</td>
+                <td class="mono">226 tok vs 11,200 (-98.0%)</td>
+                <td>2-tool JSON-RPC multiplexer across all 12 engines; 144.5ms live 3-call stdio round-trip</td>
               </tr>
               <tr>
                 <td class="mono">07</td>
@@ -653,14 +718,14 @@
               <tr>
                 <td class="mono">08</td>
                 <td>Atomic Ledger &amp; Lockfile Stress</td>
-                <td class="mono">50 writes / 54.0ms (926/s)</td>
+                <td class="mono">50 writes / 51.3ms (975/s)</td>
                 <td>0 corrupted writes, 0 leaked credentials, bounded 1,497/1,500 cap</td>
               </tr>
               <tr>
                 <td class="mono">09</td>
                 <td>Core Harness &amp; AST Code Graph</td>
-                <td class="mono">504 nodes / 9.46ms incr</td>
-                <td>Local JS/TS/Py AST graph (30.66ms full, 2.624ms BFS); refine cycle 17.52ms; pm-manual 0.003ms/op</td>
+                <td class="mono">750 nodes / 16.15ms incr</td>
+                <td>Local JS/TS/Py AST graph (54.60ms full, 5.247ms BFS); refine cycle 18.96ms; pm-manual 0.0039ms/op</td>
               </tr>
               <tr>
                 <td class="mono">10</td>
@@ -692,7 +757,7 @@
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/BOOSTERS.md">zero-token boosters, ast graph &amp; mcp server</a></strong>
-            <span>all 8 python 3.11+ stdlib engines, local js/ts/python ast code graph, and the 206-token mcp server.</span>
+            <span>all 12 python 3.11+ stdlib engines (including autofix, codemod, precommit &amp; sandbox), local ast code graph, and the 226-token mcp server.</span>
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/CLI_WORKFLOWS.md">cli workflows: suggest &amp; pm-manual</a></strong>
@@ -724,7 +789,7 @@
     (function () {
       const summaries = {
         minimal: 'minimal: bash firewall, dlp write guard, context budget auditor, verification gate (~432 est. tokens, node 18+ only).',
-        standard: 'standard: minimal + posttooluse lint gate, runaway loop breaker, 8 zero-token python boosters & 206-token mcp (~652 est. tokens).',
+        standard: 'standard: minimal + posttooluse lint gate, runaway loop breaker, 12 zero-token python boosters & 226-token mcp (~652 est. tokens).',
         full: 'full: standard + autonomous go-gate, dynamic subagent skill matcher, bounded cross-session task ledger (~877 est. tokens).'
       };
       let profile = 'standard';

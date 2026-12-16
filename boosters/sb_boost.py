@@ -13,6 +13,8 @@ Subcommands:
   skills --prompt "..."      # Zero-token TF-IDF/keyword dynamic skill matcher
   autofix fix|detect|squeeze # Zero-token multi-language autofix & error squeezer
   codemod --op ...|--spec .. # Safe multi-file AST codemod engine (Python & JS/TS)
+  precommit [--cwd .]        # Staged-diff secret DLP, anti-slop & AST taint gate
+  sandbox slop|preflight|bisect # Isolated worktree slop, preflight & hunk bisect
 """
 
 from __future__ import annotations
@@ -37,6 +39,8 @@ DISPATCH: dict[str, tuple[str, list[str]]] = {
     "skills": ("sb_skill_match", []),
     "autofix": ("sb_autofix", []),
     "codemod": ("sb_ast_codemod", []),
+    "precommit": ("sb_git_precommit", []),
+    "sandbox": ("sb_shadow_sandbox", []),
 }
 
 

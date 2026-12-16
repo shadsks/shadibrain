@@ -1,31 +1,39 @@
 # Zero-Token Boosters & MCP Server (`boosters/`)
 
-Every time a coding agent runs broad recursive greps or reads 15 full files to find callers, check types, or understand repo state, it burns tens of thousands of cloud input tokens and multiple round-trip seconds.
+## In Plain English
 
-shadibrain ships **8 deterministic, CPU-only Python 3.11+ stdlib engines** (zero pip dependencies) that answer those exact questions locally in **~80 to 125 ms** at **0 LLM tokens**.
+Normally, when an AI coding assistant wants to find a function, rename a variable across 10 files, format your code, or figure out which change broke a test, it reads whole files back and forth over the internet. That takes time and burns paid tokens on every round-trip.
 
-## The 8 Engines at a Glance
+**Zero-token boosters** are 12 small, fast helper programs that run directly on your own computer (pure Python 3.11+ standard library, zero extra packages to install). They answer those questions in milliseconds at **$0 AI cost** and hand the AI only the exact short answer it needs.
 
-| Engine | CLI Command | What It Does | Output Cap |
+---
+
+## The 12 Engines at a Glance
+
+| Engine | CLI Command | What It Does (Plain & Technical) | Output Cap |
 | :--- | :--- | :--- | :--- |
-| **1. Symbol Index** | `shadibrain boost index [dirs]` | Incrementally indexes Python, JS/TS, Rust, Go definitions into SQLite FTS5 (`mtime`-tracked) | Incremental |
-| **2. Symbol Query** | `shadibrain boost query <term>` | Sub-10ms BM25-ranked symbol search (`file:line [kind] name \| signature`) | Top 15 hits |
-| **3. Blast Radius** | `shadibrain boost blast [files]` | Combines AST reverse dependencies (1-hop & 2-hop) + Git temporal co-change + impacted test slicer | Compact summary |
-| **4. Context Pack** | `shadibrain boost pack --brief "..."` | Extracts test runner cmd, compact `git status -sb`, and AST/regex signatures for files in a brief | Strictly <=1,200 chars |
-| **5. Contract Oracle** | `shadibrain boost contracts snapshot\|diff` | Snapshots Python AST signatures, TS interfaces, and JSON schema trees; flags `BREAKING` vs `ADDITIVE` drift | Diff report |
-| **6. Hybrid Memory** | `shadibrain boost memory index\|query` | SQLite FTS5 BM25 + 128-dim blake2b subword vector Reciprocal Rank Fusion (RRF) with exponential recency decay | Top 6 hits |
-| **7. Loop Breaker** | `shadibrain boost loop --session ...` | Hashes normalized errors (stripping line numbers, hex addrs, timestamps); warns @ 3x, blocks @ 4x or 5x edit thrash | JSON verdict |
-| **8. Cache Guard** | `shadibrain boost cache-audit` | Runs SessionStart hooks twice back-to-back and diffs stdout to guarantee prompt-cache prefix stability | JSON audit |
+| **1. Symbol Index** | `shadibrain boost index [dirs]` | Builds a fast local table of contents for Python, JS/TS, Rust, and Go code in SQLite FTS5 (`mtime`-tracked) | Incremental |
+| **2. Symbol Query** | `shadibrain boost query <term>` | Sub-millisecond code lookup (`file:line [kind] name \| signature`) instead of slow repo-wide reads | Top 15 hits |
+| **3. Blast Radius** | `shadibrain boost blast [files]` | Shows every file and test affected before you edit a module (AST reverse deps + Git co-change history) | Compact summary |
+| **4. Context Pack** | `shadibrain boost pack --brief "..."` | Builds a compact cheat-sheet (test command, `git status`, key signatures) before spawning a subagent | Strictly <=1,200 chars |
+| **5. Contract Oracle** | `shadibrain boost contracts snapshot\|diff` | Alerts you when an edit breaks public function signatures, TypeScript interfaces, or JSON config shapes | Diff report |
+| **6. Hybrid Memory** | `shadibrain boost memory index\|query` | Searches past docs and notes by meaning + keywords (SQLite FTS5 BM25 + 128-dim vector RRF + recency decay) | Top 6 hits |
+| **7. Loop Breaker** | `shadibrain boost loop --session ...` | Stops an AI stuck repeating the same broken fix (warns at 3x identical error, blocks at 4x or 5x edit thrash) | JSON verdict |
+| **8. Cache Guard** | `shadibrain boost cache-audit` | Checks that startup hooks stay byte-identical so your provider's prompt-cache discount never breaks | JSON audit |
+| **9. Autofix** | `shadibrain boost autofix fix\|detect\|squeeze` | Auto-detects project linters (`ruff`, `eslint`, `biome`, `gofmt`, `rustfmt`), formats files, and shrinks noisy error logs | Squeezed errors |
+| **10. AST Codemod** | `shadibrain boost codemod --op ...` | Performs safe multi-file refactors (`rename-symbol`, `add-import`, `guard-clause`, `replace-import`, `rename-kwarg`) with syntax checks and atomic rollback | Diff / JSON |
+| **11. Staged Pre-Commit** | `shadibrain boost precommit [--cwd .]` | Scans staged git diffs for leaked secrets, swallowed errors, weakened tests, and source->sink taint flows (with hunk scoping and `# shadibrain-allow:` directives) | Pass / Block |
+| **12. Shadow Sandbox** | `shadibrain boost sandbox slop\|preflight\|bisect` | Runs anti-slop checks, isolated temp-worktree preflight tests, and automatic `O(log H)` hunk bisect to pinpoint the exact edit that broke tests | Verdict / Culprit |
 
 *(Plus `shadibrain boost skills --prompt "..."` for zero-token dynamic subagent skill matching.)*
 
-## Stdio MCP Server (~220 Tokens Total Schema)
+## Stdio MCP Server (226 Tokens Total Schema)
 
-Typical MCP servers register 20 to 60 verbose JSON tool schemas, consuming 5,000+ input tokens on every turn before the user even types a prompt.
+Typical MCP servers register 20 to 60 verbose JSON tool schemas, consuming 5,000 to 11,200 input tokens on every turn before you even type a prompt.
 
-`boosters/sb_mcp_server.py` solves MCP schema bloat with a **2-tool multiplexer** (~220 tokens total schema):
+`boosters/sb_mcp_server.py` solves MCP schema bloat with a **2-tool multiplexer** (**226 tokens** total schema, **-98.0%** vs a typical multi-server stack):
 
-1. `shadibrain_list`: Returns the command directory for all 8 boosters.
+1. `shadibrain_list`: Returns the command directory for all 12 boosters.
 2. `shadibrain_run`: Executes `{ cmd, args, cwd }` locally at 0 cloud tokens, capping stdout at `6,000` chars so no tool response can ever poison the context window.
 
 ### Manual Claude Code MCP Registration
@@ -58,6 +66,21 @@ shadibrain boost contracts snapshot --cwd .
 shadibrain boost contracts diff --cwd .
 ```
 Exits `2` if a required parameter was added, a return type changed, or an exported schema field was removed.
+
+### Safe Multi-File Refactor & Isolated Failure Bisect (Zero Tokens)
+```bash
+# Preview a token-safe symbol rename across Python and JS/TS without touching comments or strings
+shadibrain boost codemod --cwd . --op rename-symbol --from oldName --to newName --dry-run
+
+# Scan staged git changes for secrets, swallowed errors, and taint flows
+shadibrain boost precommit --cwd . --strict-taint
+
+# Run anti-slop + syntax + impacted tests inside a clean isolated temp git worktree
+shadibrain boost sandbox preflight --cwd . --isolated
+
+# Pinpoint the exact edit hunk that broke a failing test in O(log H) runs
+shadibrain boost sandbox bisect --cwd . --cmd "python -m unittest"
+```
 
 ---
 

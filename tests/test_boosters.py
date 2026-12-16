@@ -138,9 +138,12 @@ class TestShadibrainBoosters(unittest.TestCase):
         self.assertFalse(call_run["result"]["isError"])
         self.assertIn("contract-oracle", call_run["result"]["content"][0]["text"])
 
-        # Verify autofix and codemod subcommands are registered in CLI + MCP
-        self.assertIn("autofix", call_list["result"]["content"][0]["text"])
-        self.assertIn("codemod", call_list["result"]["content"][0]["text"])
+        # Verify autofix, codemod, precommit, and sandbox subcommands are registered in CLI + MCP
+        list_text = call_list["result"]["content"][0]["text"]
+        self.assertIn("autofix", list_text)
+        self.assertIn("codemod", list_text)
+        self.assertIn("precommit", list_text)
+        self.assertIn("sandbox", list_text)
 
         sample = self.tmp_path / "mcp_demo.py"
         sample.write_text("def old_name():\n    return 1\n", encoding="utf-8")
@@ -168,6 +171,27 @@ class TestShadibrainBoosters(unittest.TestCase):
         })
         self.assertFalse(call_codemod["result"]["isError"])
         self.assertIn('"replacements": 1', call_codemod["result"]["content"][0]["text"])
+
+        diff_file = self.tmp_path / "clean.diff"
+        diff_file.write_text("diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1,0 +1,1 @@\n+x = 1\n", encoding="utf-8")
+
+        call_precommit = sb_mcp_server.handle_request({
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "tools/call",
+            "params": {"name": "shadibrain_run", "arguments": {"cmd": "precommit", "args": ["--cwd", str(self.tmp_path), "--diff-file", str(diff_file), "--json"]}},
+        })
+        self.assertFalse(call_precommit["result"]["isError"])
+        self.assertIn('"ok": true', call_precommit["result"]["content"][0]["text"])
+
+        call_sandbox = sb_mcp_server.handle_request({
+            "jsonrpc": "2.0",
+            "id": 8,
+            "method": "tools/call",
+            "params": {"name": "shadibrain_run", "arguments": {"cmd": "sandbox", "args": ["slop", "--diff-file", str(diff_file), "--json"]}},
+        })
+        self.assertFalse(call_sandbox["result"]["isError"])
+        self.assertIn('"verdict": "pass"', call_sandbox["result"]["content"][0]["text"])
 
 
 if __name__ == "__main__":
