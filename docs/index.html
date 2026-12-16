@@ -521,24 +521,24 @@
 
         <div class="metrics-strip" role="region" aria-label="Verified benchmark highlights">
           <div class="metric-cell">
-            <span class="metric-label">SESSION &amp; MCP CUT</span>
-            <div class="metric-value pass">-92.2% / -97.9%</div>
-            <div class="metric-sub">652 tok session | 230 tok MCP</div>
+            <span class="metric-label">shadibrain footprint</span>
+            <div class="metric-value pass">652 / 230 tok</div>
+            <div class="metric-sub">std footprint | 2-tool MCP</div>
           </div>
           <div class="metric-cell">
-            <span class="metric-label">BASH FIREWALL (104 VECTORS)</span>
-            <div class="metric-value">100% / 0.015ms</div>
+            <span class="metric-label">bash firewall (104 vectors)</span>
+            <div class="metric-value">100% / 0.013ms</div>
             <div class="metric-sub">104/104 exact | 0 false positives</div>
           </div>
           <div class="metric-cell">
-            <span class="metric-label">15 ZERO-TOKEN BOOSTERS</span>
-            <div class="metric-value accent">0.314ms / 99.8%</div>
+            <span class="metric-label">15 zero-token boosters</span>
+            <div class="metric-value accent">0.257ms / 99.8%</div>
             <div class="metric-sub">1k-sym FTS5 | 100% RRF recall@3</div>
           </div>
           <div class="metric-cell">
-            <span class="metric-label">DLP &amp; 100-TURN CACHE</span>
-            <div class="metric-value">141.5 MB/s | -91%</div>
-            <div class="metric-sub">13/13 secrets | $9.38 -&gt; $0.84</div>
+            <span class="metric-label">dlp &amp; 100-turn cache</span>
+            <div class="metric-value">150.2 MB/s | -95%</div>
+            <div class="metric-sub">13/13 secrets | $6.25 -&gt; $0.31</div>
           </div>
         </div>
       </div>
@@ -560,10 +560,11 @@
             </p>
           </div>
           <div class="plain-card">
-            <h3>2. blocks passwords and keys from being written</h3>
+            <h3>2. blocks passwords and keys in file edits</h3>
             <p>
-              When an agent tries to write an API key, database password, or private token into a file or staged commit,
-              shadibrain blocks the write locally before it reaches disk or git.
+              When an agent uses Claude Code’s <code>Write</code>, <code>Edit</code>, or <code>MultiEdit</code> tools to write an API key,
+              database password, or private token, shadibrain blocks the write locally.
+              Bash commands (such as <code>echo KEY &gt; .env</code>) are not secret-scanned, and staged commit scanning requires opt-in <code>shadibrain precommit install</code>.
             </p>
           </div>
           <div class="plain-card">
@@ -628,7 +629,7 @@
       <div class="container">
         <h2>three-plane deterministic architecture</h2>
         <p class="lead">
-          Every tool boundary executes sub-millisecond local code before cloud tokens are burned or destructive side effects touch disk.
+          Every tool boundary runs sub-millisecond local code before a tool call executes or writes files to disk.
         </p>
         <figure class="arch-figure">
           <img src="assets/diagram-architecture.svg" alt="shadibrain three-plane execution pipeline">
@@ -641,7 +642,7 @@
         <h2>reproducible 10-track benchmarks &amp; live claude code a/b</h2>
         <p class="lead">
           Tracks 01-09 measured offline on win32/x64 (Node v26.13.1, Python 3.11.15) via <code>npx shadibrain bench --svg</code>.
-          Track 10 measured live via hermetic <code>claude -p</code> A/B traces on <code>claude-sonnet-5-5</code> across 10 real engineering issues.
+          Track 10 measured live via hermetic <code>claude -p</code> A/B traces on <code>claude-sonnet-5-5</code> across 10 synthetic coding tasks (with a <code>CLAUDE.md</code> size confound noted below).
         </p>
 
         <div class="chart-grid">
@@ -669,73 +670,81 @@
                 <th>Track</th>
                 <th>Benchmark</th>
                 <th>Measured Value</th>
-                <th>Engineering Proof</th>
+                <th>Details</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td class="mono">01</td>
                 <td>Context Injection Budget</td>
-                <td class="mono">8,347 -&gt; 652 tok (-92.2%)</td>
-                <td>Minimal hits -94.8% (432 tok); saves 769,500 tok per 100 turns</td>
+                <td class="mono">8,347 vs 652 tok</td>
+                <td>Example 8,347-tok config fixture vs shadibrain standard footprint (432 tok minimal); <code>shadibrain budget</code> audits your <code>CLAUDE.md</code> so you can trim it yourself</td>
               </tr>
               <tr>
                 <td class="mono">02</td>
                 <td>Prompt-Cache Economics</td>
-                <td class="mono">$9.38 -&gt; $0.84 (-91.0%)</td>
-                <td>2x SessionStart stdout byte-identical; -96.5% total 100-turn tokens</td>
+                <td class="mono">$6.25 -&gt; $0.31 (-95.0%)</td>
+                <td>Detects volatile SessionStart hooks (2x stdout byte-identical); Sonnet 5.5 rates ($2.50/$0.10 MTok, 25k prefix); -96.5% 100-turn token cut is modeled from constants, not measured</td>
               </tr>
               <tr>
                 <td class="mono">03</td>
                 <td>Bash &amp; PowerShell Firewall</td>
-                <td class="mono">104/104 exact | 0.015ms p95</td>
-                <td>416,216 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP</td>
+                <td class="mono">104/104 exact | 0.013ms p95</td>
+                <td>410,762 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP (does not scan Bash commands for secrets)</td>
               </tr>
               <tr>
                 <td class="mono">04</td>
                 <td>DLP Secret Scanner + 1 MB Scan</td>
-                <td class="mono">13/13 caught | 141.5 MB/s</td>
-                <td>0 FP on 10 benign traps + 1 MB scan in 7.07ms (zero ReDoS)</td>
+                <td class="mono">13/13 caught | 150.2 MB/s</td>
+                <td>0 FP on 10 benign traps; 1 MB test input scanned in 6.66ms (linear-time scan); covers Write/Edit/MultiEdit + opt-in precommit</td>
               </tr>
               <tr>
                 <td class="mono">05</td>
                 <td>15 Zero-Token Boosters (Core)</td>
-                <td class="mono">0.314ms 1k query | 0.49ms RRF</td>
-                <td>100% Recall@3 on 10 guides (5/5 probes); 99.8% offload; 2.912ms AST codemod; 0.033ms sandbox slop; 0.222ms hook-bridge DLP; 0.156ms evictor prune</td>
+                <td class="mono">0.257ms 1k query | 0.50ms RRF</td>
+                <td>100% Recall@3 on frozen 10-guide fixture (5/5 probes, <code>bench/recall-docs/</code>); 99.8% offload; 2.725ms AST codemod; 0.032ms sandbox slop; 0.217ms hook-bridge DLP; 0.129ms evictor prune</td>
               </tr>
               <tr>
                 <td class="mono">06</td>
-                <td>Live MCP Protocol &amp; Schema Tax</td>
-                <td class="mono">230 tok vs 11,200 (-97.9%)</td>
-                <td>2-tool JSON-RPC multiplexer across 13 agent-facing engines; 125.1ms live 3-call stdio round-trip</td>
+                <td>Live MCP Protocol Footprint</td>
+                <td class="mono">2 tools = 230 tok</td>
+                <td>2-tool JSON-RPC multiplexer across 13 agent-facing engines (+230 tokens schema overhead per request); 128.6ms live 3-call stdio round-trip</td>
               </tr>
               <tr>
                 <td class="mono">07</td>
-                <td>Blind Behavioral Sign Test</td>
-                <td class="mono">12/12 wins (p = 0.000488)</td>
-                <td>Seeded X/Y blind grading with exact two-sided binomial p-value</td>
+                <td>Rule-Checker Fixture Self-Test</td>
+                <td class="mono">12/12 pairs matched</td>
+                <td>Checks <code>bench/grade.js</code> against 12 hand-written good/bad text fixtures in <code>bench/fixtures/</code> (checker self-test, not a model benchmark)</td>
               </tr>
               <tr>
                 <td class="mono">08</td>
                 <td>Atomic Ledger &amp; Lockfile Stress</td>
-                <td class="mono">50 writes / 51.6ms (969/s)</td>
+                <td class="mono">50 writes / 51.0ms (980/s)</td>
                 <td>0 corrupted writes, 0 leaked credentials, bounded 1,497/1,500 cap</td>
               </tr>
               <tr>
                 <td class="mono">09</td>
                 <td>Core Harness &amp; AST Code Graph</td>
-                <td class="mono">907 nodes / 15.26ms incr</td>
-                <td>Local JS/TS/Py AST graph (47.69ms full, 5.656ms BFS); refine cycle 17.01ms; pm-manual 0.0027ms/op</td>
+                <td class="mono">916 nodes / 14.7ms incr</td>
+                <td>Local JS/TS/Py AST graph (46.22ms full, 5.207ms BFS); refine cycle 18.01ms; pm-manual 0.0034ms/op</td>
               </tr>
               <tr>
                 <td class="mono">10</td>
-                <td>Live 10-Issue Claude Code A/B</td>
+                <td>Live 10-Task Claude Code A/B</td>
                 <td class="mono">$0.6314 -&gt; $0.5039 (-20.2%)</td>
-                <td>10/10 pass, 10/10 cost wins (p = 0.00195), -16.0% tokens, -13.7% wall-clock on claude-sonnet-5-5</td>
+                <td>10/10 pass (~$0.013/task, ~5 turns each on claude-sonnet-5-5). Confound: control arm had an ~8,000-char repeated <code>CLAUDE.md</code> vs 2 lines in the shadibrain arm, so -20.2% mostly reflects <code>CLAUDE.md</code> size.</td>
               </tr>
             </tbody>
           </table>
         </div>
+
+        <p class="lead" style="margin-top: 24px; max-width: none;">
+          <strong>Measured cost vs heavy-session estimate:</strong>
+          Track 10 measured <strong>$0.6314 -&gt; $0.5039</strong> across 10 short synthetic tasks (~$0.013/task, with the <code>CLAUDE.md</code> confound noted above).
+          For an illustrative 100-request heavy session (<code>node bench/cost-estimate.js</code>, 1 discovery pass 104,563 -&gt; 223 tok, 20k history compacted once, Claude list prices checked 2026-12-16):
+          <strong>shadibrain by itself</strong> (<code>CLAUDE.md</code> unchanged, +230 MCP schema tokens counted as a cost) saves an estimated <strong>$0.24</strong> cached (<strong>$0.20</strong> uncached) on <code>claude-sonnet-5-5</code> and <strong>$0.48</strong> cached (<strong>$0.40</strong> uncached) on <code>claude-opus-5-5</code>.
+          <strong>Conditional:</strong> if you also trim <code>CLAUDE.md</code> as <code>shadibrain budget</code> suggests (example 8,347 -&gt; 652 tok, MCP schema counted once inside 652), estimated savings are <strong>$0.34</strong> cached (<strong>$1.78</strong> uncached) on Sonnet and <strong>$0.68</strong> cached (<strong>$3.57</strong> uncached) on Opus.
+        </p>
       </div>
     </section>
 
@@ -768,8 +777,8 @@
             <span>enabling design-unslop, concise-ste, and obsidian-vault without core lock-in.</span>
           </li>
           <li>
-            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/LIVE_TRACES.md">live 10-issue claude code a/b traces</a></strong>
-            <span>real claude-sonnet-5-5 usd cost, tokens, turns, and wall-clock deltas across 10 issues.</span>
+            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/LIVE_TRACES.md">live 10-task claude code a/b traces</a></strong>
+            <span>real claude-sonnet-5-5 usd cost, tokens, turns, and wall-clock deltas across 10 synthetic tasks (with CLAUDE.md confound noted).</span>
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/COMMUNITY_ADAPTERS.md">community host adapters</a></strong>

@@ -1,9 +1,11 @@
 # Live End-to-End Claude Code A/B Trace Results
 
-In addition to the offline 9-track deterministic harness (`npx shadibrain bench`), **shadibrain** ships a reproducible **10-issue live Claude Code A/B benchmark** (`bench/run-e2e-traces.js`) that pits two hermetically isolated setups head-to-head (`--setting-sources project,local --strict-mcp-config`, excluding all global user settings):
+In addition to the offline 9-track deterministic harness (`npx shadibrain bench`), **shadibrain** ships a reproducible **10-task live Claude Code A/B benchmark** (`bench/run-e2e-traces.js`) across 10 synthetic coding tasks (`--setting-sources project,local --strict-mcp-config`, excluding all global user settings):
 
-- **Arm A (`raw-claude-code`)**: `claude -p` with an unoptimized baseline `CLAUDE.md` (~8,000 chars), zero hooks, and zero MCP servers.
-- **Arm B (`claude-code + shadibrain`)**: `claude -p` wired to `shadibrain` standard profile hooks (Bash Firewall, DLP Write Guard, Lint Gate, Loop Breaker, Skill Router) + the 206-token `shadibrain-boosters` stdio MCP server.
+- **Arm A (`raw-claude-code`)**: `claude -p` with an ~8,000-char repeated `CLAUDE.md` (a 4-line block repeated 28 times including "Before refactoring, carefully inspect every file in the repository to avoid missing callers"), zero hooks, and zero MCP servers.
+- **Arm B (`claude-code + shadibrain`)**: `claude -p` with a 2-line `CLAUDE.md`, `shadibrain` standard profile hooks (Bash Firewall, DLP Write Guard, Lint Gate, Loop Breaker, Skill Router), and the `shadibrain-boosters` stdio MCP server.
+
+> **Confound note:** Because Arm A and Arm B used different `CLAUDE.md` files (~8,000 chars with a "carefully inspect every file" instruction vs 2 lines), the `-20.2%` cost reduction (`$0.6314 -> $0.5039`, about `$0.013` per task over ~5 turns) mostly measures `CLAUDE.md` size and prompt differences, not hooks or MCP alone.
 
 ![shadibrain live 10-issue Claude Code A/B trace results](../assets/chart-e2e-traces.svg)
 
