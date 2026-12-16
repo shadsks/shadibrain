@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import fnmatch
 import json
 import math
 import os
@@ -428,7 +429,101 @@ def _check_contract_drift(root: Path, staged_files: list[str]) -> list[str]:
     return warnings
 
 
-def run_staged_gate(cwd: Path, diff_text: str | None = None) -> dict[str, Any]:
+# ---------------------------------------------------------------- Allowlist Directives
+ALLOW_DIRECTIVE_RE = re.compile(
+    r"(?:#|//|/\*)\s*shadibrain-allow\s*:\s*([A-Za-z0-9_,* -]+)",
+    re.IGNORECASE,
+)
+
+
+def parse_allow_directive(line: str) -> set[str]:
+    """Extract allowlisted rule or category names from an inline comment directive."""
+    m = ALLOW_DIRECTIVE_RE.search(line)
+    if not m:
+        return set()
+    raw = m.group(1).split("*/")[0]
+    return {tok.strip().lower() for tok in raw.split(",") if tok.strip()}
+
+
+def load_allowlist_config(root: Path, config_path: Path | None = None) -> dict[str, list[str]]:
+    """Load optional .shadibrain-precommit.json ignorePaths / ignoreRules config."""
+    cfg_file = config_path or (root / ".shadibrain-precommit.json")
+    if not cfg_file.is_file():
+        return {"ignorePaths": [], "ignoreRules": []}
+    try:
+        data = json.loads(cfg_file.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {"ignorePaths": [], "ignoreRules": []}
+    if not isinstance(data, dict):
+        return {"ignorePaths": [], "ignoreRules": []}
+    paths = [str(p) for p in (data.get("ignorePaths") or []) if isinstance(p, str)]
+    rules = [str(r).lower() for r in (data.get("ignoreRules") or []) if isinstance(r, str)]
+    return {"ignorePaths": paths, "ignoreRules": rules}
+
+
+def _path_ignored(rel_path: str, ignore_paths: list[str]) -> bool:
+    norm = rel_path.replace("\\", "/")
+    return any(fnmatch.fnmatch(norm, pat) for pat in ignore_paths)
+
+
+def _rule_allowed(finding: dict[str, Any], tokens: set[str]) -> bool:
+    if not tokens:
+        return False
+    if "all" in tokens or "*" in tokens:
+        return True
+    rule = str(finding.get("rule") or "").lower()
+    cat = str(finding.get("category") or "").lower()
+    return rule in tokens or cat in tokens
+
+
+def build_staged_line_map(hunks: list[dict[str, Any]]) -> dict[str, set[int]]:
+    """Map each staged file path to the exact set of added/modified line numbers."""
+    line_map: dict[str, set[int]] = {}
+    for h in hunks:
+        fpath = h.get("file") or ""
+        if not fpath:
+            continue
+        bucket = line_map.setdefault(fpath, set())
+        for lineno, _ in h.get("added") or []:
+            bucket.add(int(lineno))
+    return line_map
+
+
+def _file_inline_allows(root: Path, rel_path: str, hunks: list[dict[str, Any]]) -> dict[int, set[str]]:
+    """Collect inline and previous-line shadibrain-allow directives for a file."""
+    allows: dict[int, set[str]] = {}
+    p = (root / rel_path).resolve()
+    lines: list[str] = []
+    if p.is_file():
+        try:
+            lines = p.read_text(encoding="utf-8", errors="ignore").splitlines()
+        except OSError:
+            lines = []
+    for idx, content in enumerate(lines, start=1):
+        toks = parse_allow_directive(content)
+        if toks:
+            allows.setdefault(idx, set()).update(toks)
+            allows.setdefault(idx + 1, set()).update(toks)
+    # Also scan hunk added lines (supports --diff-file without working tree files)
+    for h in hunks:
+        if h.get("file") != rel_path:
+            continue
+        for lineno, content in h.get("added") or []:
+            toks = parse_allow_directive(content)
+            if toks:
+                allows.setdefault(lineno, set()).update(toks)
+                allows.setdefault(lineno + 1, set()).update(toks)
+    return allows
+
+
+def run_staged_gate(
+    cwd: Path,
+    diff_text: str | None = None,
+    *,
+    scope_to_hunks: bool = True,
+    strict_taint: bool = False,
+    allowlist_path: Path | None = None,
+) -> dict[str, Any]:
     root = cwd.resolve()
     if diff_text is None:
         r = subprocess.run(
@@ -443,21 +538,63 @@ def run_staged_gate(cwd: Path, diff_text: str | None = None) -> dict[str, Any]:
         diff_text = r.stdout if r.returncode == 0 else ""
 
     if not diff_text.strip():
-        return {"ok": True, "stagedFiles": [], "blocking": [], "warnings": [], "findings": []}
+        return {
+            "ok": True,
+            "stagedFiles": [],
+            "hunkScoped": scope_to_hunks,
+            "blocking": [],
+            "warnings": [],
+            "suppressed": [],
+            "findings": [],
+        }
 
+    cfg = load_allowlist_config(root, allowlist_path)
     hunks = parse_unified_diff(diff_text)
-    staged_files = sorted({h["file"] for h in hunks if h.get("file")})
+    line_map = build_staged_line_map(hunks)
+    staged_files = sorted(f for f in line_map if not _path_ignored(f, cfg["ignorePaths"]))
 
-    findings = scan_diff_secrets_and_slop(diff_text)
-    taint_findings = trace_taint_files(root, staged_files)
-    all_findings = findings + taint_findings
+    raw_findings = scan_diff_secrets_and_slop(diff_text)
+    raw_taint = trace_taint_files(root, staged_files)
+
+    if scope_to_hunks:
+        scoped_taint: list[dict[str, Any]] = []
+        for tf in raw_taint:
+            added_lines = line_map.get(tf["file"], set())
+            if tf["line"] in added_lines:
+                scoped_taint.append(tf)
+        raw_taint = scoped_taint
+
+    allow_cache: dict[str, dict[int, set[str]]] = {}
+    active_findings: list[dict[str, Any]] = []
+    suppressed: list[dict[str, Any]] = []
+    global_rules = set(cfg["ignoreRules"])
+
+    for f in raw_findings + raw_taint:
+        fpath = f["file"]
+        if _path_ignored(fpath, cfg["ignorePaths"]):
+            suppressed.append({**f, "suppressedBy": "ignorePaths"})
+            continue
+        if _rule_allowed(f, global_rules):
+            suppressed.append({**f, "suppressedBy": "ignoreRules"})
+            continue
+        if fpath not in allow_cache:
+            allow_cache[fpath] = _file_inline_allows(root, fpath, hunks)
+        line_tokens = allow_cache[fpath].get(int(f["line"]), set())
+        if _rule_allowed(f, line_tokens):
+            suppressed.append({**f, "suppressedBy": "inline-directive"})
+            continue
+        active_findings.append(f)
 
     blocking: list[str] = []
     warnings: list[str] = []
 
-    for f in all_findings:
+    for f in active_findings:
         msg = f"[{f['category']}:{f['rule']}] {f['file']}:{f['line']} {f['detail']}"
-        if f["category"] in ("secret", "slop") and f["severity"] in ("critical", "high"):
+        is_block = (
+            (f["category"] in ("secret", "slop") and f["severity"] in ("critical", "high"))
+            or (strict_taint and f["category"] == "taint" and f["severity"] in ("critical", "high"))
+        )
+        if is_block:
             blocking.append(msg)
         else:
             warnings.append(msg)
@@ -467,9 +604,11 @@ def run_staged_gate(cwd: Path, diff_text: str | None = None) -> dict[str, Any]:
     return {
         "ok": len(blocking) == 0,
         "stagedFiles": staged_files,
+        "hunkScoped": scope_to_hunks,
         "blocking": blocking,
         "warnings": warnings,
-        "findings": all_findings,
+        "suppressed": suppressed,
+        "findings": active_findings,
     }
 
 
@@ -479,6 +618,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="ShadiBrain zero-token Git pre-commit secret, taint, and slop scanner")
     ap.add_argument("--cwd", default=".")
     ap.add_argument("--diff-file", default="", help="Optional unified diff file instead of running git diff --cached")
+    ap.add_argument("--all-lines", action="store_true", help="Scan entire staged files for taint instead of only staged hunks")
+    ap.add_argument("--strict-taint", action="store_true", help="Escalate high-severity taint findings to blocking errors")
+    ap.add_argument("--allowlist-file", default="", help="Optional path to .shadibrain-precommit.json allowlist config")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -486,7 +628,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.diff_file:
         diff_override = Path(args.diff_file).read_text(encoding="utf-8", errors="replace")
 
-    res = run_staged_gate(Path(args.cwd), diff_text=diff_override)
+    res = run_staged_gate(
+        Path(args.cwd),
+        diff_text=diff_override,
+        scope_to_hunks=not args.all_lines,
+        strict_taint=args.strict_taint,
+        allowlist_path=Path(args.allowlist_file) if args.allowlist_file else None,
+    )
     if args.json:
         print(json.dumps(res, indent=2))
     else:
