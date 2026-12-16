@@ -266,9 +266,13 @@ def _git_diff_head(cwd: Path) -> str:
     return r.stdout if r.returncode == 0 else ""
 
 
+def host_continuing(payload: dict[str, Any]) -> bool:
+    """True when the host already continues because of a stop hook: blocking again loops forever."""
+    return bool(payload.get("stop_hook_active") or payload.get("continuationActive"))
+
+
 def handle_stop(payload: dict[str, Any]) -> HookResult:
-    # Never re-block while the host is already continuing because of this hook.
-    if payload.get("stop_hook_active") or payload.get("continuationActive"):
+    if host_continuing(payload):
         return allow()
     diff_text = _git_diff_head(_cwd(payload))
     if not diff_text.strip():
@@ -397,9 +401,10 @@ def stage_timeout(stage: str) -> float:
     return min(val, MAX_STAGE_TIMEOUT_S) if val > 0 else default  # NaN and <= 0 fall back
 
 
-def stage_failure(stage: str, error: str) -> HookResult:
-    """Apply the stage policy after a crash or timeout."""
-    if stage in fail_closed_stages():
+def stage_failure(stage: str, error: str, payload: dict[str, Any] | None = None) -> HookResult:
+    """Apply the stage policy after a crash or timeout. A continuing stop never blocks again."""
+    looping = stage == "stop" and host_continuing(payload or {})
+    if stage in fail_closed_stages() and not looping:
         res = deny(
             f"[ShadiBrain Guard] {stage} check could not finish ({error}), so the action is blocked (fail-closed). "
             "Retry, or remove the stage from SHADIBRAIN_HOOK_FAIL_CLOSED to fail open."
@@ -440,9 +445,9 @@ def run_stage(stage: str, payload: dict[str, Any], timeout: float | None = None)
         # with the hook process (daemon). A long-lived in-process caller keeps the stray thread.
         if worker.ident is not None:
             kill_children(worker.ident)
-        return stage_failure(stage, f"timed out after {limit:g}s")
+        return stage_failure(stage, f"timed out after {limit:g}s", payload)
     if "error" in box:
-        return stage_failure(stage, str(box["error"]))
+        return stage_failure(stage, str(box["error"]), payload)
     result = box.get("result")
     return result if isinstance(result, dict) else allow()
 

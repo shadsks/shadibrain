@@ -171,6 +171,18 @@ class TestErrorBoundaryAndPolicy(_EnvCase):
             self.assertEqual(bridge.run_stage("stop", {})["decision"], "deny")
             self.assertEqual(bridge.run_stage("pre-edit", {})["decision"], "allow")
 
+    def test_fail_closed_stop_never_blocks_while_the_host_is_continuing(self) -> None:
+        os.environ["SHADIBRAIN_HOOK_FAIL_CLOSED"] = "stop"
+        with mock.patch.dict(bridge.HANDLERS, {"stop": _raise}):
+            for flag in ("stop_hook_active", "continuationActive"):
+                with self.subTest(flag=flag):
+                    res = bridge.run_stage("stop", {flag: True})
+                    self.assertEqual(res["decision"], "allow")
+                    self.assertEqual(res["error"], "RuntimeError: boom")
+            self.assertEqual(bridge.run_stage("stop", {"stop_hook_active": False})["decision"], "deny")
+        with mock.patch.dict(bridge.HANDLERS, {"stop": _sleep}):
+            self.assertEqual(bridge.run_stage("stop", {"stop_hook_active": True}, timeout=0.2)["decision"], "allow")
+
     def test_unknown_stage_and_non_dict_result_allow(self) -> None:
         self.assertEqual(bridge.run_stage("no-such-stage", {}), bridge.allow())
         with mock.patch.dict(bridge.HANDLERS, {"post-bash": lambda _p: None}):
