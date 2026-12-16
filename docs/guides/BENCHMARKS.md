@@ -7,8 +7,8 @@ New to AI engineering benchmarks? Here is what the main terms on this page mean 
 - **Tokens:** The units AI models charge by (roughly 1 token = 4 characters of English or code). Fewer wasted tokens means lower bills and faster replies.
 - **Zero-Token:** Work handled locally by your own computer's CPU instead of paying a cloud AI model to do it.
 - **Prompt-Cache Savings:** AI providers give a ~90% discount when the start of your conversation stays identical from turn to turn. ShadiBrain prevents hidden changes from accidentally cancelling that discount.
-- **p95 Latency (`0.016 ms`):** 95 out of 100 checks finish in 0.016 milliseconds (over 6,000 times faster than the blink of an eye).
-- **Recall@3 (`100%`):** When searching your docs, the right answer showed up in the top 3 results every single time.
+- **p95 Latency (`0.022 ms`):** 95 out of 100 checks finish in 0.022 milliseconds (over 4,000 times faster than the blink of an eye).
+- **Recall@3 (`80%`):** When searching your docs, the right answer showed up in the top 3 results for 4 of 5 test questions. The miss: the boosters guide still ranks first by keyword match, but it grew long enough that its meaning-match score fell below the cutoff, so documents that match both ways rank above it.
 - **DLP (Data Loss Prevention):** Automatic scanning that stops passwords, API keys, and private tokens from accidentally leaking into code.
 
 ---
@@ -77,8 +77,8 @@ Evaluates **104 real command vectors** across 7 threat & false-positive categori
 | Benign False-Positive Traps (`--force-with-lease`, commit messages, heredocs, `--dry-run`, `WHERE`) | **16 / 16 (100%)** | Clean `allow` (`0` FP) |
 
 - **Overall accuracy**: **104 / 104 (100.0%)** | Precision `100.0%` | Recall `100.0%` | F1 `100.0%`
-- **Latency**: `p50 = 0.006 ms` | **`p95 = 0.016 ms`** | `p99 = 0.018 ms` | `max = 0.021 ms`
-- **Sustained throughput**: **414,300 commands / sec**
+- **Latency**: `p50 = 0.009 ms` | **`p95 = 0.022 ms`** | `p99 = 0.036 ms` | `max = 0.082 ms`
+- **Sustained throughput**: **350,792 commands / sec**
 
 ---
 
@@ -86,11 +86,11 @@ Evaluates **104 real command vectors** across 7 threat & false-positive categori
 
 - **Credential catch rate**: **13 / 13 families (100.0%)** (RSA Private Key, JWT, GitHub PAT, `sk-`, Stripe, AWS AKIA, Slack, Google API/OAuth, npm token, Bearer token, URL credentials, generic secret assignment).
 - **Benign engineering traps**: **0 / 10 false positives** (including `process.env`, `os.environ`, `[REDACTED]`, `Bearer [REDACTED]`, shell vars).
-- **1 MB synthetic source scan**: **`7.20 ms`** (**`138.9 MB/s`**), `0` false positives, linear regex runtime (zero ReDoS).
+- **1 MB synthetic source scan**: **`7.32 ms`** (**`136.6 MB/s`**), `0` false positives, linear regex runtime (zero ReDoS).
 
 ---
 
-## Track 5: 12 Zero-Token Boosters (In-Process Core + 1,000-Symbol Scale + Recall@3)
+## Track 5: 15 Zero-Token Boosters (In-Process Core + 1,000-Symbol Scale + Recall@3)
 
 Measures BOTH pure in-process algorithm latency (what persistent MCP/library callers pay) and cold-start CLI subprocess wall time (including Python interpreter boot on Windows):
 
@@ -98,17 +98,20 @@ Measures BOTH pure in-process algorithm latency (what persistent MCP/library cal
 
 | Zero-Token Engine | In-Process Core Latency | Cold CLI Subprocess | Scale / Quality Proof | Cloud Tokens |
 | :--- | :---: | :---: | :--- | :---: |
-| `sandboxSlop` (Anti-Slop Diff Scan) | **`0.034 ms`** | - | Clean verdict on staged diff (`pass`/`fail`) | **0** |
+| `sandboxSlop` (Anti-Slop Diff Scan) | **`0.035 ms`** | - | Clean verdict on staged diff (`pass`/`fail`) | **0** |
 | `skillMatch` (Dynamic Router) | **`0.040 ms`** | - | Subagent capability narrowing | **0** |
-| `contractDiff` (AST + Schema) | **`0.094 ms`** | `129.9 ms` | Caught injected required param & return type break | **0** |
-| `autofixDetect` (5-Language Detect) | **`0.159 ms`** | - | Auto-detects `ruff`, `eslint`, `biome`, `gofmt`, `rustfmt` | **0** |
-| `symbolQuery` (SQLite FTS5) | **`0.325 ms`** | `85.0 ms` | **1,000 symbols** across 100 files indexed in `369.95 ms` | **0** |
-| `hybridMemory` (BM25 + 128d RRF) | **`0.60 ms` avg** | - | **100% Recall@3** across all 10 real `docs/guides/` files | **0** |
-| `loopBreaker` (Circuit Breaker) | **`3.339 ms`** | `83.5 ms` | Warned @ 3x, blocked @ 4x identical failures | **0** |
-| `codemodRename` (AST Symbol Rename) | **`6.426 ms`** | - | Token-safe Python/JS rename + syntax check + atomic rollback | **0** |
-| `contextPack` (`<=1,200` cap) | **`34.76 ms`** | `107.9 ms` | **99.8% token offload** (`92,155` -> `202` est. tok) | **0** |
-| `precommitScan` (DLP + Slop + Taint) | **`47.53 ms`** | - | Hunk-scoped staged diff + SQLite contract check | **0** |
-| `blastRadius` (AST + Git Co-Change) | **`109.71 ms`** | `250.3 ms` | 1-hop + 2-hop callers + minimal test slicer | **0** |
+| `contractDiff` (AST + Schema) | **`0.093 ms`** | `125.9 ms` | Caught injected required param & return type break | **0** |
+| `evictorPrune` (LRU + Relevance) | **`0.112 ms`** | - | 42 entries to a 400-token cap, **-91.4%** packet, pinned anchors kept | **0** |
+| `universalDispatch` (Cross-Host Hooks) | **`0.149 ms`** | - | Generic `pre-tool` event normalized to a bridge stage and rendered back | **0** |
+| `autofixDetect` (5-Language Detect) | **`0.170 ms`** | - | Auto-detects `ruff`, `eslint`, `biome`, `gofmt`, `rustfmt` | **0** |
+| `hookBridgeDlp` (Pre-Bash Guard) | **`0.246 ms`** | - | Denied a fake AWS key; the stage runs under its timeout guard | **0** |
+| `symbolQuery` (SQLite FTS5) | **`0.318 ms`** | `77.9 ms` | **1,000 symbols** across 100 files indexed in `99.77 ms` | **0** |
+| `hybridMemory` (BM25 + 128d RRF) | **`0.48 ms` avg** | - | **80% Recall@3** (4 of 5 probes) across all 10 real `docs/guides/` files | **0** |
+| `codemodRename` (AST Symbol Rename) | **`3.110 ms`** | - | Token-safe Python/JS rename + syntax check + atomic rollback | **0** |
+| `loopBreaker` (Circuit Breaker) | **`3.778 ms`** | `69.5 ms` | Warned @ 3x, blocked @ 4x identical failures | **0** |
+| `contextPack` (`<=1,200` cap) | **`24.33 ms`** | `88.8 ms` | **99.8% token offload** (`103,147` -> `211` est. tok) | **0** |
+| `precommitScan` (DLP + Slop + Taint) | **`58.12 ms`** | - | Hunk-scoped staged diff + SQLite contract check | **0** |
+| `blastRadius` (AST + Git Co-Change) | **`116.78 ms`** | `186.4 ms` | 1-hop + 2-hop callers + minimal test slicer | **0** |
 
 ---
 
@@ -116,9 +119,9 @@ Measures BOTH pure in-process algorithm latency (what persistent MCP/library cal
 
 Spawns `boosters/sb_mcp_server.py` over real stdio pipes and executes `initialize` -> `tools/list` -> `tools/call`:
 
-- **Tools exposed**: `2` (`shadibrain_list`, `shadibrain_run`) covering all 12 local engines.
-- **Measured schema size**: `903` chars (**`226` est. tokens**) vs typical 48-tool multi-MCP stack (`~11,200` est. tokens) -> **-98.0% MCP schema tax**.
-- **3-call live stdio round-trip**: **`144.5 ms`** (`callOk: true`).
+- **Tools exposed**: `2` (`shadibrain_list`, `shadibrain_run`) covering the 13 agent-facing engines (`hook-bridge` and `hooks` are host lifecycle commands).
+- **Measured schema size**: `918` chars (**`230` est. tokens**) vs typical 48-tool multi-MCP stack (`~11,200` est. tokens) -> **-97.9% MCP schema tax**.
+- **3-call live stdio round-trip**: **`127.9 ms`** (`callOk: true`).
 
 ---
 
@@ -136,7 +139,7 @@ $$p = \min\left(1,\ 2 \sum_{i=0}^{\min(a,b)} \binom{n}{i} 0.5^n\right)$$
 
 Executes **50 locked atomic `upsertEntry()` writes** with injected synthetic credentials:
 
-- **Throughput**: `50` locked writes in **`51.3 ms`** (**`975 ops/sec`**).
+- **Throughput**: `50` locked writes in **`53.0 ms`** (**`943 ops/sec`**).
 - **Data & DLP Integrity**: **`0` corrupted files**, **`0` leaked credentials** (all redacted to `[REDACTED]`), SessionStart inject strictly bounded (`1,497 <= 1,500` chars).
 
 ---
@@ -147,11 +150,11 @@ Measures the pure Node.js zero-dependency engines on the live `shadibrain` repos
 
 | Module | Operation Measured | Live Result | Integrity Proof |
 | :--- | :--- | :---: | :--- |
-| `graphify-local` | Full JS/TS/Python AST code-graph build (`68` files) | **`54.60 ms`** | `750` nodes, `2,968` edges |
-| `graphify-local` | Warm incremental update (`mtimeMs` + `sha256` cache) | **`16.15 ms`** | `68 / 68` files reused from cache |
-| `graphify-local` | Multi-hop directed BFS `shortestPath` | **`5.247 ms`** | Exact 2-hop path verified |
-| `refine` | Full `apply` -> `promote` -> `show` -> `rollback` cycle | **`18.96 ms`** | `sha256` + `history.jsonl` tamper verified |
-| `pm-manual` | `100x` `withFlag` + `withoutFlag` frontmatter round-trips | **`0.0039 ms/op`** | `0.394 ms` total, byte-preserving |
-| `suggest` | `parsePorcelain` + deterministic `rankSuggestions` | **`0.210 ms`** | `5` deterministically ranked actions |
-| `statusline` | Wide terminal statusline render | **`0.433 ms`** | Zero external spawns in pure format path |
-| `precommit` | Husky hook `injectChain` + `stripChain` round-trip | **`0.116 ms`** | Byte-identical original hook restoration |
+| `graphify-local` | Full JS/TS/Python AST code-graph build (`75` files) | **`47.12 ms`** | `886` nodes, `3,685` edges |
+| `graphify-local` | Warm incremental update (`mtimeMs` + `sha256` cache) | **`15.79 ms`** | `75 / 75` files reused from cache |
+| `graphify-local` | Multi-hop directed BFS `shortestPath` | **`2.984 ms`** | Exact 2-hop path verified |
+| `refine` | Full `apply` -> `promote` -> `show` -> `rollback` cycle | **`48.07 ms`** | `sha256` + `history.jsonl` tamper verified |
+| `pm-manual` | `100x` `withFlag` + `withoutFlag` frontmatter round-trips | **`0.0033 ms/op`** | `0.333 ms` total, byte-preserving |
+| `suggest` | `parsePorcelain` + deterministic `rankSuggestions` | **`0.209 ms`** | `5` deterministically ranked actions |
+| `statusline` | Wide terminal statusline render | **`0.211 ms`** | Zero external spawns in pure format path |
+| `precommit` | Husky hook `injectChain` + `stripChain` round-trip | **`0.114 ms`** | Byte-identical original hook restoration |

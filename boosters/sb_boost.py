@@ -15,6 +15,9 @@ Subcommands:
   codemod --op ...|--spec .. # Safe multi-file AST codemod engine (Python & JS/TS)
   precommit [--cwd .]        # Staged-diff secret DLP, anti-slop & AST taint gate
   sandbox slop|preflight|bisect # Isolated worktree slop, preflight & hunk bisect
+  evict [--max-tokens N]     # LRU + relevance-weighted transcript pruner (pinned anchors)
+  hook-bridge <stage>        # Hook stdin/stdout JSON bridge with timeout guard + fail policy
+  hooks <host> <event>       # Cross-host lifecycle dispatcher (claude, antigravity, cursor, generic)
 """
 
 from __future__ import annotations
@@ -41,6 +44,9 @@ DISPATCH: dict[str, tuple[str, list[str]]] = {
     "codemod": ("sb_ast_codemod", []),
     "precommit": ("sb_git_precommit", []),
     "sandbox": ("sb_shadow_sandbox", []),
+    "evict": ("sb_context_evictor", []),
+    "hook-bridge": ("sb_hook_bridge", []),
+    "hooks": ("sb_universal_hooks", []),
 }
 
 

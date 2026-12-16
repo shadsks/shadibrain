@@ -1,12 +1,12 @@
 # Community Host Adapters
 
-shadibrain's primary, turnkey installer (`shadibrain init`) targets **Claude Code** (`~/.claude/settings.json`). Because every guard is a pure stdin/stdout JSON script and all 8 zero-token boosters sit behind a standard **JSON-RPC 2.0 stdio MCP server**, wiring shadibrain into other AI coding hosts takes less than 2 minutes.
+shadibrain's primary, turnkey installer (`shadibrain init`) targets **Claude Code** (`~/.claude/settings.json`). Because every guard is a pure stdin/stdout JSON script and the 13 agent-facing zero-token boosters sit behind a standard **JSON-RPC 2.0 stdio MCP server**, wiring shadibrain into other AI coding hosts takes less than 2 minutes.
 
 ---
 
 ## 1. Any MCP-Compatible Host (Cursor, Windsurf, Cline, Zed, Antigravity, Codex, OpenCode)
 
-Register `boosters/sb_mcp_server.py` as a local stdio MCP server to gain all 8 zero-token engines (`index`, `query`, `blast`, `pack`, `contracts`, `memory`, `loop`, `cache-audit`) at ~220 tokens total schema cost:
+Register `boosters/sb_mcp_server.py` as a local stdio MCP server to gain the 13 agent-facing zero-token engines (`index`/`query`, `blast`, `pack`, `contracts`, `memory`, `loop`, `cache-audit`, `skills`, `autofix`, `codemod`, `precommit`, `sandbox`, `evict`) at ~230 tokens total schema cost:
 
 ```json
 {
@@ -24,6 +24,14 @@ Register `boosters/sb_mcp_server.py` as a local stdio MCP server to gain all 8 z
 ---
 
 ## 2. Google Antigravity (`hooks.json` + `mcp_config.json`)
+
+Shortcut: point an Antigravity, Cursor, or Claude Code hook at the universal dispatcher. It reads the host's own payload on stdin, runs the shared guard stage under its timeout and fail-open/fail-closed policy, and answers in the host's own schema:
+
+```bash
+python boosters/sb_boost.py hooks antigravity pre-tool   # hosts: claude, antigravity (agy), cursor, generic
+```
+
+The manual translator below still works if you want full control.
 
 Antigravity's native lifecycle hooks pass tool arguments under `toolCall.args`. You can wire `shadibrain-boosters` directly in `mcp_config.json` and call `src/guards/bash-guard.js` via a 5-line JSON adapter translating `toolCall.args.CommandLine` -> `tool_input.command`:
 

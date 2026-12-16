@@ -29,14 +29,14 @@ TOOLS = [
         "name": "shadibrain_run",
         "description": (
             "Run a shadibrain zero-token local booster (0 LLM tokens, CPU-only). "
-            "Commands: index, query, blast, pack, contracts, memory, loop, cache-audit, skills, autofix, codemod, precommit, sandbox."
+            "Commands: index, query, blast, pack, contracts, memory, loop, cache-audit, skills, autofix, codemod, precommit, sandbox, evict."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "cmd": {
                     "type": "string",
-                    "description": "Booster command: index | query | blast | pack | contracts | memory | loop | cache-audit | skills | autofix | codemod | precommit | sandbox",
+                    "description": "Booster command: index | query | blast | pack | contracts | memory | loop | cache-audit | skills | autofix | codemod | precommit | sandbox | evict",
                 },
                 "args": {
                     "type": "array",
@@ -59,7 +59,17 @@ def _run_boost(cmd: str, args: list[str] | None = None, cwd: str | None = None) 
     argv = [sys.executable, str(BOOST_CLI), cmd, *(str(a) for a in (args or []))]
     run_cwd = cwd if cwd and Path(cwd).is_dir() else None
     try:
-        r = subprocess.run(argv, cwd=run_cwd, capture_output=True, text=True, timeout=20.0, errors="replace", check=False)
+        # stdin=DEVNULL: our own stdin is the JSON-RPC stream; a stdin-reading booster must never inherit it.
+        r = subprocess.run(
+            argv,
+            cwd=run_cwd,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=20.0,
+            errors="replace",
+            check=False,
+        )
         out = (r.stdout or "").strip()
         err = (r.stderr or "").strip()
         combined = out if not err else (f"{out}\n[stderr]\n{err}" if out else err)

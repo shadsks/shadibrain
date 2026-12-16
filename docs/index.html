@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>shadibrain | deterministic harness, shell firewall &amp; zero-token boosters for claude code</title>
-  <meta name="description" content="shadibrain: a safety belt, secret blocker, and 12 fast zero-token local helper engines for Claude Code and AI coding assistants.">
+  <meta name="description" content="shadibrain: a safety belt, secret blocker, and 15 fast zero-token local helper engines for Claude Code and AI coding assistants.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -501,7 +501,7 @@
             <p class="lead">
               A <strong>seatbelt, secret blocker, and local cheat-sheet</strong> for your AI coding assistant.
               Stop hoping Claude Code obeys 10,000 tokens of prose rules: enforce shell safety, block leaked
-              passwords, and run 12 zero-token local helper engines in milliseconds before a single cloud token is spent.
+              passwords, and run 15 zero-token local helper engines in milliseconds before a single cloud token is spent.
             </p>
             <div class="cta-row">
               <a class="cta-primary" href="#install">wire into claude code</a>
@@ -522,22 +522,22 @@
         <div class="metrics-strip" role="region" aria-label="Verified benchmark highlights">
           <div class="metric-cell">
             <span class="metric-label">SESSION &amp; MCP CUT</span>
-            <div class="metric-value pass">-92.2% / -98.0%</div>
-            <div class="metric-sub">652 tok session | 226 tok MCP</div>
+            <div class="metric-value pass">-92.2% / -97.9%</div>
+            <div class="metric-sub">652 tok session | 230 tok MCP</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">BASH FIREWALL (104 VECTORS)</span>
-            <div class="metric-value">100% / 0.016ms</div>
-            <div class="metric-sub">414,300 cmds/s | 0 false positives</div>
+            <div class="metric-value">100% / 0.022ms</div>
+            <div class="metric-sub">350,792 cmds/s | 0 false positives</div>
           </div>
           <div class="metric-cell">
-            <span class="metric-label">12 ZERO-TOKEN BOOSTERS</span>
-            <div class="metric-value accent">0.325ms / 99.8%</div>
-            <div class="metric-sub">1k-sym FTS5 | 100% RRF recall@3</div>
+            <span class="metric-label">15 ZERO-TOKEN BOOSTERS</span>
+            <div class="metric-value accent">0.318ms / 99.8%</div>
+            <div class="metric-sub">1k-sym FTS5 | 80% RRF recall@3</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">DLP &amp; 100-TURN CACHE</span>
-            <div class="metric-value">139 MB/s | -91%</div>
+            <div class="metric-value">137 MB/s | -91%</div>
             <div class="metric-sub">13/13 secrets | $9.38 -&gt; $0.84</div>
           </div>
         </div>
@@ -569,8 +569,8 @@
           <div class="plain-card">
             <h3>3. lowers your AI token bill</h3>
             <p>
-              Instead of paying the AI to re-read whole folders of code, 12 fast local tools search symbols, check
-              what an edit affects, format files, and refactor code on your laptop for $0 in AI tokens.
+              Instead of paying the AI to re-read whole folders of code, 15 fast local tools search symbols, check
+              what an edit affects, format files, refactor code, and trim long sessions on your laptop for $0 in AI tokens.
             </p>
           </div>
           <div class="plain-card">
@@ -608,7 +608,7 @@
             </div>
 
             <p class="status-note" id="profile-summary">
-              standard: bash firewall, dlp write guard, budget auditor, lint gate, loop breaker, verify gate, 12 zero-token boosters &amp; 226-token mcp (~652 est. tokens).
+              standard: bash firewall, dlp write guard, budget auditor, lint gate, loop breaker, verify gate, 15 zero-token boosters &amp; 230-token mcp (~652 est. tokens).
             </p>
           </div>
 
@@ -688,26 +688,26 @@
               <tr>
                 <td class="mono">03</td>
                 <td>Bash &amp; PowerShell Firewall</td>
-                <td class="mono">104/104 exact | 0.016ms p95</td>
-                <td>414,300 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP</td>
+                <td class="mono">104/104 exact | 0.022ms p95</td>
+                <td>350,792 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP</td>
               </tr>
               <tr>
                 <td class="mono">04</td>
                 <td>DLP Secret Scanner + 1 MB Scan</td>
-                <td class="mono">13/13 caught | 138.9 MB/s</td>
-                <td>0 FP on 10 benign traps + 1 MB scan in 7.20ms (zero ReDoS)</td>
+                <td class="mono">13/13 caught | 136.6 MB/s</td>
+                <td>0 FP on 10 benign traps + 1 MB scan in 7.32ms (zero ReDoS)</td>
               </tr>
               <tr>
                 <td class="mono">05</td>
-                <td>12 Zero-Token Boosters (Core)</td>
-                <td class="mono">0.325ms 1k query | 0.60ms RRF</td>
-                <td>100% Recall@3 on 10 guides; 99.8% offload; 6.43ms AST codemod; 0.034ms sandbox slop</td>
+                <td>15 Zero-Token Boosters (Core)</td>
+                <td class="mono">0.318ms 1k query | 0.48ms RRF</td>
+                <td>80% Recall@3 on 10 guides (4/5 probes); 99.8% offload; 3.11ms AST codemod; 0.035ms sandbox slop; 0.246ms hook-bridge DLP; 0.112ms evictor prune</td>
               </tr>
               <tr>
                 <td class="mono">06</td>
                 <td>Live MCP Protocol &amp; Schema Tax</td>
-                <td class="mono">226 tok vs 11,200 (-98.0%)</td>
-                <td>2-tool JSON-RPC multiplexer across all 12 engines; 144.5ms live 3-call stdio round-trip</td>
+                <td class="mono">230 tok vs 11,200 (-97.9%)</td>
+                <td>2-tool JSON-RPC multiplexer across 13 agent-facing engines; 127.9ms live 3-call stdio round-trip</td>
               </tr>
               <tr>
                 <td class="mono">07</td>
@@ -718,14 +718,14 @@
               <tr>
                 <td class="mono">08</td>
                 <td>Atomic Ledger &amp; Lockfile Stress</td>
-                <td class="mono">50 writes / 51.3ms (975/s)</td>
+                <td class="mono">50 writes / 53.0ms (943/s)</td>
                 <td>0 corrupted writes, 0 leaked credentials, bounded 1,497/1,500 cap</td>
               </tr>
               <tr>
                 <td class="mono">09</td>
                 <td>Core Harness &amp; AST Code Graph</td>
-                <td class="mono">750 nodes / 16.15ms incr</td>
-                <td>Local JS/TS/Py AST graph (54.60ms full, 5.247ms BFS); refine cycle 18.96ms; pm-manual 0.0039ms/op</td>
+                <td class="mono">886 nodes / 15.79ms incr</td>
+                <td>Local JS/TS/Py AST graph (47.12ms full, 2.984ms BFS); refine cycle 48.07ms; pm-manual 0.0033ms/op</td>
               </tr>
               <tr>
                 <td class="mono">10</td>
@@ -757,7 +757,7 @@
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/BOOSTERS.md">zero-token boosters, ast graph &amp; mcp server</a></strong>
-            <span>all 12 python 3.11+ stdlib engines (including autofix, codemod, precommit &amp; sandbox), local ast code graph, and the 226-token mcp server.</span>
+            <span>all 15 python 3.11+ stdlib engines (including autofix, codemod, precommit, sandbox, hook bridge, cross-host hooks &amp; context evictor), local ast code graph, and the 230-token mcp server.</span>
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/CLI_WORKFLOWS.md">cli workflows: suggest &amp; pm-manual</a></strong>
@@ -789,7 +789,7 @@
     (function () {
       const summaries = {
         minimal: 'minimal: bash firewall, dlp write guard, context budget auditor, verification gate (~432 est. tokens, node 18+ only).',
-        standard: 'standard: minimal + posttooluse lint gate, runaway loop breaker, 12 zero-token python boosters & 226-token mcp (~652 est. tokens).',
+        standard: 'standard: minimal + posttooluse lint gate, runaway loop breaker, 15 zero-token python boosters & 230-token mcp (~652 est. tokens).',
         full: 'full: standard + autonomous go-gate, dynamic subagent skill matcher, bounded cross-session task ledger (~877 est. tokens).'
       };
       let profile = 'standard';

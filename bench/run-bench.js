@@ -8,7 +8,7 @@
 //   2. Prompt-Cache Prefix Stability & Economics (byte-determinism + cache-read vs cache-bust cost math)
 //   3. Bash/PowerShell Firewall Stress Matrix (104 categorized vectors across 7 classes + cmds/sec throughput)
 //   4. DLP Secret Firewall & 1 MB Throughput Benchmark (13 credential families + 10 benign traps + MB/s)
-//   5. Zero-Token Boosters (12 engines): In-Process Core + CLI Subprocess + 1,000-Symbol Scale & Recall@3
+//   5. Zero-Token Boosters (15 engines): In-Process Core + CLI Subprocess + 1,000-Symbol Scale & Recall@3
 //   6. Live MCP JSON-RPC 2.0 Protocol & Schema Tax Comparison (2-tool compact schema vs 48-tool stack)
 //   7. Blind Behavioral Rule-Adherence Statistical Grader (12 cases, exact two-sided sign test)
 //   8. Cross-Session Atomic Ledger & Lockfile Stress Test (50 locked writes, 0 corruption, 0 secret leaks)
@@ -629,7 +629,7 @@ function benchBoosters() {
 import json, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, str(Path(r"${REPO_ROOT.replace(/\\/g, "\\\\")}") / "boosters"))
-import sb_symbol_index, sb_blast_radius, sb_context_pack, sb_contract_oracle, sb_hybrid_memory, sb_loop_breaker, sb_skill_match, sb_autofix, sb_ast_codemod, sb_git_precommit, sb_shadow_sandbox
+import sb_symbol_index, sb_blast_radius, sb_context_pack, sb_contract_oracle, sb_hybrid_memory, sb_loop_breaker, sb_skill_match, sb_autofix, sb_ast_codemod, sb_git_precommit, sb_shadow_sandbox, sb_hook_bridge, sb_universal_hooks, sb_context_evictor
 
 repo = Path(r"${REPO_ROOT.replace(/\\/g, "\\\\")}")
 out = {}
@@ -727,6 +727,28 @@ t0 = time.perf_counter()
 sb_res = sb_shadow_sandbox.scan_diff_slop(sample_diff)
 out["sandboxSlopMs"] = round((time.perf_counter() - t0) * 1000, 3)
 out["sandboxVerdict"] = sb_res.get("verdict")
+
+# Day 10 boosters: hook bridge pre-bash DLP guard, cross-host dispatch, context evictor prune
+fake_key = "AKIA" + "IOSFODNN7EXAMPLE"
+t0 = time.perf_counter()
+hb_res = sb_hook_bridge.run_stage("pre-bash", {"tool_name": "Bash", "tool_input": {"command": f"export AWS_KEY={fake_key}"}})
+out["hookBridgeDlpMs"] = round((time.perf_counter() - t0) * 1000, 3)
+out["hookBridgeDenied"] = hb_res.get("decision") == "deny"
+
+t0 = time.perf_counter()
+sb_universal_hooks.dispatch("generic", "pre-tool", {"tool_name": "Bash", "tool_input": {"command": "ls"}})
+out["universalDispatchMs"] = round((time.perf_counter() - t0) * 1000, 3)
+
+ev_entries = [sb_context_evictor.Entry("directive", "Never push without green CI", 0, pinned=True)]
+ev_entries += [sb_context_evictor.Entry("read", f"Read src/mod_{i}.py: " + "x" * 400, i + 1) for i in range(40)]
+ev_entries += [sb_context_evictor.Entry("error", "AssertionError in tests/test_mod_7.py", 41)]
+ev_raw = len(sb_context_evictor.render_packet(ev_entries))
+t0 = time.perf_counter()
+ev_kept, _ev_gone = sb_context_evictor.prune(ev_entries, 400, query="mod_7")
+ev_packet = sb_context_evictor.render_packet(ev_kept)
+out["evictorPruneMs"] = round((time.perf_counter() - t0) * 1000, 3)
+out["evictorWithinCap"] = sb_context_evictor.estimate_tokens(ev_packet) <= 400
+out["evictorReductionPct"] = round((1 - len(ev_packet) / max(1, ev_raw)) * 100, 1)
 
 print(json.dumps(out))
 `;
@@ -1245,6 +1267,18 @@ function generateLatencySvg(results) {
 			color: "#1A1716",
 		},
 		{
+			label: "Hook Bridge Pre-Bash Guard (secret DLP, timeout + fail-closed)",
+			ms: m.hookBridgeDlpMs ?? 0.3,
+			note: m.hookBridgeDenied ? "key blocked" : "0 LLM tokens",
+			color: "#495D3E",
+		},
+		{
+			label: "Context Evictor Prune (42 entries to a 400-token cap)",
+			ms: m.evictorPruneMs ?? 2.0,
+			note: `-${m.evictorReductionPct ?? 0}% packet`,
+			color: "#1A1716",
+		},
+		{
 			label: "Local AST Code Graph Incremental Update (mtime + SHA-256)",
 			ms: gr.incrementalUpdateMs ?? 5.0,
 			note: `${gr.nodes ?? 0} nodes | ${gr.shortestPathMs ?? 0}ms BFS`,
@@ -1477,6 +1511,7 @@ function formatSummary(r) {
 		`3. Bash/PS Firewall     : ${bg.exactMatches}/${bg.totalVectors} exact (${bg.exactAccuracyPct}%) | P=${bg.precisionPct}% R=${bg.recallPct}% | p95=${bg.latencyMs.p95}ms | ${bg.cmdsPerSec.toLocaleString()} cmds/s`,
 		`4. DLP Secret Scanner   : ${dlp.caught}/${dlp.secretSamples} caught (${dlp.catchRatePct}%) | ${dlp.falsePositives} FP | 1 MB scan ${dlp.scan1MbMs}ms (${dlp.throughputMbPerSec} MB/s)`,
 		`5. Zero-Token Boosters  : 1k-sym query=${bo.inProcess.query1kSymbolsMs}ms | RRF memory recall@3=${bo.inProcess.memoryRecallAt3Pct}% (${bo.inProcess.memoryQueryAvgMs}ms) | offload=${bo.discoveryOffloadPct}%`,
+		`   Day 10 Hooks/Evict   : hook-bridge DLP=${bo.inProcess.hookBridgeDlpMs}ms (denied=${bo.inProcess.hookBridgeDenied}) | dispatch=${bo.inProcess.universalDispatchMs}ms | evict=${bo.inProcess.evictorPruneMs}ms (-${bo.inProcess.evictorReductionPct}%, withinCap=${bo.inProcess.evictorWithinCap})`,
 		`6. MCP Protocol & Tax   : ${mcp.toolCount} tools (${mcp.shadibrainSchemaTokens} tok vs ${mcp.typicalMultiServerTokens} tok, -${mcp.schemaCutPct}%) | 3-call RT=${mcp.threeCallRoundTripMs}ms`,
 		`7. Behavioral Sign Test : ${bh.goodWins}/${bh.cases} wins, ${bh.badWins} losses, ${bh.ties} ties | p=${bh.pValue} (${bh.significant ? "SIGNIFICANT" : "n.s."})`,
 		`8. Atomic Ledger Stress : ${cc.ops} locked writes in ${cc.elapsedMs}ms (${cc.opsPerSec} ops/s) | leaks=${cc.secretLeaks} | withinCap=${cc.withinCap}`,

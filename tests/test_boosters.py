@@ -3,13 +3,17 @@
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+MCP_STDIN_DEADLINE_S = 10.0
 sys.path.insert(0, str(REPO_ROOT / "boosters"))
 
 import sb_blast_radius
@@ -192,6 +196,62 @@ class TestShadibrainBoosters(unittest.TestCase):
         })
         self.assertFalse(call_sandbox["result"]["isError"])
         self.assertIn('"verdict": "pass"', call_sandbox["result"]["content"][0]["text"])
+
+        # Day 10: evictor is an MCP tool; hook bridge + universal hooks are CLI-only lifecycle commands
+        self.assertIn("evict", list_text)
+        self.assertIn("hooks", list_text)
+        self.assertIn("hook-bridge", list_text)
+        run_desc = tools["result"]["tools"][1]["inputSchema"]["properties"]["cmd"]["description"]
+        self.assertIn("evict", run_desc)
+
+        transcript = self.tmp_path / "session.jsonl"
+        transcript.write_text(
+            json.dumps({"type": "user", "message": {"content": "Port the evictor and never break the CI build"}}) + "\n",
+            encoding="utf-8",
+        )
+        call_evict = sb_mcp_server.handle_request({
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "tools/call",
+            "params": {"name": "shadibrain_run", "arguments": {"cmd": "evict", "args": ["--transcript", str(transcript), "--json"]}},
+        })
+        self.assertFalse(call_evict["result"]["isError"])
+        evict_report = json.loads(call_evict["result"]["content"][0]["text"])
+        self.assertLessEqual(evict_report["estPacketTokens"], evict_report["maxTokens"])
+        self.assertIn("never break the CI build", evict_report["packet"])
+
+    def test_mcp_child_does_not_inherit_server_stdin(self) -> None:
+        """Regression: a stdin-reading booster must not block on (or eat) the JSON-RPC stream."""
+        server = subprocess.Popen(
+            [sys.executable, str(REPO_ROOT / "boosters" / "sb_mcp_server.py")],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+        )
+        lines: list[str] = []
+        reader = threading.Thread(target=lambda: lines.append(server.stdout.readline()), daemon=True)
+        try:
+            request = {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": "shadibrain_run", "arguments": {"cmd": "hooks", "args": ["generic", "pre-tool"]}},
+            }
+            server.stdin.write(json.dumps(request) + "\n")
+            server.stdin.flush()  # stdin stays open, like a real MCP host
+            reader.start()
+            reader.join(MCP_STDIN_DEADLINE_S)
+            self.assertTrue(lines and lines[0], "MCP server hung: the child booster read the server's stdin")
+            reply = json.loads(lines[0])
+            self.assertFalse(reply["result"]["isError"])
+            self.assertEqual(reply["result"]["content"][0]["text"], "{}")
+        finally:
+            server.kill()
+            server.wait(timeout=5)
+            server.stdin.close()
+            server.stdout.close()
 
 
 if __name__ == "__main__":

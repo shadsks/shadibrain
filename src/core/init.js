@@ -354,7 +354,7 @@ async function runWizard(opts = {}) {
 				"1) minimal  : Bash Firewall + DLP Write Guard + Budget Auditor + Verify Gate",
 			);
 			console.log(
-				"2) standard : Minimal + PostToolUse Lint Gate + Loop Breaker + 8 Zero-Token Boosters + MCP (Recommended)",
+				"2) standard : Minimal + PostToolUse Lint Gate + Loop Breaker + 15 Zero-Token Boosters + MCP (Recommended)",
 			);
 			console.log(
 				"3) full     : Standard + Go-Gate + Dynamic Skill Router + Cross-Session Ledger",
