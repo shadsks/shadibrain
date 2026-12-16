@@ -49,6 +49,9 @@
 		"tools/",
 		"bench/",
 		"docs/",
+		"!**/__pycache__/**",
+		"!**/*.pyc",
+		"!docs/launch/**",
 		"shadibrain.schema.json",
 		"README.md",
 		"LICENSE"
