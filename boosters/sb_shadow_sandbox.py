@@ -8,6 +8,7 @@ Guaranteed worktree removal and temp-directory cleanup on failure or interrupt.
 
 from __future__ import annotations
 
+import argparse
 import ast
 import json
 import py_compile
@@ -25,6 +26,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 import sb_blast_radius as blast_radius
+import sb_git_precommit as git_precommit
 
 
 def run_cmd(
@@ -234,3 +236,227 @@ def compute_blast_targets(cwd: Path) -> dict[str, Any]:
         "minimalTestArgv": minimal_argv,
         "minimalTestCmd": format_cmd_display(minimal_argv),
     }
+
+
+def scan_diff_slop(diff_text: str) -> dict[str, Any]:
+    """Scan unified diff text for anti-slop regressions and leaked secrets."""
+    findings = git_precommit.scan_diff_secrets_and_slop(diff_text)
+    for h in parse_unified_diff(diff_text):
+        fpath = h["file"]
+        for lineno, content in h["added"]:
+            if "\u2014" in content:
+                findings.append({
+                    "category": "slop",
+                    "severity": "low",
+                    "file": fpath,
+                    "line": lineno,
+                    "rule": "em_dash",
+                    "detail": "literal U+2014 em-dash added",
+                })
+    blocking = [f for f in findings if f["severity"] in ("critical", "high")]
+    return {
+        "verdict": "fail" if blocking else "pass",
+        "blockingCount": len(blocking),
+        "totalFindings": len(findings),
+        "findings": findings,
+    }
+
+
+def run_preflight(
+    cwd: Path,
+    run_tests: bool = True,
+    isolated: bool = False,
+    diff_text: str | None = None,
+) -> dict[str, Any]:
+    """Run slop scan + syntax check + minimal impacted test slice."""
+    cwd_res = cwd.resolve()
+    raw_diff = _get_git_diff(cwd_res) if diff_text is None else diff_text
+    slop = scan_diff_slop(raw_diff)
+    blast = compute_blast_targets(cwd_res)
+    syntax_errs = check_syntax_files(cwd_res, blast["targets"])
+
+    test_result: dict[str, Any] = {
+        "ran": False,
+        "isolated": isolated,
+        "cmd": blast["minimalTestCmd"],
+    }
+    minimal_argv = blast["minimalTestArgv"]
+
+    if run_tests and minimal_argv and not syntax_errs:
+        if isolated:
+            hunks = parse_unified_diff(raw_diff)
+            try:
+                with IsolatedWorktree(cwd_res) as wt:
+                    ok_apply, apply_err = wt.apply_hunks(hunks)
+                    if not ok_apply:
+                        test_result = {
+                            "ran": False,
+                            "isolated": True,
+                            "cmd": blast["minimalTestCmd"],
+                            "ok": False,
+                            "error": f"patch apply failed: {apply_err}",
+                        }
+                    else:
+                        assert wt.wt_dir is not None
+                        trc, tout, terr = run_cmd(minimal_argv, wt.wt_dir, timeout=90.0, shell=False)
+                        tail = "\n".join((tout + "\n" + terr).strip().splitlines()[-25:])
+                        test_result = {
+                            "ran": True,
+                            "isolated": True,
+                            "cmd": blast["minimalTestCmd"],
+                            "returncode": trc,
+                            "ok": trc == 0,
+                            "tail": tail,
+                        }
+            except RuntimeError as exc:
+                test_result = {
+                    "ran": False,
+                    "isolated": True,
+                    "cmd": blast["minimalTestCmd"],
+                    "ok": False,
+                    "error": str(exc),
+                }
+        else:
+            trc, tout, terr = run_cmd(minimal_argv, cwd_res, timeout=90.0, shell=False)
+            tail = "\n".join((tout + "\n" + terr).strip().splitlines()[-25:])
+            test_result = {
+                "ran": True,
+                "isolated": False,
+                "cmd": blast["minimalTestCmd"],
+                "returncode": trc,
+                "ok": trc == 0,
+                "tail": tail,
+            }
+
+    tests_ok = (not test_result.get("ran") and "error" not in test_result) or bool(test_result.get("ok"))
+    ok = slop["verdict"] == "pass" and not syntax_errs and tests_ok
+    return {
+        "verdict": "pass" if ok else "fail",
+        "slop": slop,
+        "syntaxErrors": syntax_errs,
+        "tests": test_result,
+        "targets": blast["targets"],
+    }
+
+
+def bisect_hunks(cwd: Path, test_cmd: str, diff_text: str | None = None) -> dict[str, Any]:
+    """Binary-search dirty diff hunks in an isolated temp worktree to find the failing hunk."""
+    cwd_res = cwd.resolve()
+    raw_diff = _get_git_diff(cwd_res) if diff_text is None else diff_text
+    if not raw_diff.strip():
+        return {"ok": False, "reason": "no dirty diff against HEAD"}
+
+    hunks = parse_unified_diff(raw_diff)
+    if not hunks:
+        return {"ok": False, "reason": "no hunks parsed"}
+
+    try:
+        with IsolatedWorktree(cwd_res) as wt:
+            assert wt.wt_dir is not None
+
+            def _test_subset(subset: list[dict[str, Any]]) -> bool:
+                applied, _ = wt.apply_hunks(subset)
+                if not applied:
+                    return True
+                trc, _, _ = run_cmd(test_cmd, wt.wt_dir, timeout=60.0, shell=True)
+                return trc == 0
+
+            if not _test_subset([]):
+                return {"ok": False, "reason": "command already fails on clean HEAD"}
+            if _test_subset(hunks):
+                return {"ok": False, "reason": "command passes with all hunks applied"}
+
+            lo, hi = 0, len(hunks) - 1
+            runs = 2
+            while lo < hi:
+                mid = (lo + hi) // 2
+                runs += 1
+                if _test_subset(hunks[: mid + 1]):
+                    lo = mid + 1
+                else:
+                    hi = mid
+
+            culprit = hunks[lo]
+            return {
+                "ok": True,
+                "totalHunks": len(hunks),
+                "bisectRuns": runs,
+                "culpritIndex": lo,
+                "culpritFile": culprit["file"],
+                "culpritHeader": culprit["hunkHeader"],
+                "culpritLines": culprit["lines"][:30],
+            }
+    except RuntimeError as exc:
+        return {"ok": False, "reason": str(exc)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="ShadiBrain Zero-Token Shadow Sandbox, Anti-Slop & Auto-Bisect")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_slop = sub.add_parser("slop", help="Run zero-token anti-slop scan on git diff")
+    p_slop.add_argument("--cwd", default=".")
+    p_slop.add_argument("--diff-file", default="")
+    p_slop.add_argument("--json", action="store_true")
+
+    p_pre = sub.add_parser("preflight", help="Run slop + syntax + minimal impacted tests")
+    p_pre.add_argument("--cwd", default=".")
+    p_pre.add_argument("--no-tests", action="store_true")
+    p_pre.add_argument("--isolated", action="store_true", help="Run tests inside a detached temp git worktree")
+    p_pre.add_argument("--json", action="store_true")
+
+    p_bi = sub.add_parser("bisect", help="Binary-search dirty diff hunks to isolate failing change")
+    p_bi.add_argument("--cwd", default=".")
+    p_bi.add_argument("--cmd", required=True, help="Test command that passes on HEAD and fails on dirty tree")
+    p_bi.add_argument("--json", action="store_true")
+
+    args = ap.parse_args(argv)
+    cwd = Path(args.cwd).resolve()
+
+    if args.cmd == "slop":
+        raw = Path(args.diff_file).read_text(encoding="utf-8", errors="replace") if args.diff_file else _get_git_diff(cwd)
+        res = scan_diff_slop(raw)
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"VERDICT: {res['verdict']} ({res['blockingCount']} blocking, {res['totalFindings']} total)")
+            for f in res["findings"][:20]:
+                print(f"  [{f['severity']}] {f['file']}:{f['line']} {f['rule']}: {f['detail']}")
+        return 0 if res["verdict"] == "pass" else 1
+
+    if args.cmd == "preflight":
+        res = run_preflight(cwd, run_tests=not args.no_tests, isolated=args.isolated)
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"VERDICT: {res['verdict']}")
+            if res["slop"]["findings"]:
+                print(f"  slop findings: {res['slop']['totalFindings']} ({res['slop']['blockingCount']} blocking)")
+            for se in res["syntaxErrors"]:
+                print(f"  syntax error: {se['file']}: {se['error']}")
+            if res["tests"].get("ran"):
+                print(f"  tests ({res['tests']['cmd']}): {'PASS' if res['tests']['ok'] else 'FAIL'}")
+        return 0 if res["verdict"] == "pass" else 1
+
+    if args.cmd == "bisect":
+        res = bisect_hunks(cwd, args.cmd)
+        if args.json:
+            print(json.dumps(res, indent=2))
+        else:
+            if not res.get("ok"):
+                print(f"Bisect skipped: {res.get('reason')}")
+            else:
+                print(
+                    f"Isolated culprit hunk #{res['culpritIndex']} in {res['culpritFile']} "
+                    f"({res['bisectRuns']} runs / {res['totalHunks']} hunks)"
+                )
+                print(res["culpritHeader"])
+                for ln in res["culpritLines"]:
+                    print("  " + ln)
+        return 0 if res.get("ok") else 1
+
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
