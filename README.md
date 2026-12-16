@@ -157,6 +157,8 @@ Tracks 1-9 measured live (`win32/x64`, Node `v26.13.1`, Python `3.11.15`, 16 CPU
 | **9** | **Core Harness & AST Code Graph** | **907 nodes / 3,815 edges** (`47.69 ms` build, `15.26 ms` incr, `5.656 ms` BFS) | `refine` full tamper-checked cycle **`17.01 ms`**; `pm-manual` **`0.0027 ms/op`** |
 | **10** | **Live 10-Issue Claude Code A/B** | **`$0.6314` -> `$0.5039` (-20.2%)** \| **10/10 pass** (`claude-sonnet-5-5`) | **10/10 cost wins (`p = 0.00195`)**, **-16.0%** input tokens, **-9.8%** turns, **-13.7%** wall-clock |
 
+**Estimated session savings:** Using the measured token reductions above and Claude list prices (100 model requests, 1 full-repo discovery pass, 20,000 history tokens compacted once; output tokens unchanged), [`bench/cost-estimate.js`](bench/cost-estimate.js) estimates **$0.48 per session** on `claude-sonnet-5-5` with prompt caching (**$3.98** uncached) and **$0.95** on `claude-opus-5-5` (**$7.96** uncached). See [method and assumptions](docs/guides/BENCHMARKS.md#dollar-estimate-per-session).
+
 ---
 
 ## CLI Reference
