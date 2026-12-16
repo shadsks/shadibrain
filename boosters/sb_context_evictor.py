@@ -12,17 +12,20 @@ Every fact in the session becomes one entry:
 
 Before scoring, the evictor drops facts that are no longer true:
   superseded reads  a file that was read and later edited
-  resolved errors   failures cleared by a later passing run
+  resolved errors   failures cleared by a later passing shell run
 
 Then, while the packet is over the cap, it evicts the unpinned entry with the
 lowest score:  KIND_WEIGHT[kind] * recency + RELEVANCE_WEIGHT * query overlap.
 Tokens are estimated as chars / 4, the same estimate the rest of ShadiBrain uses.
+Every transcript line that matches the pre-commit secret DLP rules is replaced by
+[REDACTED <rule>] before it can reach the packet or the --out file.
 """
 
 from __future__ import annotations
 
 import argparse
 import functools
+import html
 import json
 import re
 import sys
@@ -36,6 +39,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import sb_git_precommit as precommit
 from _paths import claude_dir
 
 DEFAULT_MAX_TOKENS = 1400
@@ -55,6 +59,8 @@ EDIT_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "StrReplace", "edit_file",
 SHELL_TOOLS = frozenset({"Bash", "PowerShell", "run_command"})
 ERROR_RE = re.compile(r"\b(?:error|exception|traceback|failed|fail|not ok|syntaxerror|typeerror)\b", re.IGNORECASE)
 PASS_RE = re.compile(r"\b(?:ok|passed|success)\b|exited with code 0", re.IGNORECASE)
+# "# fail 0", "failed: 0", "0 failed": a summary of zero failures is not a failure.
+ZERO_FAIL_RE = re.compile(r"\bfail(?:ed|ures?)?\s*[:=]?\s*0\b|\b0\s+(?:failed|failures?)\b", re.IGNORECASE)
 ANCHOR_RE = re.compile(r"\b(?:must|never|always|do not|don't)\b", re.IGNORECASE)
 TERM_RE = re.compile(r"[a-z0-9_]{3,}")
 NOISE_PREFIX = "<task-notification>"
@@ -104,8 +110,18 @@ def _text_of(content: Any) -> str:
     return "\n".join(parts)
 
 
+def _mask_secrets(text: str) -> str:
+    """Replace each line that holds a secret with a redaction marker (shared pre-commit DLP rules)."""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        hits = precommit.scan_dlp_line(line)
+        if hits:
+            lines[i] = f"[REDACTED {hits[0]['rule']}]"
+    return "\n".join(lines)
+
+
 def _one_line(text: str, kind: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()[: MAX_TEXT_CHARS[kind]]
+    return re.sub(r"\s+", " ", _mask_secrets(text)).strip()[: MAX_TEXT_CHARS[kind]]
 
 
 class _Session:
@@ -117,6 +133,7 @@ class _Session:
         self.mutated: dict[str, int] = {}
         self.commands: dict[str, int] = {}
         self.reads: dict[str, int] = {}
+        self.shell_ids: set[str] = set()
         self.superseded_reads = 0
         self.resolved_errors = 0
         self.saw_errors = False
@@ -129,12 +146,15 @@ class _Session:
 
     def add_tool_result(self, block: dict[str, Any], seq: int) -> None:
         out = _text_of(block.get("content"))
-        if block.get("is_error") or ERROR_RE.search(out[:400]):
-            first = next((ln for ln in out.splitlines() if ERROR_RE.search(ln)), out[:160])
+        # Only shell output is a run verdict. A Read of a file that says "error" or "ok" is content.
+        is_shell = str(block.get("tool_use_id") or "") in self.shell_ids
+        verdict = ZERO_FAIL_RE.sub("", out) if is_shell else ""
+        if block.get("is_error") or ERROR_RE.search(verdict):
+            first = next((ln for ln in (verdict if is_shell else out).splitlines() if ERROR_RE.search(ln)), out[:160])
             if first.strip():
                 self.errors.append((_one_line(first, "error"), seq))
                 self.saw_errors = True
-        elif self.errors and PASS_RE.search(out):
+        elif is_shell and self.errors and PASS_RE.search(out):
             self.resolved_errors += len(self.errors)
             self.errors.clear()
 
@@ -152,6 +172,8 @@ class _Session:
                 self.superseded_reads += 1
             self.mutated[path] = seq
         elif name in SHELL_TOOLS:
+            if block.get("id"):
+                self.shell_ids.add(str(block["id"]))
             cmd = _one_line(str(inp.get("command") or inp.get("CommandLine") or ""), "command")
             if cmd:
                 self.commands.pop(cmd, None)
@@ -200,7 +222,7 @@ def scan_transcript(path: Path) -> _Session:
 
 
 def render_packet(entries: list[Entry], source: str = "transcript", no_open_errors: bool = False) -> str:
-    parts = [f'<continuation-packet source="{source}">']
+    parts = [f'<continuation-packet source="{html.escape(_one_line(source, "read"))}">']
     for kind, title, bullet in SECTIONS:
         rows = sorted((e for e in entries if e.kind == kind), key=lambda e: e.last_seen)
         if rows:
