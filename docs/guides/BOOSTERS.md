@@ -8,9 +8,9 @@ Normally, when an AI coding assistant wants to find a function, rename a variabl
 
 ### The three newest boosters, in plain words
 
-- **Hook Bridge** is a security checkpoint between your AI assistant and your computer. Right before the AI writes a file or runs a command, the bridge checks it for leaked passwords and keys and blocks it if it finds one. Right after, it tidies the file and warns when the AI keeps repeating the same failed fix. If a check ever hangs, the bridge stops it after a few seconds, so your assistant never freezes.
-- **Universal Hooks** is a travel adapter for those checks. Claude Code, Cursor and Google Antigravity each describe "the AI is about to run a command" in their own format. This booster translates each format into one shared check and translates the answer back, so you get the same protection in every tool.
-- **Context Evictor** is a smart note-taker for long sessions. When a conversation gets too long, it writes a short summary that keeps the task, your hard rules ("never push without tests") and open errors, and drops stale details first, such as files that were later changed and errors that were later fixed.
+- **Hook Bridge** runs local checks before and after tool calls. Before the AI writes a file or runs a command, the bridge scans for leaked passwords and keys and denies the call if it finds one. Afterward, it formats the file and warns when the AI repeats the same failing edit. Each stage runs under a timeout guard so a stalled check cannot block a session.
+- **Universal Hooks** translates lifecycle hook payloads across hosts. Claude Code, Cursor, and Google Antigravity each use a different event schema. This booster normalizes each host's event into one bridge stage and formats the response in the host's expected schema.
+- **Context Evictor** compacts long session transcripts to fit a token cap. It retains the current task, pinned rules, and unresolved errors while dropping stale items such as superseded file reads and resolved errors first.
 
 ---
 
@@ -18,10 +18,10 @@ Normally, when an AI coding assistant wants to find a function, rename a variabl
 
 | Engine | CLI Command | What It Does (Plain & Technical) | Output Cap |
 | :--- | :--- | :--- | :--- |
-| **1. Symbol Index** | `shadibrain boost index [dirs]` | Builds a fast local table of contents for Python, JS/TS, Rust, and Go code in SQLite FTS5 (`mtime`-tracked) | Incremental |
+| **1. Symbol Index** | `shadibrain boost index [dirs]` | Builds a local SQLite FTS5 symbol index for Python, JS/TS, Rust, and Go code (`mtime`-tracked) | Incremental |
 | **2. Symbol Query** | `shadibrain boost query <term>` | Sub-millisecond code lookup (`file:line [kind] name \| signature`) instead of slow repo-wide reads | Top 15 hits |
 | **3. Blast Radius** | `shadibrain boost blast [files]` | Shows every file and test affected before you edit a module (AST reverse deps + Git co-change history) | Compact summary |
-| **4. Context Pack** | `shadibrain boost pack --brief "..."` | Builds a compact cheat-sheet (test command, `git status`, key signatures) before spawning a subagent | Strictly <=1,200 chars |
+| **4. Context Pack** | `shadibrain boost pack --brief "..."` | Builds a compact context summary (test command, `git status`, key signatures) before spawning a subagent | Strictly <=1,200 chars |
 | **5. Contract Oracle** | `shadibrain boost contracts snapshot\|diff` | Alerts you when an edit breaks public function signatures, TypeScript interfaces, or JSON config shapes | Diff report |
 | **6. Hybrid Memory** | `shadibrain boost memory index\|query` | Searches past docs and notes by meaning + keywords (SQLite FTS5 BM25 + 128-dim vector RRF + recency decay) | Top 6 hits |
 | **7. Loop Breaker** | `shadibrain boost loop --session ...` | Stops an AI stuck repeating the same broken fix (warns at 3x identical error, blocks at 4x or 5x edit thrash) | JSON verdict |

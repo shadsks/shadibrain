@@ -1,6 +1,6 @@
 # Live End-to-End Claude Code A/B Trace Results
 
-In addition to the offline 8-track deterministic harness (`npx shadibrain bench`), **shadibrain** ships a reproducible **10-issue live Claude Code A/B benchmark** (`bench/run-e2e-traces.js`) that pits two hermetically isolated setups head-to-head (`--setting-sources project,local --strict-mcp-config`, excluding all global user settings):
+In addition to the offline 9-track deterministic harness (`npx shadibrain bench`), **shadibrain** ships a reproducible **10-issue live Claude Code A/B benchmark** (`bench/run-e2e-traces.js`) that pits two hermetically isolated setups head-to-head (`--setting-sources project,local --strict-mcp-config`, excluding all global user settings):
 
 - **Arm A (`raw-claude-code`)**: `claude -p` with an unoptimized baseline `CLAUDE.md` (~8,000 chars), zero hooks, and zero MCP servers.
 - **Arm B (`claude-code + shadibrain`)**: `claude -p` wired to `shadibrain` standard profile hooks (Bash Firewall, DLP Write Guard, Lint Gate, Loop Breaker, Skill Router) + the 206-token `shadibrain-boosters` stdio MCP server.

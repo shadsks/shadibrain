@@ -74,4 +74,4 @@ node /path/to/shadibrain/bin/shadibrain.js boost contracts diff --cwd .
 node /path/to/shadibrain/bin/shadibrain.js budget --json
 ```
 
-Want official first-class `shadibrain init --host <name>` support for another host? See [CONTRIBUTING.md](../../CONTRIBUTING.md) to open a thin adapter PR!
+Want official first-class `shadibrain init --host <name>` support for another host? See [CONTRIBUTING.md](../../CONTRIBUTING.md) to open a thin adapter PR.

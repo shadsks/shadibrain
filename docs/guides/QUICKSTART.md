@@ -7,7 +7,7 @@ Wire shadibrain into Claude Code in under 60 seconds with full dry-run visibilit
 If you just want to know what happens when you install ShadiBrain:
 
 1. **It makes a backup first:** Before changing your Claude Code settings, ShadiBrain saves a timestamped copy so nothing is ever lost.
-2. **It adds quiet safety checks:** Dangerous terminal commands get blocked or ask for confirmation, accidental password/API-key writes get stopped, and 15 fast local tools help your AI find and fix code without burning extra tokens.
+2. **It adds local checks:** Destructive terminal commands are blocked or ask for confirmation, hardcoded password and API-key writes are blocked, and 15 local tools help the agent find and edit code without using extra model tokens.
 3. **You stay in complete control:** Every check has an instant off-switch, and `npx shadibrain init --uninstall` cleanly removes everything without touching your other settings.
 
 ## Prerequisites
@@ -90,7 +90,7 @@ node bin/shadibrain.js check-bash "sh -c \"rm -rf /\""
 # Interactive ask
 node bin/shadibrain.js check-bash "git reset --hard HEAD~1"
 
-# Safe allow (zero friction)
+# Safe allow (allowed without prompt)
 node bin/shadibrain.js check-bash "git push --force-with-lease origin main"
 ```
 

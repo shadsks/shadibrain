@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>shadibrain | deterministic harness, shell firewall &amp; zero-token boosters for claude code</title>
-  <meta name="description" content="shadibrain: a safety belt, secret blocker, and 15 fast zero-token local helper engines for Claude Code and AI coding assistants.">
+  <meta name="description" content="shadibrain blocks hardcoded secrets and destructive shell commands before Claude Code runs them, with 15 zero-token local code tools.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -499,9 +499,9 @@
           <div>
             <h1>shadibrain</h1>
             <p class="lead">
-              A <strong>seatbelt, secret blocker, and local cheat-sheet</strong> for your AI coding assistant.
-              Stop hoping Claude Code obeys 10,000 tokens of prose rules: enforce shell safety, block leaked
-              passwords, and run 15 zero-token local helper engines in milliseconds before a single cloud token is spent.
+              <strong>Blocks hardcoded secrets and destructive shell commands</strong> before an AI coding agent runs them.
+              Runs locally in Node.js and Python standard library code with zero runtime dependencies,
+              plus session budget auditing, prompt-cache checks, loop breaking, and 15 zero-token local code tools.
             </p>
             <div class="cta-row">
               <a class="cta-primary" href="#install">wire into claude code</a>
@@ -527,17 +527,17 @@
           </div>
           <div class="metric-cell">
             <span class="metric-label">BASH FIREWALL (104 VECTORS)</span>
-            <div class="metric-value">100% / 0.022ms</div>
-            <div class="metric-sub">350,792 cmds/s | 0 false positives</div>
+            <div class="metric-value">100% / 0.015ms</div>
+            <div class="metric-sub">104/104 exact | 0 false positives</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">15 ZERO-TOKEN BOOSTERS</span>
-            <div class="metric-value accent">0.318ms / 99.8%</div>
+            <div class="metric-value accent">0.314ms / 99.8%</div>
             <div class="metric-sub">1k-sym FTS5 | 100% RRF recall@3</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">DLP &amp; 100-TURN CACHE</span>
-            <div class="metric-value">137 MB/s | -91%</div>
+            <div class="metric-value">141.5 MB/s | -91%</div>
             <div class="metric-sub">13/13 secrets | $9.38 -&gt; $0.84</div>
           </div>
         </div>
@@ -548,36 +548,36 @@
       <div class="container">
         <h2>in plain english: what does shadibrain do?</h2>
         <p class="lead">
-          You do not need to be a systems engineer to benefit from ShadiBrain. It sits quietly on your computer
-          alongside Claude Code and fixes the four everyday habits that waste AI budget or risk breaking projects.
+          shadibrain runs locally alongside Claude Code and addresses four common failures:
+          destructive shell commands, leaked credentials, repeated failing retries, and full-repo re-reads.
         </p>
         <div class="plain-grid">
           <div class="plain-card">
-            <h3>1. stops risky commands before they run</h3>
+            <h3>1. blocks destructive commands before they run</h3>
             <p>
-              Dangerous file deletions or history-rewriting git pushes are blocked automatically. Risky-but-legitimate
-              commands pause and ask for your confirmation first.
+              Recursive root or home deletes and force-pushes are blocked before execution. Destructive commands
+              that are sometimes needed pause and ask for your confirmation first.
             </p>
           </div>
           <div class="plain-card">
-            <h3>2. keeps passwords and keys private</h3>
+            <h3>2. blocks passwords and keys from being written</h3>
             <p>
-              If an AI accidentally tries to save an API key, database password, or private token into a file or commit,
-              ShadiBrain catches and stops it locally before it ever leaves your machine.
+              When an agent tries to write an API key, database password, or private token into a file or staged commit,
+              shadibrain blocks the write locally before it reaches disk or git.
             </p>
           </div>
           <div class="plain-card">
-            <h3>3. lowers your AI token bill</h3>
+            <h3>3. reduces AI token usage</h3>
             <p>
-              Instead of paying the AI to re-read whole folders of code, 15 fast local tools search symbols, check
-              what an edit affects, format files, refactor code, and trim long sessions on your laptop for $0 in AI tokens.
+              Instead of paying the model to re-read whole folders, 15 local tools search symbols, check edit impact,
+              format files, run AST refactors, and compact long sessions on your machine at $0 in model tokens.
             </p>
           </div>
           <div class="plain-card">
-            <h3>4. safe to preview, one command to remove</h3>
+            <h3>4. previewable and reversible</h3>
             <p>
-              Every install backs up your existing settings automatically, supports a zero-touch dry-run preview,
-              and can be removed cleanly anytime with <code>npx shadibrain init --uninstall</code>.
+              Every install backs up your existing settings, supports a zero-write dry-run preview,
+              and can be removed anytime with <code>npx shadibrain init --uninstall</code>.
             </p>
           </div>
         </div>
@@ -688,26 +688,26 @@
               <tr>
                 <td class="mono">03</td>
                 <td>Bash &amp; PowerShell Firewall</td>
-                <td class="mono">104/104 exact | 0.022ms p95</td>
-                <td>350,792 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP</td>
+                <td class="mono">104/104 exact | 0.015ms p95</td>
+                <td>416,216 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP</td>
               </tr>
               <tr>
                 <td class="mono">04</td>
                 <td>DLP Secret Scanner + 1 MB Scan</td>
-                <td class="mono">13/13 caught | 136.6 MB/s</td>
-                <td>0 FP on 10 benign traps + 1 MB scan in 7.32ms (zero ReDoS)</td>
+                <td class="mono">13/13 caught | 141.5 MB/s</td>
+                <td>0 FP on 10 benign traps + 1 MB scan in 7.07ms (zero ReDoS)</td>
               </tr>
               <tr>
                 <td class="mono">05</td>
                 <td>15 Zero-Token Boosters (Core)</td>
-                <td class="mono">0.318ms 1k query | 0.48ms RRF</td>
-                <td>100% Recall@3 on 10 guides (5/5 probes); 99.8% offload; 3.11ms AST codemod; 0.035ms sandbox slop; 0.246ms hook-bridge DLP; 0.112ms evictor prune</td>
+                <td class="mono">0.314ms 1k query | 0.49ms RRF</td>
+                <td>100% Recall@3 on 10 guides (5/5 probes); 99.8% offload; 2.912ms AST codemod; 0.033ms sandbox slop; 0.222ms hook-bridge DLP; 0.156ms evictor prune</td>
               </tr>
               <tr>
                 <td class="mono">06</td>
                 <td>Live MCP Protocol &amp; Schema Tax</td>
                 <td class="mono">230 tok vs 11,200 (-97.9%)</td>
-                <td>2-tool JSON-RPC multiplexer across 13 agent-facing engines; 127.9ms live 3-call stdio round-trip</td>
+                <td>2-tool JSON-RPC multiplexer across 13 agent-facing engines; 125.1ms live 3-call stdio round-trip</td>
               </tr>
               <tr>
                 <td class="mono">07</td>
@@ -718,14 +718,14 @@
               <tr>
                 <td class="mono">08</td>
                 <td>Atomic Ledger &amp; Lockfile Stress</td>
-                <td class="mono">50 writes / 53.0ms (943/s)</td>
+                <td class="mono">50 writes / 51.6ms (969/s)</td>
                 <td>0 corrupted writes, 0 leaked credentials, bounded 1,497/1,500 cap</td>
               </tr>
               <tr>
                 <td class="mono">09</td>
                 <td>Core Harness &amp; AST Code Graph</td>
-                <td class="mono">886 nodes / 15.79ms incr</td>
-                <td>Local JS/TS/Py AST graph (47.12ms full, 2.984ms BFS); refine cycle 48.07ms; pm-manual 0.0033ms/op</td>
+                <td class="mono">907 nodes / 15.26ms incr</td>
+                <td>Local JS/TS/Py AST graph (47.69ms full, 5.656ms BFS); refine cycle 17.01ms; pm-manual 0.0027ms/op</td>
               </tr>
               <tr>
                 <td class="mono">10</td>
