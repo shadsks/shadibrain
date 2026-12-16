@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   verify:
@@ -42,4 +43,4 @@ jobs:
         run: node bin/shadibrain.js init --profile standard --session-capture --dry-run --yes
 
       - name: Smoke-test precommit install, check, and uninstall on isolated repo
-        run: node -e "const fs=require('fs'),os=require('os'),path=require('path'),{spawnSync}=require('child_process');const d=fs.mkdtempSync(path.join(os.tmpdir(),'sb-ci-pc-'));const cfg=path.join(d,'empty.gitconfig');fs.writeFileSync(cfg,'');const env={...process.env,GIT_CONFIG_GLOBAL:cfg,GIT_CONFIG_NOSYSTEM:'1'};const r=(c,a)=>{const x=spawnSync(c,a,{cwd:d,env,encoding:'utf8'});if(x.status!==0)throw new Error(c+' '+a.join(' ')+' failed: '+x.stderr);};r('git',['init','-q','--template=']);const cli=path.resolve('bin/shadibrain.js');r(process.execPath,[cli,'precommit','install',d,'--cmd','true']);r(process.execPath,[cli,'precommit','check',d]);r(process.execPath,[cli,'precommit','uninstall',d]);fs.rmSync(d,{recursive:true,force:true});console.log('precommit CI smoke OK');"
+        run: node scripts/ci-precommit-smoke.js
