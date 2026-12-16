@@ -63,7 +63,7 @@ SUPPRESS_RE = re.compile(r"(?:@ts-ignore|@ts-nocheck|#\s*type:\s*ignore|#\s*noqa
 STUB_RE = re.compile(r"\b(?:NotImplementedError|TODO\b|FIXME\b|XXX\b)|not\s+implemented", re.IGNORECASE)
 ASSERT_RE = re.compile(r"\b(?:assert\w*|expect\s*\(|assertEqual|assertTrue|assertFalse|assertRaises)\b")
 EMPTY_CATCH_RE = re.compile(r"catch\s*(?:\([^)]*\))?\s*\{\s*\}")
-PY_SWALLOW_RE = re.compile(r"except(?:\s+[A-Za-z0-9_.,\s()]+)?:\s*(?:pass|\.\.\.)\s*$")
+PY_SWALLOW_RE = re.compile(r"except(?:\s+[A-Za-z0-9_.,\s()]+)?:\s*(?:pass|\.\.\.)(?:\s*#.*)?\s*$")
 PY_EXCEPT_HEAD_RE = re.compile(r"^except(?:\s+.*)?:\s*$")
 
 # ---------------------------------------------------------------- Taint Patterns
@@ -94,7 +94,7 @@ JS_TAINT_SOURCE_RE = re.compile(
     r"\b(?:req\.(?:query|body|params|headers)|location\.(?:search|hash)|process\.argv|window\.location)\b"
 )
 JS_TAINT_SINK_RE = re.compile(
-    r"\b(?:eval\s*\(|new\s+Function\s*\(|exec(?:Sync)?\s*\(|innerHTML\s*=|dangerouslySetInnerHTML)\b"
+    r"\b(?:eval\s*\(|new\s+Function\s*\(|exec(?:Sync)?\s*\(|innerHTML\s*=|dangerouslySetInnerHTML\b)"
 )
 
 
