@@ -30,6 +30,8 @@ STOPWORDS = {
     "was", "were", "but", "they", "them", "then", "than", "also", "just",
 }
 VECTOR_DIM = 128
+# Only a non-positive cosine is treated as no vector signal. A small positive cosine (long docs) still earns a rank.
+MIN_COSINE = 0.0
 
 
 def memory_db_path() -> Path:
@@ -144,7 +146,7 @@ def query_memory(q: str, con: sqlite3.Connection, limit: int = 8) -> list[dict[s
         meta[p] = (src, title, mtime, snippet)
         cos_scores.append((p, cosine(qvec, json.loads(vec_s))))
     cos_scores.sort(key=lambda x: -x[1])
-    vec_ranks = {p: i + 1 for i, (p, sc) in enumerate(cos_scores[:40]) if sc > 0.05}
+    vec_ranks = {p: i + 1 for i, (p, sc) in enumerate(cos_scores[:40]) if sc > MIN_COSINE}
 
     now = time.time()
     rrf_k = 60.0

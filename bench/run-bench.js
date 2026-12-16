@@ -667,11 +667,11 @@ cdiff = sb_contract_oracle.diff_contracts(old_c, new_c)
 out["contractDiffCoreMs"] = round((time.perf_counter() - t0) * 1000, 3)
 out["contractBreakingCaught"] = len(cdiff["breaking"])
 
-# Hybrid memory Recall@3 benchmark on real shadibrain docs/guides
+# Hybrid memory Recall@3 benchmark on frozen copy of docs/guides (bench/recall-docs)
 with tempfile.TemporaryDirectory() as td:
     mcon = sb_hybrid_memory.open_db(Path(td) / "mem.sqlite")
     t0 = time.perf_counter()
-    midx = sb_hybrid_memory.index_dirs([("guides", repo / "docs" / "guides")], mcon)
+    midx = sb_hybrid_memory.index_dirs([("guides", repo / "bench" / "recall-docs")], mcon)
     out["memoryIndexMs"] = round((time.perf_counter() - t0) * 1000, 2)
     probes = [
         ("ANSI-C shell lexer destructive ask families", "BASH_GUARD"),

@@ -101,6 +101,27 @@ class TestShadibrainBoosters(unittest.TestCase):
         finally:
             con.close()
 
+    def test_hybrid_memory_keeps_low_cosine_bm25_hit_in_top3(self) -> None:
+        notes = self.tmp_path / "long-notes"
+        notes.mkdir()
+        query = "sqlite fts5 blast radius contract oracle"
+        filler = " ".join(f"unrelated{n} gardening{n} pottery{n}" for n in range(20))
+        (notes / "target.md").write_text(f"# Big Guide\n{query}\n{filler}\n", encoding="utf-8")
+        for n in range(4):
+            (notes / f"short-{n}.md").write_text(f"# Short {n}\nsqlite blast radius note {n}\n", encoding="utf-8")
+
+        con = sb_hybrid_memory.open_db()
+        try:
+            sb_hybrid_memory.index_dirs([("long", notes)], con)
+            qvec = sb_hybrid_memory.embed_text(query)
+            row = con.execute("SELECT vec FROM docs WHERE path LIKE '%target.md'").fetchone()
+            cos = sb_hybrid_memory.cosine(qvec, json.loads(row[0]))
+            self.assertTrue(0.0 < cos < 0.05, cos)
+            hits = sb_hybrid_memory.query_memory(query, con, limit=3)
+            self.assertTrue(any(h["path"].endswith("target.md") for h in hits), [h["path"] for h in hits])
+        finally:
+            con.close()
+
     def test_loop_breaker_warn_block_and_reset(self) -> None:
         sid = "unit-session"
         err = "AssertionError: expected 200 at line 42 (0x7ffee123)"

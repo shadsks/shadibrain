@@ -8,7 +8,7 @@ New to AI engineering benchmarks? Here is what the main terms on this page mean 
 - **Zero-Token:** Work handled locally by your own computer's CPU instead of paying a cloud AI model to do it.
 - **Prompt-Cache Savings:** AI providers give a ~90% discount when the start of your conversation stays identical from turn to turn. ShadiBrain prevents hidden changes from accidentally cancelling that discount.
 - **p95 Latency (`0.022 ms`):** 95 out of 100 checks finish in 0.022 milliseconds (over 4,000 times faster than the blink of an eye).
-- **Recall@3 (`80%`):** When searching your docs, the right answer showed up in the top 3 results for 4 of 5 test questions. The miss: the boosters guide still ranks first by keyword match, but it grew long enough that its meaning-match score fell below the cutoff, so documents that match both ways rank above it.
+- **Recall@3 (`100%`):** When searching your docs, the right answer showed up in the top 3 results for 5 of 5 test questions. The test uses a frozen copy of the guides in `bench/recall-docs/`, so later guide edits do not change this number.
 - **DLP (Data Loss Prevention):** Automatic scanning that stops passwords, API keys, and private tokens from accidentally leaking into code.
 
 ---
@@ -106,7 +106,7 @@ Measures BOTH pure in-process algorithm latency (what persistent MCP/library cal
 | `autofixDetect` (5-Language Detect) | **`0.170 ms`** | - | Auto-detects `ruff`, `eslint`, `biome`, `gofmt`, `rustfmt` | **0** |
 | `hookBridgeDlp` (Pre-Bash Guard) | **`0.246 ms`** | - | Denied a fake AWS key; the stage runs under its timeout guard | **0** |
 | `symbolQuery` (SQLite FTS5) | **`0.318 ms`** | `77.9 ms` | **1,000 symbols** across 100 files indexed in `99.77 ms` | **0** |
-| `hybridMemory` (BM25 + 128d RRF) | **`0.48 ms` avg** | - | **80% Recall@3** (4 of 5 probes) across all 10 real `docs/guides/` files | **0** |
+| `hybridMemory` (BM25 + 128d RRF) | **`0.48 ms` avg** | - | **100% Recall@3** (5 of 5 probes) across a frozen copy of the 10 `docs/guides/` files in `bench/recall-docs/` | **0** |
 | `codemodRename` (AST Symbol Rename) | **`3.110 ms`** | - | Token-safe Python/JS rename + syntax check + atomic rollback | **0** |
 | `loopBreaker` (Circuit Breaker) | **`3.778 ms`** | `69.5 ms` | Warned @ 3x, blocked @ 4x identical failures | **0** |
 | `contextPack` (`<=1,200` cap) | **`24.33 ms`** | `88.8 ms` | **99.8% token offload** (`103,147` -> `211` est. tok) | **0** |
