@@ -392,7 +392,7 @@ def bisect_hunks(cwd: Path, test_cmd: str, diff_text: str | None = None) -> dict
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="ShadiBrain Zero-Token Shadow Sandbox, Anti-Slop & Auto-Bisect")
-    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub = ap.add_subparsers(dest="subcmd", required=True)
 
     p_slop = sub.add_parser("slop", help="Run zero-token anti-slop scan on git diff")
     p_slop.add_argument("--cwd", default=".")
@@ -407,13 +407,13 @@ def main(argv: list[str] | None = None) -> int:
 
     p_bi = sub.add_parser("bisect", help="Binary-search dirty diff hunks to isolate failing change")
     p_bi.add_argument("--cwd", default=".")
-    p_bi.add_argument("--cmd", required=True, help="Test command that passes on HEAD and fails on dirty tree")
+    p_bi.add_argument("--cmd", dest="test_cmd", required=True, help="Test command that passes on HEAD and fails on dirty tree")
     p_bi.add_argument("--json", action="store_true")
 
     args = ap.parse_args(argv)
     cwd = Path(args.cwd).resolve()
 
-    if args.cmd == "slop":
+    if args.subcmd == "slop":
         raw = Path(args.diff_file).read_text(encoding="utf-8", errors="replace") if args.diff_file else _get_git_diff(cwd)
         res = scan_diff_slop(raw)
         if args.json:
@@ -424,7 +424,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  [{f['severity']}] {f['file']}:{f['line']} {f['rule']}: {f['detail']}")
         return 0 if res["verdict"] == "pass" else 1
 
-    if args.cmd == "preflight":
+    if args.subcmd == "preflight":
         res = run_preflight(cwd, run_tests=not args.no_tests, isolated=args.isolated)
         if args.json:
             print(json.dumps(res, indent=2))
@@ -438,8 +438,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  tests ({res['tests']['cmd']}): {'PASS' if res['tests']['ok'] else 'FAIL'}")
         return 0 if res["verdict"] == "pass" else 1
 
-    if args.cmd == "bisect":
-        res = bisect_hunks(cwd, args.cmd)
+    if args.subcmd == "bisect":
+        res = bisect_hunks(cwd, args.test_cmd)
         if args.json:
             print(json.dumps(res, indent=2))
         else:
