@@ -16,6 +16,15 @@ Protocol:
   stdout  Claude Code hook JSON, or nothing when the result is a silent allow.
   exit    always 0 (the decision lives in the JSON, never in the exit code).
 
+Guard policy (per stage):
+  Every stage runs under a timeout. Child processes a stage starts (git, formatters)
+  run in their own process group and the whole tree is killed when either the child
+  or the stage times out. A stage that crashes or times out then follows its policy:
+  fail-closed stages deny the action, fail-open stages allow it silently.
+  SHADIBRAIN_HOOK_FAIL_CLOSED  comma list of fail-closed stages (default: pre-edit,pre-bash;
+                               set it to an empty string to fail open everywhere)
+  SHADIBRAIN_HOOK_TIMEOUT      seconds, overrides every per-stage timeout (max 60)
+
 Kill switch: SHADIBRAIN_BOOSTERS=0 disables every stage in under 1 ms.
 """
 
@@ -24,8 +33,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TextIO
@@ -50,6 +61,23 @@ CLAUDE_EVENT = {
     "post-bash": "PostToolUse",
     "stop": "Stop",
 }
+
+STAGE_TIMEOUT_S = {
+    "pre-edit": 3.0,
+    "pre-bash": 3.0,
+    "post-edit": 8.0,
+    "post-bash": 4.0,
+    "stop": 8.0,
+}
+MAX_STAGE_TIMEOUT_S = 60.0
+DEFAULT_FAIL_CLOSED = "pre-edit,pre-bash"
+CHILD_REAP_TIMEOUT_S = 2.0
+GIT_DIFF_TIMEOUT_S = 4.0
+AUTOFIX_TIMEOUT_S = 3.5
+
+# Live child processes -> ident of the stage thread that started them.
+_CHILDREN: dict[subprocess.Popen[str], int] = {}
+_CHILDREN_LOCK = threading.Lock()
 
 HookResult = dict[str, Any]
 StageHandler = Callable[[dict[str, Any]], HookResult]
@@ -81,7 +109,8 @@ def parse_payload(raw: str | bytes | None) -> dict[str, Any]:
         return {}
     try:
         obj = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
+        # RecursionError: deeply nested input such as "[[[[...". Untrusted stdin must never crash the hook.
         return {}
     return obj if isinstance(obj, dict) else {}
 
@@ -183,7 +212,7 @@ def handle_post_edit(payload: dict[str, Any]) -> HookResult:
         if fp.is_file():
             import sb_autofix as autofix
 
-            res = autofix.autofix_file(fp, timeout=3.5)
+            res = autofix.autofix_file(fp, timeout=AUTOFIX_TIMEOUT_S, runner=run_child)
             if res.get("fixed"):
                 notes.append(f"[ShadiBrain Autofix] auto-formatted {fp.name} with {res.get('tool')}")
             elif res.get("errors"):
@@ -213,15 +242,7 @@ def handle_post_bash(payload: dict[str, Any]) -> HookResult:
 def _git_diff_head(cwd: Path) -> str:
     if not (cwd / ".git").exists():
         return ""
-    r = subprocess.run(
-        ["git", "diff", "HEAD"],
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        timeout=4.0,
-        errors="replace",
-        check=False,
-    )
+    r = run_child(["git", "diff", "HEAD"], cwd=str(cwd), timeout=GIT_DIFF_TIMEOUT_S)
     return r.stdout if r.returncode == 0 else ""
 
 
@@ -263,17 +284,139 @@ def stage_for_tool(phase: str, tool_name: str) -> str | None:
     return None
 
 
-def run_stage(stage: str, payload: dict[str, Any]) -> HookResult:
-    """Run one stage and never raise: any internal failure degrades to a silent allow."""
+# ---------------------------------------------------------------- Timeout guard + policy
+
+
+def _taskkill() -> str:
+    root = os.environ.get("SystemRoot", "").strip()
+    exe = Path(root) / "System32" / "taskkill.exe" if root else None
+    return str(exe) if exe and exe.is_file() else "taskkill"
+
+
+def kill_tree(proc: subprocess.Popen[str]) -> None:
+    """Kill a child and every process it started (POSIX process group, Windows taskkill /T)."""
+    try:
+        if os.name == "nt":
+            subprocess.run(
+                [_taskkill(), "/F", "/T", "/PID", str(proc.pid)],
+                capture_output=True,
+                timeout=CHILD_REAP_TIMEOUT_S,
+                check=False,
+            )
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"shadibrain hook-bridge: tree kill of pid {proc.pid} failed ({exc}); killing the child only", file=sys.stderr)
+    try:
+        proc.kill()
+    except OSError:
+        pass  # already exited
+
+
+def _reap(proc: subprocess.Popen[str]) -> None:
+    try:
+        proc.communicate(timeout=CHILD_REAP_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        # A detached grandchild still holds the pipe; the caller raises its own timeout anyway.
+        print(f"shadibrain hook-bridge: pid {proc.pid} did not release its pipes after kill", file=sys.stderr)
+
+
+def run_child(cmd: list[str], cwd: str | None = None, timeout: float = GIT_DIFF_TIMEOUT_S, **_compat: Any) -> subprocess.CompletedProcess[str]:
+    """subprocess.run stand-in whose timeout kills the whole process tree.
+
+    Extra keyword arguments (capture_output, text, check) are accepted for call
+    compatibility with subprocess.run: output is always captured as UTF-8 text.
+    """
+    group = {"start_new_session": True} if os.name != "nt" else {}
+    proc = subprocess.Popen(
+        cmd,
+        cwd=cwd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        **group,
+    )
+    with _CHILDREN_LOCK:
+        _CHILDREN[proc] = threading.get_ident()
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        kill_tree(proc)
+        _reap(proc)
+        raise
+    finally:
+        with _CHILDREN_LOCK:
+            _CHILDREN.pop(proc, None)
+    return subprocess.CompletedProcess(cmd, proc.returncode, out, err)
+
+
+def kill_children(owner: int) -> int:
+    """Kill every live child started by the stage thread `owner`. Returns how many were killed."""
+    with _CHILDREN_LOCK:
+        procs = [p for p, tid in _CHILDREN.items() if tid == owner]
+    for proc in procs:
+        kill_tree(proc)
+    return len(procs)
+
+
+def fail_closed_stages() -> frozenset[str]:
+    raw = os.environ.get("SHADIBRAIN_HOOK_FAIL_CLOSED", DEFAULT_FAIL_CLOSED)
+    return frozenset(s.strip() for s in raw.split(",") if s.strip() in STAGES)
+
+
+def stage_timeout(stage: str) -> float:
+    default = STAGE_TIMEOUT_S.get(stage, 5.0)
+    raw = os.environ.get("SHADIBRAIN_HOOK_TIMEOUT", "").strip()
+    try:
+        val = float(raw) if raw else default
+    except ValueError:
+        return default
+    return min(val, MAX_STAGE_TIMEOUT_S) if val > 0 else default  # NaN and <= 0 fall back
+
+
+def stage_failure(stage: str, error: str) -> HookResult:
+    """Apply the stage policy after a crash or timeout."""
+    if stage in fail_closed_stages():
+        res = deny(
+            f"[ShadiBrain Guard] {stage} check could not finish ({error}), so the action is blocked (fail-closed). "
+            "Retry, or remove the stage from SHADIBRAIN_HOOK_FAIL_CLOSED to fail open."
+        )
+    else:
+        res = allow()
+    res["error"] = error
+    return res
+
+
+def run_stage(stage: str, payload: dict[str, Any], timeout: float | None = None) -> HookResult:
+    """Run one stage under its timeout. Never raises: a crash or timeout follows the stage policy."""
     handler = HANDLERS.get(stage)
     if handler is None:
         return allow()
-    try:
-        return handler(payload)
-    except Exception as exc:  # noqa: BLE001 - hooks must never crash the host agent
-        res = allow()
-        res["error"] = f"{type(exc).__name__}: {exc}"
-        return res
+    limit = stage_timeout(stage) if timeout is None else timeout
+    box: dict[str, Any] = {}
+
+    def target() -> None:
+        try:
+            box["result"] = handler(payload)
+        except Exception as exc:  # noqa: BLE001 - hooks must never crash the host agent
+            box["error"] = f"{type(exc).__name__}: {exc}"
+
+    worker = threading.Thread(target=target, name=f"shadibrain-{stage}", daemon=True)
+    worker.start()
+    worker.join(limit)
+    if worker.is_alive():
+        # ponytail: Python cannot stop a thread. Its children die here; the thread itself ends
+        # with the hook process (daemon). A long-lived in-process caller keeps the stray thread.
+        if worker.ident is not None:
+            kill_children(worker.ident)
+        return stage_failure(stage, f"timed out after {limit:g}s")
+    if "error" in box:
+        return stage_failure(stage, str(box["error"]))
+    result = box.get("result")
+    return result if isinstance(result, dict) else allow()
 
 
 def render_claude(stage: str, result: HookResult) -> dict[str, Any] | None:

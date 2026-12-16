@@ -16,6 +16,12 @@ post-edit, post-bash, stop) and handled by sb_hook_bridge.run_stage, so the
 security and loop-breaking logic lives in exactly one place. The output is then
 rendered back in the host's own schema. Unknown hosts or events print `{}`.
 
+Every stage runs under the bridge's timeout guard and per-stage policy
+(SHADIBRAIN_HOOK_TIMEOUT, SHADIBRAIN_HOOK_FAIL_CLOSED; see sb_hook_bridge).
+A stage that crashes or times out is reported on stderr. A fail-closed stage
+denies in the host's schema; a fail-open stage allows. A crash in the host
+adapter itself (outside any stage) fails open and prints `{}`.
+
 Kill switch: SHADIBRAIN_BOOSTERS=0.
 """
 
@@ -121,11 +127,19 @@ def drain_notes(conv_id: str) -> str:
 # ---------------------------------------------------------------- Shared helpers
 
 
+def _stage(stage: str, payload: dict[str, Any]) -> bridge.HookResult:
+    """Run one guarded bridge stage and report a crash or timeout on stderr."""
+    result = bridge.run_stage(stage, payload)
+    if result.get("error"):
+        print(f"shadibrain universal-hooks: {stage} degraded ({result['error']})", file=sys.stderr)
+    return result
+
+
 def _run_tool_stage(phase: str, payload: dict[str, Any]) -> tuple[str | None, bridge.HookResult]:
     stage = bridge.stage_for_tool(phase, str(payload.get("tool_name") or ""))
     if stage is None:
         return None, bridge.allow()
-    return stage, bridge.run_stage(stage, payload)
+    return stage, _stage(stage, payload)
 
 
 def _reason(result: bridge.HookResult) -> str:
@@ -150,7 +164,7 @@ def run_claude(event: str, raw: HostPayload) -> HostOutput:
             return {}
         return bridge.render_claude(stage, result) or {}
     if event == "stop":
-        return bridge.render_claude("stop", bridge.run_stage("stop", payload)) or {}
+        return bridge.render_claude("stop", _stage("stop", payload)) or {}
     return {}
 
 
@@ -199,7 +213,7 @@ def run_antigravity(event: str, raw: HostPayload) -> HostOutput:
     if event == "stop":
         if raw.get("terminationReason") not in (None, "", "NO_TOOL_CALL"):
             return {}
-        result = bridge.run_stage("stop", payload)
+        result = _stage("stop", payload)
         if result.get("decision") == "block":
             return {"decision": "continue", "reason": _reason(result)}
         return {}
@@ -217,6 +231,8 @@ def _cursor_base(raw: HostPayload) -> tuple[str, str]:
 
 def _cursor_permission(result: bridge.HookResult, user_msg: str) -> HostOutput:
     if result.get("decision") in ("deny", "block"):
+        if result.get("error"):
+            user_msg = "ShadiBrain guard could not finish its check and failed closed"
         return {"permission": "deny", "user_message": user_msg, "agent_message": _reason(result)}
     ctx = str(result.get("context") or "").strip()
     return {"permission": "allow", "agent_message": ctx} if ctx else {"permission": "allow"}
@@ -229,7 +245,7 @@ def run_cursor(event: str, raw: HostPayload) -> HostOutput:
     if event == "before-shell":
         cmd = str(raw.get("command") or tool_input.get("command") or "")
         payload = canonical_payload(session_id, cwd, "Bash", {"command": cmd})
-        return _cursor_permission(bridge.run_stage("pre-bash", payload), "ShadiBrain blocked a secret in a shell command")
+        return _cursor_permission(_stage("pre-bash", payload), "ShadiBrain blocked a secret in a shell command")
 
     if event == "pre-tool":
         payload = canonical_payload(session_id, cwd, str(raw.get("tool_name") or ""), tool_input)
@@ -241,19 +257,19 @@ def run_cursor(event: str, raw: HostPayload) -> HostOutput:
     if event == "after-edit":
         fp = str(raw.get("file_path") or tool_input.get("file_path") or "")
         payload = canonical_payload(session_id, cwd, "Edit", {"file_path": fp})
-        ctx = str(bridge.run_stage("post-edit", payload).get("context") or "").strip()
+        ctx = str(_stage("post-edit", payload).get("context") or "").strip()
         return {"additional_context": ctx} if ctx else {}
 
     if event == "after-shell":
         out_txt = str(raw.get("output") or raw.get("stderr") or raw.get("tool_response") or "")
         payload = canonical_payload(session_id, cwd, "Bash", {"command": str(raw.get("command") or "")}, out_txt)
-        ctx = str(bridge.run_stage("post-bash", payload).get("context") or "").strip()
+        ctx = str(_stage("post-bash", payload).get("context") or "").strip()
         return {"additional_context": ctx} if ctx else {}
 
     if event == "stop":
         if raw.get("loop_count"):
             return {}
-        result = bridge.run_stage("stop", canonical_payload(session_id, cwd))
+        result = _stage("stop", canonical_payload(session_id, cwd))
         return {"followup_message": _reason(result)[:500]} if result.get("decision") == "block" else {}
 
     return {}
@@ -274,7 +290,7 @@ def run_generic(event: str, raw: HostPayload) -> HostOutput:
         stage, result = _run_tool_stage("pre" if event == "pre-tool" else "post", payload)
         return {"stage": stage, **result} if stage else {}
     if event == "stop":
-        return {"stage": "stop", **bridge.run_stage("stop", payload)}
+        return {"stage": "stop", **_stage("stop", payload)}
     return {}
 
 
