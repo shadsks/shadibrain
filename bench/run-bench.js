@@ -9,8 +9,8 @@
 //   3. Bash/PowerShell Firewall Stress Matrix (104 categorized vectors across 7 classes + cmds/sec throughput)
 //   4. DLP Secret Firewall & 1 MB Throughput Benchmark (13 credential families + 10 benign traps + MB/s)
 //   5. Zero-Token Boosters (15 engines): In-Process Core + CLI Subprocess + 1,000-Symbol Scale & Recall@3
-//   6. Live MCP JSON-RPC 2.0 Protocol & Schema Tax Comparison (2-tool compact schema vs 48-tool stack)
-//   7. Blind Behavioral Rule-Adherence Statistical Grader (12 cases, exact two-sided sign test)
+//   6. Live MCP JSON-RPC 2.0 Protocol & Schema Footprint (2-tool compact schema)
+//   7. Rule-Checker Fixture Self-Test (12 hand-written good/bad fixture pairs)
 //   8. Cross-Session Atomic Ledger & Lockfile Stress Test (50 locked writes, 0 corruption, 0 secret leaks)
 //   9. Core Harness Modules & Local AST Code Graph (graphify-local, refine, pm-manual, suggest, statusline, precommit)
 //
@@ -36,6 +36,7 @@ const suggest = require("../src/core/suggest");
 const { formatStatusline } = require("../src/core/statusline");
 const precommit = require("../src/precommit/install");
 const { gradeDir } = require("./grade");
+const { PRICES } = require("./cost-estimate");
 
 const REPO_ROOT = path.resolve(__dirname, "..");
 
@@ -242,23 +243,25 @@ function benchPromptCache(budgetTrack) {
 		allStable = false;
 	}
 
-	// Standard Sonnet-class pricing ($3.00/MTok uncached, $3.75/MTok cache-write, $0.30/MTok cache-read)
-	// Simulate a 100-turn coding session carrying 25,000 prefix tokens (system + repo context + tool schemas)
+	// Uses the same Claude Sonnet 5.5 list prices as bench/cost-estimate.js
+	// ($2.50/MTok 5-minute cache write, $0.10/MTok cache hit).
+	// Modeled 100-turn coding session carrying 25,000 prefix tokens (system + repo context + tool schemas).
+	const sonnet = PRICES["claude-sonnet-5-5"];
 	const prefixTokens = 25000;
 	const turns = 100;
 	const bustedCostUsd = Number(
-		(((prefixTokens * turns) / 1e6) * 3.75).toFixed(2),
+		(((prefixTokens * turns) / 1e6) * sonnet.cacheWrite).toFixed(2),
 	);
 	const stableCostUsd = Number(
 		(
-			(prefixTokens / 1e6) * 3.75 +
-			((prefixTokens * (turns - 1)) / 1e6) * 0.3
+			(prefixTokens / 1e6) * sonnet.cacheWrite +
+			((prefixTokens * (turns - 1)) / 1e6) * sonnet.cacheRead
 		).toFixed(2),
 	);
 	const savingsPct = Number(
 		(((bustedCostUsd - stableCostUsd) / bustedCostUsd) * 100).toFixed(1),
 	);
-	// Also include savings from context budget cut + discovery offload + loop breaker over 100 turns
+	// Modeled from constants (not measured): illustrative 100-turn token comparison
 	const unoptSessionTokens =
 		(budgetTrack.profiles.unoptimizedBaseline.estTokens + 11200) * 100 +
 		36068 * 6 +
@@ -563,7 +566,7 @@ function benchDlp() {
 	}
 	const dt = Number((performance.now() - t0).toFixed(3));
 
-	// 1 MB ReDoS-free throughput scan
+	// 1 MB linear-time throughput scan
 	const line =
 		'export function handleRequest(req, res) { const id = req.headers["x-request-id"]; return res.status(200).json({ ok: true, id }); }\n';
 	const payload1Mb = line.repeat(Math.ceil((1024 * 1024) / line.length));
@@ -1092,9 +1095,9 @@ function generateTelemetryStripSvg(results) {
 
 	const cells = [
 		{
-			kicker: "SESSION & MCP CONTEXT",
-			big: `-${cb.cutStandardPct}% / -${mcp.schemaCutPct}%`,
-			sub: `${cb.profiles.shadibrainStandard.estTokens} tok sess | ${mcp.shadibrainSchemaTokens} tok mcp`,
+			kicker: "SHADIBRAIN FOOTPRINT",
+			big: `${cb.profiles.shadibrainStandard.estTokens} / ${mcp.shadibrainSchemaTokens} tok`,
+			sub: `std footprint | 2-tool MCP`,
 			color: "#495D3E",
 		},
 		{
@@ -1110,7 +1113,7 @@ function generateTelemetryStripSvg(results) {
 			color: "#9E4F46",
 		},
 		{
-			kicker: "100-TURN CACHE SAVED",
+			kicker: "CACHE-STABLE 100 TURNS",
 			big: `-${pc.sim100Turns.cacheSavingsPct}% cost`,
 			sub: `$${pc.sim100Turns.bustedCacheUsd.toFixed(2)} -> $${pc.sim100Turns.stableCacheUsd.toFixed(2)} | stable`,
 			color: "#495D3E",
@@ -1161,34 +1164,34 @@ function generateSavingsSvg(results) {
 	const mcp = results.tracks.mcpProtocol;
 	const rows = [
 		{
-			label: "Typical 48-Tool MCP Stack (Schema Overhead Alone)",
-			tokens: mcp.typicalMultiServerTokens,
-			tag: "unoptimized mcp",
-			color: "#7A6B63",
-		},
-		{
-			label: "Unoptimized Multi-Plugin Baseline (CLAUDE.md + Rules)",
+			label: "Example Unoptimized Config Fixture (CLAUDE.md + Rules)",
 			tokens: p.unoptimizedBaseline.estTokens,
-			tag: "baseline",
+			tag: "example fixture",
 			color: "#96877D",
 		},
 		{
 			label: "shadibrain full (Guards + Boosters + Bounded Ledger)",
 			tokens: p.shadibrainFull.estTokens,
-			tag: `-${results.tracks.contextBudget.cutFullPct}% vs base`,
+			tag: "full footprint",
 			color: "#9E4F46",
 		},
 		{
 			label: "shadibrain standard (Guards + Boosters + 2-Tool MCP)",
 			tokens: p.shadibrainStandard.estTokens,
-			tag: `-${results.tracks.contextBudget.cutStandardPct}% vs base`,
+			tag: "std footprint",
 			color: "#495D3E",
 		},
 		{
 			label: "shadibrain minimal (Firewall + DLP + Budget Auditor)",
 			tokens: p.shadibrainMinimal.estTokens,
-			tag: `-${results.tracks.contextBudget.cutMinimalPct}% vs base`,
+			tag: "min footprint",
 			color: "#1A1716",
+		},
+		{
+			label: "shadibrain 2-Tool MCP Schema Overhead Alone",
+			tokens: mcp.shadibrainSchemaTokens,
+			tag: "2 tools added",
+			color: "#7A6B63",
 		},
 	];
 	const maxTok = Math.max(...rows.map((r) => r.tokens), 1);
@@ -1198,7 +1201,7 @@ function generateSavingsSvg(results) {
 		.map((r, i) => {
 			const y = 104 + i * 56;
 			const w = Math.max(12, Math.round((r.tokens / maxTok) * barMaxW));
-			const tagColor = i < 2 ? "#5C514B" : "#495D3E";
+			const tagColor = i === 0 || i === 4 ? "#5C514B" : "#495D3E";
 			return [
 				`<text x="36" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="14" font-weight="600" fill="#1A1716">${escXml(r.label)}</text>`,
 				`<rect x="36" y="${y + 10}" width="${barMaxW}" height="18" rx="2" fill="#E2D6CC"/>`,
@@ -1209,7 +1212,7 @@ function generateSavingsSvg(results) {
 		})
 		.join("\n  ");
 
-	const foot = `Context cut: -${results.tracks.contextBudget.cutStandardPct}% standard | MCP schema: ${mcp.shadibrainSchemaTokens} tok (-${mcp.schemaCutPct}%) | Discovery offload: ${results.tracks.boosters.discoveryOffloadPct}%`;
+	const foot = `Example fixture: ${p.unoptimizedBaseline.estTokens.toLocaleString()} tok vs shadibrain standard ${p.shadibrainStandard.estTokens} tok | MCP schema: ${mcp.shadibrainSchemaTokens} tok (2 tools) | Discovery offload: ${results.tracks.boosters.discoveryOffloadPct}%`;
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 422" width="860" height="422" role="img" aria-label="shadibrain session and mcp token budget comparison">
   <rect width="860" height="422" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
   <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
@@ -1392,13 +1395,13 @@ function generateEconomicsSvg(results) {
 	const rows = [
 		{
 			label:
-				"Unoptimized 100-Turn Session (Bloat + 48 MCP Tools + Blind Reads + Retries)",
+				"Modeled 100-Turn Baseline (Constants: Bloat + Blind Reads + Retries)",
 			val: sim.unoptimizedSessionTokens,
 			color: "#9E4F46",
 		},
 		{
 			label:
-				"shadibrain 100-Turn Session (Standard + 2-Tool MCP + Boosters + Loop Breaker)",
+				"Modeled 100-Turn With shadibrain (Constants: Trimmed Config + Boosters)",
 			val: sim.shadibrainSessionTokens,
 			color: "#495D3E",
 		},
@@ -1410,7 +1413,8 @@ function generateEconomicsSvg(results) {
 		.map((r, i) => {
 			const y = 104 + i * 58;
 			const w = Math.max(14, Math.round((r.val / maxV) * barMaxW));
-			const note = i === 0 ? "baseline" : `-${sim.totalSessionTokenCutPct}%`;
+			const note =
+				i === 0 ? "modeled" : `-${sim.totalSessionTokenCutPct}% modeled`;
 			return [
 				`<text x="36" y="${y}" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">${escXml(r.label)}</text>`,
 				`<rect x="36" y="${y + 10}" width="${barMaxW}" height="18" rx="2" fill="#E2D6CC"/>`,
@@ -1450,12 +1454,12 @@ function generateEconomicsSvg(results) {
 		})
 		.join("\n  ");
 
-	const foot = `Cache determinism verified: ${results.tracks.promptCache.allStable ? "PASS (byte-identical)" : "FAIL"} | Blind behavioral sign test: ${results.tracks.behavioral.goodWins}/${results.tracks.behavioral.cases} wins (p=${results.tracks.behavioral.pValue})`;
+	const foot = `Cache determinism verified: ${results.tracks.promptCache.allStable ? "PASS (byte-identical)" : "FAIL"} | Rule-checker fixture self-test: ${results.tracks.behavioral.goodWins}/${results.tracks.behavioral.cases} pairs`;
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 408" width="860" height="408" role="img" aria-label="shadibrain 100-turn session token and prompt-cache economics">
   <rect width="860" height="408" rx="6" fill="#EDE4DC" stroke="#1A1716" stroke-width="1.5"/>
   <rect x="0" y="0" width="860" height="4" fill="#1A1716"/>
   <text x="36" y="42" font-family="'Newsreader', Georgia, serif" font-size="24" font-weight="700" fill="#1A1716">04. 100-turn session &amp; prompt-cache economics</text>
-  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">Combined token offload + prompt-cache prefix protection (25k prefix, Sonnet-tier API rates)</text>
+  <text x="36" y="64" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" fill="#5C514B">Modeled token constants + 25k-prefix prompt-cache math (Sonnet 5.5 rates: $2.50 write / $0.10 hit)</text>
   <line x1="36" y1="78" x2="824" y2="78" stroke="#C7B8AC" stroke-width="1"/>
   ${topBars}
   <line x1="36" y1="224" x2="824" y2="224" stroke="#C7B8AC" stroke-width="1" stroke-dasharray="4 4"/>
@@ -1506,14 +1510,14 @@ function formatSummary(r) {
 		"shadibrain reproducible 9-track offline benchmark suite",
 		`Env: ${r.meta.platform}/${r.meta.arch}, Node ${r.meta.node}, ${r.meta.cpus} CPUs`,
 		"==============================================================================",
-		`1. Context Budget       : ${cb.profiles.unoptimizedBaseline.estTokens} -> ${cb.profiles.shadibrainStandard.estTokens} tok (-${cb.cutStandardPct}% std / -${cb.cutMinimalPct}% min)`,
-		`2. Prompt-Cache Econ    : byte-stable=${pc.allStable} | 100-turn cache cost $${pc.sim100Turns.bustedCacheUsd} -> $${pc.sim100Turns.stableCacheUsd} (-${pc.sim100Turns.cacheSavingsPct}%)`,
+		`1. Context Budget       : example ${cb.profiles.unoptimizedBaseline.estTokens} tok fixture vs shadibrain ${cb.profiles.shadibrainStandard.estTokens} tok std / ${cb.profiles.shadibrainMinimal.estTokens} tok min`,
+		`2. Prompt-Cache Econ    : byte-stable=${pc.allStable} | 100-turn 25k prefix $${pc.sim100Turns.bustedCacheUsd} -> $${pc.sim100Turns.stableCacheUsd} (-${pc.sim100Turns.cacheSavingsPct}%)`,
 		`3. Bash/PS Firewall     : ${bg.exactMatches}/${bg.totalVectors} exact (${bg.exactAccuracyPct}%) | P=${bg.precisionPct}% R=${bg.recallPct}% | p95=${bg.latencyMs.p95}ms | ${bg.cmdsPerSec.toLocaleString()} cmds/s`,
 		`4. DLP Secret Scanner   : ${dlp.caught}/${dlp.secretSamples} caught (${dlp.catchRatePct}%) | ${dlp.falsePositives} FP | 1 MB scan ${dlp.scan1MbMs}ms (${dlp.throughputMbPerSec} MB/s)`,
 		`5. Zero-Token Boosters  : 1k-sym query=${bo.inProcess.query1kSymbolsMs}ms | RRF memory recall@3=${bo.inProcess.memoryRecallAt3Pct}% (${bo.inProcess.memoryQueryAvgMs}ms) | offload=${bo.discoveryOffloadPct}%`,
 		`   Day 10 Hooks/Evict   : hook-bridge DLP=${bo.inProcess.hookBridgeDlpMs}ms (denied=${bo.inProcess.hookBridgeDenied}) | dispatch=${bo.inProcess.universalDispatchMs}ms | evict=${bo.inProcess.evictorPruneMs}ms (-${bo.inProcess.evictorReductionPct}%, withinCap=${bo.inProcess.evictorWithinCap})`,
-		`6. MCP Protocol & Tax   : ${mcp.toolCount} tools (${mcp.shadibrainSchemaTokens} tok vs ${mcp.typicalMultiServerTokens} tok, -${mcp.schemaCutPct}%) | 3-call RT=${mcp.threeCallRoundTripMs}ms`,
-		`7. Behavioral Sign Test : ${bh.goodWins}/${bh.cases} wins, ${bh.badWins} losses, ${bh.ties} ties | p=${bh.pValue} (${bh.significant ? "SIGNIFICANT" : "n.s."})`,
+		`6. MCP Protocol         : ${mcp.toolCount} tools (${mcp.shadibrainSchemaTokens} tok schema overhead) | 3-call RT=${mcp.threeCallRoundTripMs}ms`,
+		`7. Fixture Self-Test    : ${bh.goodWins}/${bh.cases} pairs matched, ${bh.badWins} mismatches, ${bh.ties} ties (hand-written fixtures)`,
 		`8. Atomic Ledger Stress : ${cc.ops} locked writes in ${cc.elapsedMs}ms (${cc.opsPerSec} ops/s) | leaks=${cc.secretLeaks} | withinCap=${cc.withinCap}`,
 		`9. Core Harness Modules : graphify ${cm.graphify.nodes}n/${cm.graphify.edges}e (build ${cm.graphify.buildMs}ms, incr ${cm.graphify.incrementalUpdateMs}ms, BFS ${cm.graphify.shortestPathMs}ms) | refine ${cm.refine.cycleMs}ms | pm-manual ${cm.pmManual.perOpMs}ms/op`,
 		"==============================================================================",

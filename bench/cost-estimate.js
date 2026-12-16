@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 // Converts the token counts in bench/results/latest.json into an estimated
-// dollar cost per Claude Code session. Every figure it prints is an estimate.
+// dollar saving for a heavy Claude Code session. Every figure it prints is an
+// estimate, not a measured bill.
 //
 // Usage: node bench/cost-estimate.js [--model claude-sonnet-5-5|claude-opus-5-5]
 //                                    [--turns 100] [--discoveries 1]
@@ -29,7 +30,7 @@ const PRICES = {
 
 const DEFAULT_ASSUMPTIONS = {
 	model: "claude-sonnet-5-5",
-	turns: 100, // model requests per session, same as bench Track 2
+	turns: 100, // heavy-session example: model requests per session
 	discoveries: 1, // full-repo discovery passes per session
 	historyTokens: 20000, // session history compacted once per session
 };
@@ -43,7 +44,6 @@ function readMeasured(bench) {
 			t.contextBudget.profiles.unoptimizedBaseline.estTokens,
 		standardContextTokens:
 			t.contextBudget.profiles.shadibrainStandard.estTokens,
-		mcpBaselineTokens: t.mcpProtocol.typicalMultiServerTokens,
 		mcpShadibrainTokens: t.mcpProtocol.shadibrainSchemaTokens,
 		naiveDiscoveryTokens: t.boosters.naiveReadEstTokens,
 		packDiscoveryTokens: t.boosters.packEstTokens + t.boosters.queryEstTokens,
@@ -51,24 +51,44 @@ function readMeasured(bench) {
 	};
 }
 
-// Tokens removed per session, split by how they are billed.
+// Tokens saved per session, split into two scenarios:
+//   standalone: what shadibrain produces on its own (MCP discovery offload +
+//     context evictor compaction, minus its own 230-token MCP schema cost per
+//     request). Does not assume any 48-tool baseline or CLAUDE.md edits.
+//   withContextTrim: conditional total if the user also trims CLAUDE.md from
+//     the Track 1 example fixture (8,347 -> 652 tokens). The 652-token standard
+//     footprint already includes shadibrain's MCP schema once, so the 230-token
+//     schema is not subtracted a second time.
 function tokensSaved(measured, assumptions) {
-	const prefixPerTurn =
-		measured.baselineContextTokens -
-		measured.standardContextTokens +
-		(measured.mcpBaselineTokens - measured.mcpShadibrainTokens);
 	const discovery =
 		(measured.naiveDiscoveryTokens - measured.packDiscoveryTokens) *
 		assumptions.discoveries;
 	const evictor = Math.round(
 		(assumptions.historyTokens * measured.evictorReductionPct) / 100,
 	);
-	return { prefixPerTurn, discovery, evictor };
+	const standalonePrefixPerTurn = -measured.mcpShadibrainTokens;
+	const trimmedPrefixPerTurn =
+		measured.baselineContextTokens - measured.standardContextTokens;
+	return {
+		discovery,
+		evictor,
+		standalone: {
+			prefixPerTurn: standalonePrefixPerTurn,
+			discovery,
+			evictor,
+		},
+		withContextTrim: {
+			prefixPerTurn: trimmedPrefixPerTurn,
+			discovery,
+			evictor,
+		},
+	};
 }
 
-// Cached case: the prefix is written to the cache once, then read on every later turn.
-// Uncached case: the prefix is billed as normal input on every turn.
+// Cached case: prefix delta is written to the cache once, then read on every later turn.
+// Uncached case: prefix delta is billed as normal input on every turn.
 // Discovery and evictor savings are billed once as normal input in both cases.
+// Negative prefixPerTurn represents added token cost (e.g. shadibrain's 230-token MCP schema).
 function sessionCostUsd(saved, price, turns) {
 	const once = ((saved.discovery + saved.evictor) * price.input) / PER_MILLION;
 	const prefixCached =
@@ -118,7 +138,10 @@ function parseArgs(argv) {
 }
 
 function usd(n) {
-	return `$${n.toFixed(2)}`;
+	const abs = Math.abs(n);
+	const sign = n < 0 ? "-" : "";
+	if (abs > 0 && abs < 0.01) return `${sign}$${abs.toFixed(3)}`;
+	return `${sign}$${abs.toFixed(2)}`;
 }
 
 function main() {
@@ -128,7 +151,10 @@ function main() {
 	const measured = readMeasured(bench);
 	const saved = tokensSaved(measured, args);
 	const price = PRICES[args.model];
-	const cost = sessionCostUsd(saved, price, args.turns);
+	const cost = {
+		standalone: sessionCostUsd(saved.standalone, price, args.turns),
+		withContextTrim: sessionCostUsd(saved.withContextTrim, price, args.turns),
+	};
 
 	if (args.json) {
 		const { json: _json, ...assumptions } = args;
@@ -149,12 +175,12 @@ function main() {
 		return;
 	}
 
-	console.log("shadibrain cost estimate (estimate, not a bill)");
+	console.log("shadibrain heavy-session cost estimate (estimate, not a bill)");
 	console.log(`Prices: ${PRICE_SOURCE}`);
 	console.log(
 		`Model ${args.model}: input $${price.input}, cache write $${price.cacheWrite}, cache read $${price.cacheRead} per MTok`,
 	);
-	console.log("Assumptions:");
+	console.log("Heavy-session assumptions:");
 	console.log(`  ${args.turns} model requests per session`);
 	console.log(
 		`  ${args.discoveries} full-repo discovery pass per session (naive read vs pack + query)`,
@@ -167,10 +193,7 @@ function main() {
 		`Measured inputs (bench/results/latest.json, ${bench.meta.timestamp}):`,
 	);
 	console.log(
-		`  Always-loaded context: ${measured.baselineContextTokens} -> ${measured.standardContextTokens} tokens per request`,
-	);
-	console.log(
-		`  MCP tool schemas: ${measured.mcpBaselineTokens} (reference 48-tool stack) -> ${measured.mcpShadibrainTokens} tokens per request`,
+		`  MCP schema overhead added by shadibrain: +${measured.mcpShadibrainTokens} tokens per request (2 tools)`,
 	);
 	console.log(
 		`  Discovery: ${measured.naiveDiscoveryTokens} -> ${measured.packDiscoveryTokens} tokens per pass`,
@@ -178,19 +201,33 @@ function main() {
 	console.log(
 		`  Context evictor: ${measured.evictorReductionPct}% smaller packet`,
 	);
+	console.log(
+		`  Example CLAUDE.md fixture (user-trimmed, not automatic): ${measured.baselineContextTokens} -> ${measured.standardContextTokens} tokens per request`,
+	);
 	console.log("Tokens saved per session:");
 	console.log(
-		`  Prefix: ${saved.prefixPerTurn} per request x ${args.turns} requests`,
+		`  Standalone (shadibrain only): discovery ${saved.discovery} + evictor ${saved.evictor} (once), minus ${measured.mcpShadibrainTokens} MCP schema tokens x ${args.turns} requests`,
 	);
 	console.log(
-		`  Discovery: ${saved.discovery}, evictor: ${saved.evictor} (billed once)`,
-	);
-	console.log("Estimated savings per session:");
-	console.log(
-		`  With prompt caching:    ${usd(cost.totalCached)} (prefix ${usd(cost.prefixCached)} + once ${usd(cost.once)})`,
+		`  If you trim CLAUDE.md as the budget audit suggests (example fixture): prefix ${saved.withContextTrim.prefixPerTurn} per request x ${args.turns} requests (MCP schema counted once inside ${measured.standardContextTokens}) + discovery ${saved.discovery} + evictor ${saved.evictor}`,
 	);
 	console.log(
-		`  Without prompt caching: ${usd(cost.totalUncached)} (prefix ${usd(cost.prefixUncached)} + once ${usd(cost.once)})`,
+		"Estimated savings per heavy session (shadibrain by itself, CLAUDE.md unchanged):",
+	);
+	console.log(
+		`  With prompt caching:    ${usd(cost.standalone.totalCached)} (once ${usd(cost.standalone.once)} - MCP schema ${usd(Math.abs(cost.standalone.prefixCached))})`,
+	);
+	console.log(
+		`  Without prompt caching: ${usd(cost.standalone.totalUncached)} (once ${usd(cost.standalone.once)} - MCP schema ${usd(Math.abs(cost.standalone.prefixUncached))})`,
+	);
+	console.log(
+		"Conditional: if you trim CLAUDE.md as the budget audit suggests (example 8,347 -> 652 tok):",
+	);
+	console.log(
+		`  With prompt caching:    ${usd(cost.withContextTrim.totalCached)} (prefix ${usd(cost.withContextTrim.prefixCached)} + once ${usd(cost.withContextTrim.once)})`,
+	);
+	console.log(
+		`  Without prompt caching: ${usd(cost.withContextTrim.totalUncached)} (prefix ${usd(cost.withContextTrim.prefixUncached)} + once ${usd(cost.withContextTrim.once)})`,
 	);
 }
 

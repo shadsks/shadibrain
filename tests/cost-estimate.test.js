@@ -20,7 +20,7 @@ const BENCH = {
 				shadibrainStandard: { estTokens: 100 },
 			},
 		},
-		mcpProtocol: { typicalMultiServerTokens: 500, shadibrainSchemaTokens: 100 },
+		mcpProtocol: { shadibrainSchemaTokens: 200 },
 		boosters: {
 			naiveReadEstTokens: 10000,
 			packEstTokens: 80,
@@ -34,26 +34,46 @@ const PRICE = { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 };
 const close = (actual, expected) =>
 	assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
 
-test("tokensSaved sums context and MCP prefix, scales discovery, applies evictor percent", () => {
+test("tokensSaved separates standalone overhead from conditional CLAUDE.md trim without double counting MCP schema", () => {
 	const saved = tokensSaved(readMeasured(BENCH), {
 		discoveries: 2,
 		historyTokens: 20000,
 	});
 	assert.deepEqual(saved, {
-		prefixPerTurn: 1300,
 		discovery: 19800,
 		evictor: 10000,
+		standalone: {
+			prefixPerTurn: -200,
+			discovery: 19800,
+			evictor: 10000,
+		},
+		withContextTrim: {
+			prefixPerTurn: 900,
+			discovery: 19800,
+			evictor: 10000,
+		},
 	});
 });
 
-test("sessionCostUsd prices cached prefix as one write plus reads", () => {
-	const saved = { prefixPerTurn: 1300, discovery: 19800, evictor: 10000 };
+test("sessionCostUsd subtracts MCP schema cost in standalone mode", () => {
+	const saved = { prefixPerTurn: -200, discovery: 19800, evictor: 10000 };
 	const cost = sessionCostUsd(saved, PRICE, 100);
-	close(cost.prefixCached, (1300 * (2.5 + 99 * 0.1)) / 1e6); // 0.01612
-	close(cost.prefixUncached, (1300 * 100 * 2) / 1e6); // 0.26
-	close(cost.once, (29800 * 2) / 1e6); // 0.0596
-	close(cost.totalCached, 0.01612 + 0.0596);
-	close(cost.totalUncached, 0.26 + 0.0596);
+	close(cost.prefixCached, (-200 * (2.5 + 99 * 0.1)) / 1e6);
+	close(cost.prefixUncached, (-200 * 100 * 2) / 1e6);
+	close(cost.once, (29800 * 2) / 1e6);
+	close(cost.totalCached, cost.once + cost.prefixCached);
+	close(cost.totalUncached, cost.once + cost.prefixUncached);
+	assert.ok(cost.totalCached > cost.totalUncached);
+});
+
+test("sessionCostUsd prices positive trimmed prefix as one cache write plus reads", () => {
+	const saved = { prefixPerTurn: 900, discovery: 19800, evictor: 10000 };
+	const cost = sessionCostUsd(saved, PRICE, 100);
+	close(cost.prefixCached, (900 * (2.5 + 99 * 0.1)) / 1e6);
+	close(cost.prefixUncached, (900 * 100 * 2) / 1e6);
+	close(cost.once, (29800 * 2) / 1e6);
+	close(cost.totalCached, cost.prefixCached + cost.once);
+	close(cost.totalUncached, cost.prefixUncached + cost.once);
 });
 
 test("a one-request session pays only the cache write for the prefix", () => {
@@ -66,8 +86,8 @@ test("a one-request session pays only the cache write for the prefix", () => {
 	close(cost.prefixUncached, 2);
 });
 
-test("cached cost stays below uncached cost for long sessions on every model", () => {
-	const saved = { prefixPerTurn: 18665, discovery: 0, evictor: 0 };
+test("cached prefix saving stays below uncached saving for long sessions on every model", () => {
+	const saved = { prefixPerTurn: 7695, discovery: 0, evictor: 0 };
 	for (const price of Object.values(PRICES)) {
 		const cost = sessionCostUsd(saved, price, 100);
 		assert.ok(cost.prefixCached < cost.prefixUncached);
