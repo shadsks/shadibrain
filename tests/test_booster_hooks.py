@@ -7,6 +7,7 @@ cross-host dispatcher.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
@@ -14,6 +15,7 @@ import sys
 import tempfile
 import time
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from typing import Any
 from unittest import mock
@@ -131,6 +133,13 @@ class TestPayloadSerialization(_EnvCase):
         self.assertIn("aws_access_key", out["hookSpecificOutput"]["permissionDecisionReason"])
         self.assertNotIn(FAKE_AWS_KEY, r.stdout)
 
+    def test_secret_past_200k_chars_is_still_denied(self) -> None:
+        filler = "x = 1\n" * 40_000  # 240,000 chars of harmless code
+        payload = {"tool_name": "Write", "tool_input": {"file_path": "a.py", "content": filler + f'KEY = "{FAKE_AWS_KEY}"\n'}}
+        res = bridge.run_stage("pre-edit", payload)
+        self.assertEqual(res["decision"], "deny")
+        self.assertIn("aws_access_key", res["reason"])
+
     def test_cli_garbage_stdin_and_kill_switch_print_nothing(self) -> None:
         r = self._cli("pre-bash", "\x00{{not json")
         self.assertEqual((r.returncode, r.stdout), (0, ""))
@@ -185,6 +194,51 @@ class TestErrorBoundaryAndPolicy(_EnvCase):
         self.assertEqual(closed["error"], "timed out after 0.2s")
         self.assertEqual(opened["decision"], "allow")
         self.assertEqual(opened["error"], "timed out after 0.2s")
+
+
+class TestStdinCap(_EnvCase):
+    """Oversized hook input is never read whole; it follows the stage's fail policy."""
+
+    SMALL_CAP = 64
+
+    def _main(self, module: Any, argv: list[str], stdin: str) -> str:
+        out = io.StringIO()
+        with mock.patch.object(bridge, "MAX_STDIN_BYTES", self.SMALL_CAP), mock.patch("sys.stdin", io.StringIO(stdin)), \
+                redirect_stdout(out), redirect_stderr(io.StringIO()):
+            self.assertEqual(module.main(argv), 0)
+        return out.getvalue()
+
+    def _big(self, tool: str) -> str:
+        return json.dumps({"tool_name": tool, "tool_input": {"command": "echo " + "a" * 200}})
+
+    def test_reader_stops_at_the_cap(self) -> None:
+        with mock.patch.object(bridge, "MAX_STDIN_BYTES", self.SMALL_CAP):
+            with self.assertRaises(bridge.PayloadTooLarge):
+                bridge.read_stdin_payload(io.StringIO(self._big("Bash")))
+            self.assertEqual(bridge.read_stdin_payload(io.StringIO('{"a": 1}')), {"a": 1})
+
+    def test_bridge_denies_oversized_pre_stage_and_allows_post_stage(self) -> None:
+        out = json.loads(self._main(bridge, ["pre-bash"], self._big("Bash")))
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertIn("fail-closed", out["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertEqual(self._main(bridge, ["post-bash"], self._big("Bash")), "")
+        os.environ["SHADIBRAIN_HOOK_FAIL_CLOSED"] = "stop"
+        self.assertEqual(self._main(bridge, ["stop"], self._big("Bash")), "")
+
+    def test_bridge_caps_payload_file_too(self) -> None:
+        pf = self.tmp / "payload.json"
+        pf.write_text(self._big("Bash"), encoding="utf-8")
+        out = json.loads(self._main(bridge, ["pre-bash", "--payload-file", str(pf)], ""))
+        self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "deny")
+
+    def test_universal_denies_oversized_pre_tool_in_host_schema(self) -> None:
+        claude = json.loads(self._main(universal, ["claude", "pre-tool"], self._big("Bash")))
+        self.assertEqual(claude["hookSpecificOutput"]["permissionDecision"], "deny")
+        cursor = json.loads(self._main(universal, ["cursor", "before-shell"], self._big("Bash")))
+        self.assertEqual(cursor["permission"], "deny")
+        agy = json.loads(self._main(universal, ["agy", "pre-tool"], self._big("run_command")))
+        self.assertEqual(agy["decision"], "deny")
+        self.assertEqual(json.loads(self._main(universal, ["claude", "post-tool"], self._big("Bash"))), {})
 
 
 class TestChildProcessKill(_EnvCase):

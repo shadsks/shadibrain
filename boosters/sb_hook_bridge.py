@@ -13,6 +13,8 @@ Stages (canonical names):
 
 Protocol:
   stdin   one JSON object (UTF-8, optional BOM). Empty or invalid input -> {}.
+          Input over MAX_STDIN_BYTES (8 MB) is never read whole: it follows the stage's
+          fail policy (fail-closed stages deny), except stop, which allows.
   stdout  Claude Code hook JSON, or nothing when the result is a silent allow.
   exit    always 0 (the decision lives in the JSON, never in the exit code).
 
@@ -39,14 +41,14 @@ import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, BinaryIO, TextIO
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 MAX_HOOK_CTX = 2400
-MAX_DLP_SCAN_CHARS = 200_000
+MAX_STDIN_BYTES = 8 * 1024 * 1024  # real hook payloads are KBs; more is broken or hostile
 STAGES = ("pre-edit", "pre-bash", "post-edit", "post-bash", "stop")
 EDIT_TOOLS = frozenset({
     "Write", "Edit", "MultiEdit", "StrReplace",
@@ -83,6 +85,10 @@ HookResult = dict[str, Any]
 StageHandler = Callable[[dict[str, Any]], HookResult]
 
 
+class PayloadTooLarge(Exception):
+    """Hook input over MAX_STDIN_BYTES. The rest of it is never read."""
+
+
 def boosters_enabled() -> bool:
     return os.environ.get("SHADIBRAIN_BOOSTERS", "1") != "0"
 
@@ -115,12 +121,22 @@ def parse_payload(raw: str | bytes | None) -> dict[str, Any]:
     return obj if isinstance(obj, dict) else {}
 
 
+def read_capped(src: BinaryIO | TextIO) -> str | bytes:
+    """Read at most MAX_STDIN_BYTES. Raises PayloadTooLarge when there is more."""
+    data = src.read(MAX_STDIN_BYTES + 1)
+    if len(data) > MAX_STDIN_BYTES:
+        raise PayloadTooLarge(f"payload over {MAX_STDIN_BYTES} bytes")
+    return data
+
+
 def read_stdin_payload(stream: TextIO | None = None) -> dict[str, Any]:
+    """Parse the hook payload on stdin. Raises PayloadTooLarge; any other bad input is {}."""
     src = stream if stream is not None else sys.stdin
     try:
         if hasattr(src, "isatty") and src.isatty():
             return {}
-        return parse_payload(src.read())
+        # Read the binary buffer when there is one, so the cap counts bytes, not characters.
+        return parse_payload(read_capped(getattr(src, "buffer", src)))
     except (OSError, ValueError):
         return {}
 
@@ -151,11 +167,15 @@ def edit_blob(tool_input: dict[str, Any]) -> str:
 
 
 def scan_secrets(text: str) -> list[dict[str, str]]:
-    """Line-by-line secret DLP using the shared pre-commit rule set (masked previews only)."""
+    """Line-by-line secret DLP using the shared pre-commit rule set (masked previews only).
+
+    Scans the whole text: a prefix cap would let a secret hide past it. Input size is
+    bounded by MAX_STDIN_BYTES and the scan by the stage timeout (fail-closed for pre stages).
+    """
     import sb_git_precommit as precommit
 
     hits: list[dict[str, str]] = []
-    for line in (text or "")[:MAX_DLP_SCAN_CHARS].splitlines():
+    for line in (text or "").splitlines():
         hits.extend(precommit.scan_dlp_line(line))
         if len(hits) >= 5:
             break
@@ -390,6 +410,14 @@ def stage_failure(stage: str, error: str) -> HookResult:
     return res
 
 
+def oversized_result(stage: str, error: str) -> HookResult:
+    """Apply the stage policy to input over MAX_STDIN_BYTES (the payload was never parsed)."""
+    if stage == "stop":
+        # An unread payload cannot show the host's loop flag, so a block here could loop forever.
+        return {**allow(), "error": error}
+    return stage_failure(stage, error)
+
+
 def run_stage(stage: str, payload: dict[str, Any], timeout: float | None = None) -> HookResult:
     """Run one stage under its timeout. Never raises: a crash or timeout follows the stage policy."""
     handler = HANDLERS.get(stage)
@@ -448,12 +476,16 @@ def main(argv: list[str] | None = None) -> int:
 
     if not boosters_enabled():
         return 0
-    if args.payload_file:
-        payload = parse_payload(Path(args.payload_file).read_bytes())
+    try:
+        if args.payload_file:
+            with open(args.payload_file, "rb") as fh:
+                payload = parse_payload(read_capped(fh))
+        else:
+            payload = read_stdin_payload()
+    except PayloadTooLarge as exc:
+        result = oversized_result(args.stage, str(exc))
     else:
-        payload = read_stdin_payload()
-
-    result = run_stage(args.stage, payload)
+        result = run_stage(args.stage, payload)
     if result.get("error"):
         print(f"shadibrain hook-bridge: {args.stage} degraded ({result['error']})", file=sys.stderr)
     out = result if args.raw else render_claude(args.stage, result)

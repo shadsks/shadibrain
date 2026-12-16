@@ -21,6 +21,8 @@ Every stage runs under the bridge's timeout guard and per-stage policy
 A stage that crashes or times out is reported on stderr. A fail-closed stage
 denies in the host's schema; a fail-open stage allows. A crash in the host
 adapter itself (outside any stage) fails open and prints `{}`.
+Input over the bridge's stdin cap is never read whole: a pre-tool event follows the
+pre stage policy in the host's schema, every other event prints `{}`.
 
 Kill switch: SHADIBRAIN_BOOSTERS=0.
 """
@@ -45,6 +47,7 @@ NOTE_TTL_SECONDS = 300.0
 MAX_NOTES = 6
 MAX_NOTE_CHARS = 1200
 HOST_ALIASES = {"agy": "antigravity", "claude-code": "claude"}
+PRE_TOOL_EVENTS = frozenset({"pre-tool", "before-shell"})
 
 HostPayload = dict[str, Any]
 HostOutput = dict[str, Any]
@@ -314,6 +317,26 @@ def dispatch(host: str, event: str, raw: HostPayload) -> HostOutput:
         return {}
 
 
+def oversized_output(host: str, event: str, error: str) -> HostOutput:
+    """Render the policy for input over the stdin cap in the host's own schema."""
+    if event not in PRE_TOOL_EVENTS:
+        return {}
+    stage = "pre-bash" if event == "before-shell" else "pre-edit"  # tool unknown: the payload was never parsed
+    result = bridge.oversized_result(stage, error)
+    if result.get("decision") != "deny":
+        return {}
+    name = normalize_host(host)
+    if name == "claude":
+        return bridge.render_claude(stage, result) or {}
+    if name == "antigravity":
+        return {"decision": "deny", "reason": _reason(result)}
+    if name == "cursor":
+        return _cursor_permission(result, "")
+    if name == "generic":
+        return {"stage": stage, **result}
+    return {}
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not bridge.boosters_enabled():
@@ -321,8 +344,14 @@ def main(argv: list[str] | None = None) -> int:
     if len(args) < 2 or args[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0
-    raw = bridge.read_stdin_payload()
-    sys.stdout.write(json.dumps(dispatch(args[0], args[1], raw)) + "\n")
+    try:
+        raw = bridge.read_stdin_payload()
+    except bridge.PayloadTooLarge as exc:
+        print(f"shadibrain universal-hooks: {args[0]}:{args[1]} degraded ({exc})", file=sys.stderr)
+        out = oversized_output(args[0], args[1], str(exc))
+    else:
+        out = dispatch(args[0], args[1], raw)
+    sys.stdout.write(json.dumps(out) + "\n")
     sys.stdout.flush()
     return 0
 
