@@ -168,6 +168,20 @@ class TestBoosterBrief(unittest.TestCase):
         self.assertIn("[REDACTED", res["compiled"])
         self.assertIn("&quot;", res["compiled"].splitlines()[0])
 
+    def test_secret_redaction_in_clauses_and_task_id(self) -> None:
+        secret = "ghp" + "_abcdef1234567890abcdef1234567890abcd"
+        cases = [
+            {"done_when": f"verify auth with {secret}"},
+            {"never_touch": f"do not expose {secret} in lockfiles"},
+            {"stop_if": f"token {secret} fails validation"},
+            {"task_id": f"T9-{secret}"},
+        ]
+        for kwargs in cases:
+            with self.subTest(kwargs=list(kwargs.keys())):
+                res = compiler.compile_brief("Update auth.py safely", self.repo, **kwargs)
+                self.assertNotIn(secret, res["compiled"])
+                self.assertIn("[REDACTED", res["compiled"])
+
     def test_cli_validate_and_strict_modes_handle_corrupt_json_safely(self) -> None:
         # Strict compile fails with exit 2 when overridden with placeholder clause
         out_strict = io.StringIO()

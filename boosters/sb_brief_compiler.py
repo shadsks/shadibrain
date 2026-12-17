@@ -407,6 +407,10 @@ def compile_brief(
         if token_budget > 0:
             resolved_stop += f" or >{int(token_budget)} tokens"
 
+    resolved_done = _mask_secrets(resolved_done)
+    resolved_never = _mask_secrets(resolved_never)
+    resolved_stop = _mask_secrets(resolved_stop)
+
     sym_lines: list[str] = []
     for rel in (mentioned or targets)[:5]:
         ranges = _extract_symbol_ranges(root / rel, max_items=6)
@@ -428,7 +432,7 @@ def compile_brief(
     if test_cmd:
         optional_sections.append(("Fast test", f"Fast test: {test_cmd}"))
 
-    safe_id = html.escape(str(task_id or "").strip(), quote=True)
+    safe_id = html.escape(_mask_secrets(str(task_id or "").strip()), quote=True)
     header = f'<worker-ir id="{safe_id}">' if safe_id else "<worker-ir>"
 
     compiled, truncated, included_sections = _assemble_within_budget(
