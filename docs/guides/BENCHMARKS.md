@@ -1,6 +1,6 @@
 # Benchmarks & Methodology (9-Track Offline + Live A/B Suite)
 
-## Plain-English Reading Guide
+## Reading Guide
 
 The terms on this page mean the following:
 

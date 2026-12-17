@@ -2,7 +2,7 @@
 
 Wire shadibrain into Claude Code in under 60 seconds with full dry-run visibility, automatic backup, and one-command rollback.
 
-## Plain-English Summary (No Jargon)
+## Summary
 
 If you just want to know what happens when you install ShadiBrain:
 

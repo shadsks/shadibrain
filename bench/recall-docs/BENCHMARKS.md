@@ -1,6 +1,6 @@
 # Benchmarks & Methodology (9-Track Offline + Live A/B Suite)
 
-## Plain-English Reading Guide
+## Reading Guide
 
 New to AI engineering benchmarks? Here is what the main terms on this page mean in everyday language:
 
