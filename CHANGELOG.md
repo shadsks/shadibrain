@@ -4,6 +4,10 @@ All notable changes to shadibrain are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **Empirical Bandit Model-Route Optimizer (`boosters/sb_bandit_router.py`, `shadibrain boost bandit`)**: UCB1 and Beta-Bernoulli Thompson Sampling route optimizer seeded from `src/router/route-matrix.json` priors, with exponential decay, portable user runtime state persistence, and corrupt-state reset with stderr warning.
+- **Compact Worker-Brief Compiler (`boosters/sb_brief_compiler.py`, `shadibrain boost brief`)**: Generates `<worker-ir>` briefs strictly under the 8k char cap with AST symbol maps, blast radius, secret masking, canonical section ordering, and `Done when`/`Never touch`/`Stop if` schema validation.
+
 ### Removed
 - **`design-unslop` preset**: Removed from shadibrain and moved to a separate project. The `presets.designUnslop` config key is ignored when loading existing configs, and `--preset design-unslop` prints a warning and is ignored.
 

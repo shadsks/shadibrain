@@ -8,7 +8,7 @@
 //   2. Prompt-Cache Prefix Stability & Economics (byte-determinism + cache-read vs cache-bust cost math)
 //   3. Bash/PowerShell Firewall Stress Matrix (104 categorized vectors across 7 classes + cmds/sec throughput)
 //   4. DLP Secret Firewall & 1 MB Throughput Benchmark (13 credential families + 10 benign traps + MB/s)
-//   5. Zero-Token Boosters (15 engines): In-Process Core + CLI Subprocess + 1,000-Symbol Scale & Recall@3
+//   5. Zero-Token Boosters (17 engines): In-Process Core + CLI Subprocess + 1,000-Symbol Scale & Recall@3
 //   6. Live MCP JSON-RPC 2.0 Protocol & Schema Footprint (2-tool compact schema)
 //   7. Rule-Checker Fixture Self-Test (12 hand-written good/bad fixture pairs)
 //   8. Cross-Session Atomic Ledger & Lockfile Stress Test (50 locked writes, 0 corruption, 0 secret leaks)

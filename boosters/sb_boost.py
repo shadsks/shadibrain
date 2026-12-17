@@ -18,6 +18,8 @@ Subcommands:
   evict [--max-tokens N]     # LRU + relevance-weighted transcript pruner (pinned anchors)
   hook-bridge <stage>        # Hook stdin/stdout JSON bridge with timeout guard + fail policy
   hooks <host> <event>       # Cross-host lifecycle dispatcher (claude, antigravity, cursor, generic)
+  bandit pick|record|leaderboard|reset # Empirical UCB1/Thompson model-route optimizer
+  brief --brief "..."|--validate FILE  # Compact <worker-ir> brief compiler (<8k cap) & validator
 """
 
 from __future__ import annotations
@@ -47,6 +49,8 @@ DISPATCH: dict[str, tuple[str, list[str]]] = {
     "evict": ("sb_context_evictor", []),
     "hook-bridge": ("sb_hook_bridge", []),
     "hooks": ("sb_universal_hooks", []),
+    "bandit": ("sb_bandit_router", []),
+    "brief": ("sb_brief_compiler", []),
 }
 
 

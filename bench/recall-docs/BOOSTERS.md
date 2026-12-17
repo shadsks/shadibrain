@@ -2,17 +2,19 @@
 
 Normally, when an AI coding assistant wants to find a function, rename a variable across 10 files, format your code, or figure out which change broke a test, it reads whole files back and forth over the internet. That takes time and burns paid tokens on every round-trip.
 
-**Zero-token boosters** are 15 small, fast helper programs that run directly on your own computer (pure Python 3.11+ standard library, zero extra packages to install). They answer those questions in milliseconds at **$0 AI cost** and hand the AI only the exact short answer it needs.
+**Zero-token boosters** are 17 small, fast helper programs that run directly on your own computer (pure Python 3.11+ standard library, zero extra packages to install). They answer those questions in milliseconds at **$0 AI cost** and hand the AI only the exact short answer it needs.
 
-### The three newest boosters, in plain words
+### The newest boosters, in plain words
 
+- **Bandit Router** upgrades the static `route-matrix.json` chain with local UCB1 and Beta-Bernoulli Thompson Sampling. It starts from `route-matrix.json` priors on cold start, records pass/fail outcomes with exponential decay in the user runtime directory, and shifts toward models with better quality-per-cost as evidence accumulates.
+- **Brief Compiler** turns a raw task brief into a compact `<worker-ir>` packet strictly under 8,000 chars (default 1,800). It attaches AST blast radius, line-ranged symbol maps, and validated `Done when`, `Never touch`, and `Stop if` clauses, trimming optional sections before cutting core contract fields.
 - **Hook Bridge** runs local checks before and after tool calls. Before the AI writes a file or runs a command, the bridge scans for leaked passwords and keys and denies the call if it finds one. Afterward, it formats the file and warns when the AI repeats the same failing edit. Each stage runs under a timeout guard so a stalled check cannot block a session.
 - **Universal Hooks** translates lifecycle hook payloads across hosts. Claude Code, Cursor, and Google Antigravity each use a different event schema. This booster normalizes each host's event into one bridge stage and formats the response in the host's expected schema.
 - **Context Evictor** compacts long session transcripts to fit a token cap. It retains the current task, pinned rules, and unresolved errors while dropping stale items such as superseded file reads and resolved errors first.
 
 ---
 
-## The 15 Engines at a Glance
+## The 17 Engines at a Glance
 
 | Engine | CLI Command | What It Does (Plain & Technical) | Output Cap |
 | :--- | :--- | :--- | :--- |
@@ -31,6 +33,8 @@ Normally, when an AI coding assistant wants to find a function, rename a variabl
 | **13. Hook Bridge** | `shadibrain boost hook-bridge <stage>` | Lifecycle hook adapter (stdin JSON in, Claude Code hook JSON out, exit code always `0`): secret DLP before edits and shell commands, autofix and loop breaker after them, diff slop gate on stop. Every stage runs under a timeout guard | `2,400` chars context |
 | **14. Universal Hooks** | `shadibrain boost hooks <host> <event>` | Cross-host dispatcher for `claude`, `antigravity` (`agy`), `cursor` and `generic` hosts. Normalizes each native event to one bridge stage and renders the answer in the host's own schema | Host JSON |
 | **15. Context Evictor** | `shadibrain boost evict [--max-tokens N] [--query "..."]` | Builds a `<continuation-packet>` from a session transcript under a token cap: pinned anchors, LRU recency, kind weights and query relevance decide what stays | Default `1,400` tokens |
+| **16. Bandit Router** | `shadibrain boost bandit pick\|record\|leaderboard\|reset` | Empirical UCB1 and Thompson Sampling model-route optimizer seeded from `src/router/route-matrix.json` priors with recency decay and user-dir state persistence | JSON / ranked chain |
+| **17. Brief Compiler** | `shadibrain boost brief --brief "..." [--validate FILE]` | Compiles compact `<worker-ir>` briefs with AST symbol maps, blast radius, and `Done when`/`Never touch`/`Stop if` schema validation | Default `1,800` chars (`<8k` hard cap) |
 
 *(Plus `shadibrain boost skills --prompt "..."` for zero-token dynamic subagent skill matching.)*
 
@@ -40,10 +44,10 @@ Typical MCP servers register 20 to 60 verbose JSON tool schemas, consuming 5,000
 
 `boosters/sb_mcp_server.py` solves MCP schema bloat with a **2-tool multiplexer** (**230 tokens** total schema, **-97.9%** vs a typical multi-server stack):
 
-1. `shadibrain_list`: Returns the command directory for all 15 boosters.
+1. `shadibrain_list`: Returns the command directory for all 17 boosters.
 2. `shadibrain_run`: Executes `{ cmd, args, cwd }` locally at 0 cloud tokens, capping stdout at `6,000` chars so no tool response can ever poison the context window.
 
-The `cmd` schema advertises the 13 agent-facing engines (including `evict`). `hook-bridge` and `hooks` are lifecycle commands for agent hosts, so the schema leaves them out. Every booster child process starts with stdin set to an empty stream (`DEVNULL`), so a booster that reads stdin can never block on, or read from, the server's JSON-RPC stream.
+The `cmd` schema advertises the 15 agent-facing engines (including `evict`, `bandit`, and `brief`). `hook-bridge` and `hooks` are lifecycle commands for agent hosts, so the schema leaves them out. Every booster child process starts with stdin set to an empty stream (`DEVNULL`), so a booster that reads stdin can never block on, or read from, the server's JSON-RPC stream.
 
 ### Manual Claude Code MCP Registration
 

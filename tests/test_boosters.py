@@ -241,6 +241,37 @@ class TestShadibrainBoosters(unittest.TestCase):
         self.assertLessEqual(evict_report["estPacketTokens"], evict_report["maxTokens"])
         self.assertIn("never break the CI build", evict_report["packet"])
 
+        # Day 11: bandit router and brief compiler are registered in CLI + MCP
+        self.assertIn("bandit", list_text)
+        self.assertIn("brief", list_text)
+        self.assertIn("bandit", run_desc)
+        self.assertIn("brief", run_desc)
+
+        call_bandit = sb_mcp_server.handle_request({
+            "jsonrpc": "2.0",
+            "id": 10,
+            "method": "tools/call",
+            "params": {"name": "shadibrain_run", "arguments": {"cmd": "bandit", "args": ["pick", "--route", "build", "--json"]}},
+        })
+        self.assertFalse(call_bandit["result"]["isError"])
+        bandit_out = json.loads(call_bandit["result"]["content"][0]["text"])
+        self.assertEqual(bandit_out["route"], "build")
+        self.assertIsNotNone(bandit_out["selected"])
+
+        call_brief = sb_mcp_server.handle_request({
+            "jsonrpc": "2.0",
+            "id": 11,
+            "method": "tools/call",
+            "params": {
+                "name": "shadibrain_run",
+                "arguments": {"cmd": "brief", "args": ["--brief", "Refactor mcp_demo.py safely", "--cwd", str(self.tmp_path), "--json"]},
+            },
+        })
+        self.assertFalse(call_brief["result"]["isError"])
+        brief_out = json.loads(call_brief["result"]["content"][0]["text"])
+        self.assertTrue(brief_out["validation"]["valid"])
+        self.assertLess(brief_out["chars"], 8000)
+
     def test_mcp_child_does_not_inherit_server_stdin(self) -> None:
         """Regression: a stdin-reading booster must not block on (or eat) the JSON-RPC stream."""
         server = subprocess.Popen(

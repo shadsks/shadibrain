@@ -7,7 +7,7 @@ Wire shadibrain into Claude Code in under 60 seconds with full dry-run visibilit
 If you just want to know what happens when you install ShadiBrain:
 
 1. **It makes a backup first:** Before changing your Claude Code settings, ShadiBrain saves a timestamped copy so nothing is ever lost.
-2. **It adds local checks:** Destructive terminal commands are blocked or ask for confirmation, hardcoded password and API-key writes are blocked, and 15 local tools help the agent find and edit code without using extra model tokens.
+2. **It adds local checks:** Destructive terminal commands are blocked or ask for confirmation, hardcoded password and API-key writes are blocked, and 17 local tools help the agent find and edit code without using extra model tokens.
 3. **You stay in complete control:** Every check has an instant off-switch, and `npx shadibrain init --uninstall` cleanly removes everything without touching your other settings.
 
 ## Prerequisites
@@ -37,7 +37,7 @@ npx shadibrain init
 # Minimal: Bash Firewall + DLP Write Guard + Context Budget Auditor + Verification Gate
 npx shadibrain init --profile minimal --yes
 
-# Standard (Recommended): Minimal + PostToolUse Lint Gate + Loop Breaker + 15 Zero-Token Boosters + MCP
+# Standard (Recommended): Minimal + PostToolUse Lint Gate + Loop Breaker + 17 Zero-Token Boosters + MCP
 npx shadibrain init --profile standard --yes
 
 # Full: Standard + Go-Gate + Dynamic Skill Router + Cross-Session Task Ledger

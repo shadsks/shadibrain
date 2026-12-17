@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>shadibrain | deterministic harness, shell firewall &amp; zero-token boosters for claude code</title>
-  <meta name="description" content="shadibrain blocks hardcoded secrets and destructive shell commands before Claude Code runs them, with 15 zero-token local code tools.">
+  <meta name="description" content="shadibrain blocks hardcoded secrets and destructive shell commands before Claude Code runs them, with 17 zero-token local code tools.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -501,7 +501,7 @@
             <p class="lead">
               <strong>Blocks hardcoded secrets and destructive shell commands</strong> before an AI coding agent runs them.
               Runs locally in Node.js and Python standard library code with zero runtime dependencies,
-              plus session budget auditing, prompt-cache checks, loop breaking, and 15 zero-token local code tools.
+              plus session budget auditing, prompt-cache checks, loop breaking, and 17 zero-token local code tools.
             </p>
             <div class="cta-row">
               <a class="cta-primary" href="#install">wire into claude code</a>
@@ -531,7 +531,7 @@
             <div class="metric-sub">104/104 exact | 0 false positives</div>
           </div>
           <div class="metric-cell">
-            <span class="metric-label">15 zero-token boosters</span>
+            <span class="metric-label">17 zero-token boosters</span>
             <div class="metric-value accent">0.257ms / 99.8%</div>
             <div class="metric-sub">1k-sym FTS5 | 100% RRF recall@3</div>
           </div>
@@ -570,8 +570,8 @@
           <div class="plain-card">
             <h3>3. reduces AI token usage</h3>
             <p>
-              Instead of paying the model to re-read whole folders, 15 local tools search symbols, check edit impact,
-              format files, run AST refactors, and compact long sessions on your machine at $0 in model tokens.
+              Instead of paying the model to re-read whole folders, 17 local tools search symbols, check edit impact,
+              format files, run AST refactors, route models, compile compact briefs, and compact long sessions on your machine at $0 in model tokens.
             </p>
           </div>
           <div class="plain-card">
@@ -608,7 +608,7 @@
             </div>
 
             <p class="status-note" id="profile-summary">
-              standard: bash firewall, dlp write guard, budget auditor, lint gate, loop breaker, verify gate, 15 zero-token boosters &amp; 230-token mcp (~652 est. tokens).
+              standard: bash firewall, dlp write guard, budget auditor, lint gate, loop breaker, verify gate, 17 zero-token boosters &amp; 2-tool mcp (~652 est. tokens).
             </p>
           </div>
 
@@ -699,7 +699,7 @@
               </tr>
               <tr>
                 <td class="mono">05</td>
-                <td>15 Zero-Token Boosters (Core)</td>
+                <td>17 Zero-Token Boosters (Core)</td>
                 <td class="mono">0.257ms 1k query | 0.50ms RRF</td>
                 <td>100% Recall@3 on frozen 10-guide fixture (5/5 probes, <code>bench/recall-docs/</code>); 99.8% offload; 2.725ms AST codemod; 0.032ms sandbox slop; 0.217ms hook-bridge DLP; 0.129ms evictor prune</td>
               </tr>
@@ -707,7 +707,7 @@
                 <td class="mono">06</td>
                 <td>Live MCP Protocol Footprint</td>
                 <td class="mono">2 tools = 230 tok</td>
-                <td>2-tool JSON-RPC multiplexer across 13 agent-facing engines (+230 tokens schema overhead per request); 128.6ms live 3-call stdio round-trip</td>
+                <td>2-tool JSON-RPC multiplexer across 15 agent-facing engines (+230 tokens schema overhead per request); 128.6ms live 3-call stdio round-trip</td>
               </tr>
               <tr>
                 <td class="mono">07</td>
@@ -765,7 +765,7 @@
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/BOOSTERS.md">zero-token boosters, ast graph &amp; mcp server</a></strong>
-            <span>all 15 python 3.11+ stdlib engines (including autofix, codemod, precommit, sandbox, hook bridge, cross-host hooks &amp; context evictor), local ast code graph, and the 230-token mcp server.</span>
+            <span>all 17 python 3.11+ stdlib engines (including autofix, codemod, precommit, sandbox, hook bridge, cross-host hooks, context evictor, bandit router &amp; brief compiler), local ast code graph, and the 2-tool mcp server.</span>
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/CLI_WORKFLOWS.md">cli workflows: suggest &amp; pm-manual</a></strong>
@@ -797,7 +797,7 @@
     (function () {
       const summaries = {
         minimal: 'minimal: bash firewall, dlp write guard, context budget auditor, verification gate (~432 est. tokens, node 18+ only).',
-        standard: 'standard: minimal + posttooluse lint gate, runaway loop breaker, 15 zero-token python boosters & 230-token mcp (~652 est. tokens).',
+        standard: 'standard: minimal + posttooluse lint gate, runaway loop breaker, 17 zero-token python boosters & 2-tool mcp (~652 est. tokens).',
         full: 'full: standard + autonomous go-gate, dynamic subagent skill matcher, bounded cross-session task ledger (~877 est. tokens).'
       };
       let profile = 'standard';
