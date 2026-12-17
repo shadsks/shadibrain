@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """shadibrain Zero-Token Local Stdio MCP Server (Pure Python 3.11+ stdlib).
 
-Exposes 2 ultra-compact tools (~230 tokens total schema overhead) over JSON-RPC 2.0 stdio:
+Exposes 2 ultra-compact tools (238 tokens total schema overhead) over JSON-RPC 2.0 stdio:
   - shadibrain_list : list all zero-token boosters and their subcommands
   - shadibrain_run  : run any booster (cmd, args, cwd) at 0 cloud LLM tokens (stdout capped <= 6,000 chars)
 """

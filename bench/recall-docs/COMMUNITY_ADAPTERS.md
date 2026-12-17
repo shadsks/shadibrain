@@ -1,12 +1,12 @@
 # Community Host Adapters
 
-shadibrain's primary, turnkey installer (`shadibrain init`) targets **Claude Code** (`~/.claude/settings.json`). Because every guard is a pure stdin/stdout JSON script and the 13 agent-facing zero-token boosters sit behind a standard **JSON-RPC 2.0 stdio MCP server**, wiring shadibrain into other AI coding hosts takes less than 2 minutes.
+shadibrain's primary, turnkey installer (`shadibrain init`) targets **Claude Code** (`~/.claude/settings.json`). Because every guard is a pure stdin/stdout JSON script and the 15 agent-facing zero-token boosters sit behind a standard **JSON-RPC 2.0 stdio MCP server**, wiring shadibrain into other AI coding hosts takes less than 2 minutes.
 
 ---
 
 ## 1. Any MCP-Compatible Host (Cursor, Windsurf, Cline, Zed, Antigravity, Codex, OpenCode)
 
-Register `boosters/sb_mcp_server.py` as a local stdio MCP server to gain the 13 agent-facing zero-token engines (`index`/`query`, `blast`, `pack`, `contracts`, `memory`, `loop`, `cache-audit`, `skills`, `autofix`, `codemod`, `precommit`, `sandbox`, `evict`) at ~230 tokens total schema cost:
+Register `boosters/sb_mcp_server.py` as a local stdio MCP server to gain the 15 agent-facing zero-token engines (16 command names: `index`/`query`, `blast`, `pack`, `contracts`, `memory`, `loop`, `cache-audit`, `skills`, `autofix`, `codemod`, `precommit`, `sandbox`, `evict`, `bandit`, `brief`) at 238 tokens total schema cost:
 
 ```json
 {
@@ -74,4 +74,4 @@ node /path/to/shadibrain/bin/shadibrain.js boost contracts diff --cwd .
 node /path/to/shadibrain/bin/shadibrain.js budget --json
 ```
 
-Want official first-class `shadibrain init --host <name>` support for another host? See [CONTRIBUTING.md](../../CONTRIBUTING.md) to open a thin adapter PR!
+Want official first-class `shadibrain init --host <name>` support for another host? See [CONTRIBUTING.md](../../CONTRIBUTING.md) to open a thin adapter PR.

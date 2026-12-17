@@ -16,7 +16,7 @@ shadibrain replaces prose hope with three deterministic planes:
 
 - **Context & Budget Plane** (`src/core/budget.js`, `src/core/skill-router.js`, `boosters/sb_cache_guard.py`): Audits exact unconditional character/token injection, caps hook output below Claude Code's 10,000-char truncation ceiling (`9,500` chars), and verifies byte-for-byte SessionStart determinism.
 - **Deterministic Guard Plane** (`src/guards/`): Enforces safety, DLP, lint, loop-breaking, and verification directly on Claude Code lifecycle hooks (`UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `SubagentStop`).
-- **Zero-Token Booster Plane** (`boosters/`): Offloads high-frequency repo discovery (symbol lookup, AST reverse-dependency blast radius, git co-change coupling, pre-spawn context packing, contract drift diffing, and hybrid BM25+vector memory search) to local Python 3.11+ stdlib scripts exposed via a single ~220-token MCP server.
+- **Zero-Token Booster Plane** (`boosters/`): Offloads high-frequency repo discovery (symbol lookup, AST reverse-dependency blast radius, git co-change coupling, pre-spawn context packing, contract drift diffing, and hybrid BM25+vector memory search) to local Python 3.11+ stdlib scripts exposed via a single 238-token MCP server.
 
 ## 2. Fail-Open Hooks, Fail-Closed Safety Rules
 

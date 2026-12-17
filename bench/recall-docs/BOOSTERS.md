@@ -38,11 +38,11 @@ Normally, when an AI coding assistant wants to find a function, rename a variabl
 
 *(Plus `shadibrain boost skills --prompt "..."` for zero-token dynamic subagent skill matching.)*
 
-## Stdio MCP Server (230 Tokens Total Schema)
+## Stdio MCP Server (238 Tokens Total Schema)
 
 Typical MCP servers register 20 to 60 verbose JSON tool schemas, consuming 5,000 to 11,200 input tokens on every turn before you even type a prompt.
 
-`boosters/sb_mcp_server.py` solves MCP schema bloat with a **2-tool multiplexer** (**230 tokens** total schema, **-97.9%** vs a typical multi-server stack):
+`boosters/sb_mcp_server.py` solves MCP schema bloat with a **2-tool multiplexer** (**238 tokens** total schema, **-97.9%** vs a typical multi-server stack):
 
 1. `shadibrain_list`: Returns the command directory for all 17 boosters.
 2. `shadibrain_run`: Executes `{ cmd, args, cwd }` locally at 0 cloud tokens, capping stdout at `6,000` chars so no tool response can ever poison the context window.

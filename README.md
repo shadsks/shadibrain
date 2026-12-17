@@ -48,7 +48,7 @@ shadibrain runs locally on your computer alongside Claude Code and stops those f
 | **Hardcoded secret writes** (AWS, GitHub PATs, private keys, JWTs, Stripe, URL creds) | 15-pattern DLP scanner blocks `PreToolUse` `Write`/`Edit`/`MultiEdit` writes (Bash commands are not secret-scanned); opt-in staged git scan via `shadibrain precommit install`; redacts ledgers & `session-capture` summaries | **13/13 caught**, `0` FP |
 | **Bypassable shell deny globs** (`sh -c "rm -rf /"`, `env -iS`, `$'\x2f'`, `git --no-pager push -f`) | `bash-guard.js` runs a POSIX/PowerShell lexer + wrapper unwrapper + 26 interactive `ask` families + standalone `bash-guard-register.js` | **104/104 exact**, `0` FP, **`0.013 ms` p95** |
 | **SessionStart context bloat** (`CLAUDE.md` + plugins using 8k+ tokens/turn) | `budget.js` audits `@import` chains + unconditional rules so you can trim them (`init` does not edit your `CLAUDE.md`); `skill-router.js` caps hooks at `9,500` chars | **652 tok** shadibrain standard footprint (**432** min) vs example `8,347`-tok config fixture |
-| **Compact local MCP server** (15 local code-analysis tools in one stdio server) | `sb_mcp_server.py` routes all 15 agent-facing engines through 2 compact JSON-RPC tools | **+230 tokens** schema overhead per request (2 tools) |
+| **Compact local MCP server** (15 local code-analysis tools in one stdio server) | `sb_mcp_server.py` routes all 15 agent-facing engines through 2 compact JSON-RPC tools | **+238 tokens** schema overhead per request (2 tools) |
 | **Blind repo greps, repetitive edits & retry loops** (104k-token reads + repeated identical error loops) | 17 local Python 3.11+ stdlib engines (search, blast radius, autofix, AST codemod, staged precommit, shadow worktree sandbox, hook bridge, cross-host hooks, context evictor, bandit router, brief compiler) + zero-API AST code graph (`shadibrain graph`) | **99.8%** discovery offload \| **`0.257 ms`** 1k-symbol query \| **100% Recall@3** (frozen fixture) |
 | **Post-task rule drift & unverified commits** (unreviewed lessons & broken commits) | `refine` tamper-checked lesson store (`--go` promotion, `sha256` + rollback) + `precommit` husky/lefthook gate + `sandbox` isolated worktree preflight/bisect | **`18.01 ms`** full refine cycle \| **`14.7 ms`** incremental AST graph update |
 | **Silent prompt-cache busting** (volatile hook timestamps multiplying API bills) | `cache-guard` verifies 2x byte-identical SessionStart stdout in `shadibrain doctor` + live `statusline` telemetry | Detects volatile hooks (**$6.25 -> $0.31**, `-95.0%` on 25k prefix / 100 turns) |
@@ -174,7 +174,7 @@ Tracks 1-9 measured live (`win32/x64`, Node `v26.13.1`, Python `3.11.15`, 16 CPU
 | **3** | **Bash/PS Firewall (104 Vectors)** | **104/104 exact (100%)**, `0` FP, **`0.013 ms` p95** | Sustained **410,762 cmds/sec** across 7 threat classes (does not scan Bash commands for secrets) |
 | **4** | **DLP Secret Scanner + 1 MB Scan** | **13/13 caught (100%)**, `0` FP, **`6.66 ms` / 1 MB** | **150.2 MB/s** linear-time scan on 1 MB test input (`Write`/`Edit`/`MultiEdit` hook + opt-in `precommit`) |
 | **5** | **17 Zero-Token Boosters (Core + Scale)** | `0.257 ms` 1k-sym query \| **100% Recall@3** (5/5 probes, `0.50 ms`) | **99.8% offload**, `2.725 ms` AST codemod, `0.032 ms` sandbox slop, `0.217 ms` hook-bridge DLP, `0.129 ms` evictor prune (-91.4%); Recall@3 uses the frozen 10-guide fixture in `bench/recall-docs/` |
-| **6** | **Live MCP Protocol Footprint** | **2 tools = 230 tokens** schema overhead | Multiplexes 15 agent-facing engines through 2 JSON-RPC tools; `128.6 ms` 3-call live stdio round-trip |
+| **6** | **Live MCP Protocol Footprint** | **2 tools = 238 tokens** schema overhead | Multiplexes 15 agent-facing engines through 2 JSON-RPC tools; `128.6 ms` 3-call live stdio round-trip |
 | **7** | **Rule-Checker Fixture Self-Test** | **12/12 pairs matched**, `0` mismatches, `0` ties | Verifies `bench/grade.js` against 12 hand-written good/bad text fixtures in `bench/fixtures/` (checker self-test, not a model benchmark) |
 | **8** | **Atomic Ledger & Lockfile Stress** | **50 locked writes in `51.0 ms`** (**980 ops/s**) | `0` secret leaks, `1,497 / 1,500` cap verified |
 | **9** | **Core Harness & AST Code Graph** | **916 nodes / 3,927 edges** (`46.22 ms` build, `14.7 ms` incr, `5.207 ms` BFS) | `refine` full tamper-checked cycle **`18.01 ms`**; `pm-manual` **`0.0034 ms/op`** |
@@ -183,7 +183,7 @@ Tracks 1-9 measured live (`win32/x64`, Node `v26.13.1`, Python `3.11.15`, 16 CPU
 **Measured cost vs heavy-session estimate:**
 - **Measured live A/B (Track 10):** `$0.6314` -> `$0.5039` across 10 short synthetic tasks (`~$0.013` saved per task, ~5 turns each) on `claude-sonnet-5-5`, with the `CLAUDE.md` size confound noted above.
 - **Heavy-session estimate (`bench/cost-estimate.js`):** An illustrative 100-request session (1 full-repo discovery pass `104,563 -> 223` tokens, 20,000 history tokens compacted once by the evictor, output tokens unchanged, Claude list prices checked 2026-12-16):
-  - **Shadibrain by itself (`CLAUDE.md` unchanged; `+230` MCP schema tokens/request counted as a cost):** **$0.24** per heavy session on `claude-sonnet-5-5` with prompt caching (**$0.20** uncached), and **$0.48** on `claude-opus-5-5` (**$0.40** uncached).
+  - **Shadibrain by itself (`CLAUDE.md` unchanged; `+238` MCP schema tokens/request counted as a cost):** **$0.24** per heavy session on `claude-sonnet-5-5` with prompt caching (**$0.20** uncached), and **$0.48** on `claude-opus-5-5` (**$0.40** uncached).
   - **Conditional, if you also trim `CLAUDE.md` as `shadibrain budget` suggests (example `8,347 -> 652` token fixture; MCP schema counted once inside `652`):** **$0.34** per heavy session on `claude-sonnet-5-5` with prompt caching (**$1.78** uncached), and **$0.68** on `claude-opus-5-5` (**$3.57** uncached).
   See [method and assumptions](docs/guides/BENCHMARKS.md#dollar-estimate-per-session).
 
@@ -205,7 +205,7 @@ shadibrain migrate [--vault DIR] [--db-dir DIR] [--dry-run] [--manifest-out FILE
 shadibrain bench [--json] [--svg] [--assert-budget] # Run all 9 offline tracks, assert <700 tok ceiling & regenerate SVGs
 shadibrain check-bash "<cmd>" [--powershell]       # Test any shell command against the Bash/PowerShell Firewall
 shadibrain boost <index|query|blast|pack|contracts|memory|loop|cache-audit|skills|autofix|codemod|precommit|sandbox|evict|hook-bridge|hooks|bandit|brief> [args...]
-shadibrain mcp                                     # Launch the 230-token JSON-RPC 2.0 stdio MCP server
+shadibrain mcp                                     # Launch the 238-token JSON-RPC 2.0 stdio MCP server
 shadibrain route <plan|audit|build|tests|search|small-edit>
 shadibrain ledger <list|set|inject>                # Manage per-project DLP-redacted task ledger
 ```

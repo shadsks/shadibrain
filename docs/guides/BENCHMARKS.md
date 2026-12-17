@@ -93,7 +93,7 @@ Evaluates **104 real command vectors** across 7 threat & false-positive categori
 
 ---
 
-## Track 5: 15 Zero-Token Boosters (In-Process Core + 1,000-Symbol Scale + Recall@3)
+## Track 5: 17 Zero-Token Boosters (In-Process Core + 1,000-Symbol Scale + Recall@3)
 
 Measures BOTH pure in-process algorithm latency (what persistent MCP/library callers pay) and cold-start CLI subprocess wall time (including Python interpreter boot on Windows):
 
@@ -122,8 +122,8 @@ Measures BOTH pure in-process algorithm latency (what persistent MCP/library cal
 
 Spawns `boosters/sb_mcp_server.py` over real stdio pipes and executes `initialize` -> `tools/list` -> `tools/call`:
 
-- **Tools exposed**: `2` (`shadibrain_list`, `shadibrain_run`) covering the 13 agent-facing engines (`hook-bridge` and `hooks` are host lifecycle commands).
-- **Measured schema overhead**: `918` chars (**`+230` est. tokens per request**). Installing shadibrain adds these 230 tokens to your prompt prefix; it does not remove your other MCP servers.
+- **Tools exposed**: `2` (`shadibrain_list`, `shadibrain_run`) covering the 15 agent-facing engines (16 command names; `hook-bridge` and `hooks` are host lifecycle commands).
+- **Measured schema overhead**: `950` chars (**`+238` est. tokens per request**). Installing shadibrain adds these 238 tokens to your prompt prefix; it does not remove your other MCP servers.
 - **3-call live stdio round-trip**: **`128.6 ms`** (`callOk: true`).
 
 ---
@@ -189,10 +189,10 @@ node bench/cost-estimate.js --model claude-opus-5-5 --turns 40 --json
 
 **Measured inputs** (from `latest.json`):
 
-- MCP tool schema overhead added by shadibrain: **`+230` tokens per request** (2 tools, Track 6). Counted as a cost, once; there is no assumed 48-tool baseline.
+- MCP tool schema overhead added by shadibrain: **`+238` tokens per request** (2 tools, Track 6). Counted as a cost, once; there is no assumed 48-tool baseline.
 - One full-repo discovery pass: `104,563` -> `223` tokens (Track 5, naive read compared with `pack` + `query`, saving `104,340` tokens).
 - Context evictor packet: `91.4%` smaller (Track 5, saving `18,280` tokens on 20,000 history tokens).
-- Example `CLAUDE.md` fixture (conditional, user action only): `8,347` -> `652` tokens per request (Track 1; `652` already includes shadibrain's MCP schema once, so `230` is not subtracted a second time).
+- Example `CLAUDE.md` fixture (conditional, user action only): `8,347` -> `652` tokens per request (Track 1; `652` already includes shadibrain's MCP schema once, so `238` is not subtracted a second time).
 
 **Heavy-session assumptions** (change each one with a flag):
 

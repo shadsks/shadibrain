@@ -522,7 +522,7 @@
         <div class="metrics-strip" role="region" aria-label="Verified benchmark highlights">
           <div class="metric-cell">
             <span class="metric-label">shadibrain footprint</span>
-            <div class="metric-value pass">652 / 230 tok</div>
+            <div class="metric-value pass">652 / 238 tok</div>
             <div class="metric-sub">std footprint | 2-tool MCP</div>
           </div>
           <div class="metric-cell">
@@ -706,8 +706,8 @@
               <tr>
                 <td class="mono">06</td>
                 <td>Live MCP Protocol Footprint</td>
-                <td class="mono">2 tools = 230 tok</td>
-                <td>2-tool JSON-RPC multiplexer across 15 agent-facing engines (+230 tokens schema overhead per request); 128.6ms live 3-call stdio round-trip</td>
+                <td class="mono">2 tools = 238 tok</td>
+                <td>2-tool JSON-RPC multiplexer across 15 agent-facing engines (+238 tokens schema overhead per request); 128.6ms live 3-call stdio round-trip</td>
               </tr>
               <tr>
                 <td class="mono">07</td>
@@ -741,7 +741,7 @@
           <strong>Measured cost vs heavy-session estimate:</strong>
           Track 10 measured <strong>$0.6314 -&gt; $0.5039</strong> across 10 short synthetic tasks (~$0.013/task, with the <code>CLAUDE.md</code> confound noted above).
           For an illustrative 100-request heavy session (<code>node bench/cost-estimate.js</code>, 1 discovery pass 104,563 -&gt; 223 tok, 20k history compacted once, Claude list prices checked 2026-12-16):
-          <strong>shadibrain by itself</strong> (<code>CLAUDE.md</code> unchanged, +230 MCP schema tokens counted as a cost) saves an estimated <strong>$0.24</strong> cached (<strong>$0.20</strong> uncached) on <code>claude-sonnet-5-5</code> and <strong>$0.48</strong> cached (<strong>$0.40</strong> uncached) on <code>claude-opus-5-5</code>.
+          <strong>shadibrain by itself</strong> (<code>CLAUDE.md</code> unchanged, +238 MCP schema tokens counted as a cost) saves an estimated <strong>$0.24</strong> cached (<strong>$0.20</strong> uncached) on <code>claude-sonnet-5-5</code> and <strong>$0.48</strong> cached (<strong>$0.40</strong> uncached) on <code>claude-opus-5-5</code>.
           <strong>Conditional:</strong> if you also trim <code>CLAUDE.md</code> as <code>shadibrain budget</code> suggests (example 8,347 -&gt; 652 tok, MCP schema counted once inside 652), estimated savings are <strong>$0.34</strong> cached (<strong>$1.78</strong> uncached) on Sonnet and <strong>$0.68</strong> cached (<strong>$3.57</strong> uncached) on Opus.
         </p>
       </div>

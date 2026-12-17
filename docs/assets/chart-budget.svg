@@ -27,8 +27,8 @@
   <text x="36" y="328" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="14" font-weight="600" fill="#1A1716">shadibrain 2-Tool MCP Schema Overhead Alone</text>
   <rect x="36" y="338" width="540" height="18" rx="2" fill="#E2D6CC"/>
   <rect x="36" y="338" width="15" height="18" rx="2" fill="#7A6B63"/>
-  <text x="594" y="352" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13.5" font-weight="600" fill="#1A1716">230 tok</text>
+  <text x="594" y="352" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="13.5" font-weight="600" fill="#1A1716">238 tok</text>
   <text x="704" y="352" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12" font-weight="500" fill="#5C514B">2 tools added</text>
   <line x1="36" y1="382" x2="824" y2="382" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="36" y="404" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">Example fixture: 8,347 tok vs shadibrain standard 652 tok | MCP schema: 230 tok (2 tools) | Discovery offload: 99.8%</text>
+  <text x="36" y="404" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#5C514B">Example fixture: 8,347 tok vs shadibrain standard 652 tok | MCP schema: 238 tok (2 tools) | Discovery offload: 99.8%</text>
 </svg>

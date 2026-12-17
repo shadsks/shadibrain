@@ -53,11 +53,11 @@ function readMeasured(bench) {
 
 // Tokens saved per session, split into two scenarios:
 //   standalone: what shadibrain produces on its own (MCP discovery offload +
-//     context evictor compaction, minus its own 230-token MCP schema cost per
+//     context evictor compaction, minus its own 238-token MCP schema cost per
 //     request). Does not assume any 48-tool baseline or CLAUDE.md edits.
 //   withContextTrim: conditional total if the user also trims CLAUDE.md from
 //     the Track 1 example fixture (8,347 -> 652 tokens). The 652-token standard
-//     footprint already includes shadibrain's MCP schema once, so the 230-token
+//     footprint already includes shadibrain's MCP schema once, so the 238-token
 //     schema is not subtracted a second time.
 function tokensSaved(measured, assumptions) {
 	const discovery =
@@ -88,7 +88,7 @@ function tokensSaved(measured, assumptions) {
 // Cached case: prefix delta is written to the cache once, then read on every later turn.
 // Uncached case: prefix delta is billed as normal input on every turn.
 // Discovery and evictor savings are billed once as normal input in both cases.
-// Negative prefixPerTurn represents added token cost (e.g. shadibrain's 230-token MCP schema).
+// Negative prefixPerTurn represents added token cost (e.g. shadibrain's 238-token MCP schema).
 function sessionCostUsd(saved, price, turns) {
 	const once = ((saved.discovery + saved.evictor) * price.input) / PER_MILLION;
 	const prefixCached =

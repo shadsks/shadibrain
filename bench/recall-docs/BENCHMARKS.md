@@ -90,7 +90,7 @@ Evaluates **104 real command vectors** across 7 threat & false-positive categori
 
 ---
 
-## Track 5: 15 Zero-Token Boosters (In-Process Core + 1,000-Symbol Scale + Recall@3)
+## Track 5: 17 Zero-Token Boosters (In-Process Core + 1,000-Symbol Scale + Recall@3)
 
 Measures BOTH pure in-process algorithm latency (what persistent MCP/library callers pay) and cold-start CLI subprocess wall time (including Python interpreter boot on Windows):
 
@@ -119,8 +119,8 @@ Measures BOTH pure in-process algorithm latency (what persistent MCP/library cal
 
 Spawns `boosters/sb_mcp_server.py` over real stdio pipes and executes `initialize` -> `tools/list` -> `tools/call`:
 
-- **Tools exposed**: `2` (`shadibrain_list`, `shadibrain_run`) covering the 13 agent-facing engines (`hook-bridge` and `hooks` are host lifecycle commands).
-- **Measured schema size**: `918` chars (**`230` est. tokens**) vs typical 48-tool multi-MCP stack (`~11,200` est. tokens) -> **-97.9% MCP schema tax**.
+- **Tools exposed**: `2` (`shadibrain_list`, `shadibrain_run`) covering the 15 agent-facing engines (16 command names; `hook-bridge` and `hooks` are host lifecycle commands).
+- **Measured schema size**: `950` chars (**`238` est. tokens**) vs typical 48-tool multi-MCP stack (`~11,200` est. tokens) -> **-97.9% MCP schema tax**.
 - **3-call live stdio round-trip**: **`127.9 ms`** (`callOk: true`).
 
 ---
