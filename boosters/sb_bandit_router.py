@@ -44,6 +44,7 @@ DEFAULT_COST_PENALTY = 0.06
 LOCK_TIMEOUT_S = 5.0
 LOCK_RETRY_S = 0.02
 LOCK_STALE_AGE_S = 15.0
+LOCK_FORCE_STALE_MULTIPLIER = 10.0
 
 ROUTE_KEYWORDS: dict[str, list[str]] = {
     "audit": ["audit", "security", "review", "diff", "vulnerability", "risky", "cve", "bug hunt"],
@@ -207,6 +208,7 @@ def _state_lock(
     lock_path = state_path.with_name(f"{state_path.name}.lock")
     state_path.parent.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + max(0.0, timeout_s)
+    force_stale_age_s = max(0.0, stale_age_s) * LOCK_FORCE_STALE_MULTIPLIER
     acquired = False
     last_err: OSError | None = None
     while True:
@@ -223,14 +225,15 @@ def _state_lock(
             try:
                 age = time.time() - lock_path.stat().st_mtime
                 if age >= stale_age_s:
-                    # Remove a stale lock only when age exceeds stale_age_s and the recorded
-                    # PID is unreadable or not alive. On Windows, PID liveness is checked only
-                    # for the current process, and across platforms a narrow check-then-unlink
-                    # window remains for concurrent writers recovering post-crash; full mutual
-                    # exclusion under post-crash contention requires OS advisory locks
-                    # (fcntl.flock / msvcrt.locking).
+                    # Remove a stale lock when age exceeds stale_age_s and the recorded PID
+                    # is unreadable or not alive, or when age is far beyond stale_age_s
+                    # (reused PID after a crash). On Windows, PID liveness is checked only
+                    # for the current process (os.kill is never called on Windows). Across
+                    # platforms a narrow check-then-unlink window remains for concurrent
+                    # writers recovering post-crash; full mutual exclusion under post-crash
+                    # contention requires OS advisory locks (fcntl.flock / msvcrt.locking).
                     holder_pid = _read_lock_pid(lock_path)
-                    if holder_pid is None or not _pid_is_alive(holder_pid):
+                    if age >= force_stale_age_s or holder_pid is None or not _pid_is_alive(holder_pid):
                         lock_path.unlink(missing_ok=True)
                         unlinked = True
             except OSError as exc:
@@ -256,16 +259,16 @@ def _state_lock(
             sys.stderr.write(f"shadibrain bandit: failed to remove lock {lock_path}: {exc}\n")
 
 
-def _backup_corrupt_state(p: Path) -> Path | None:
+def _backup_corrupt_state(p: Path) -> tuple[Path | None, str]:
     if not p.exists():
-        return None
+        return None, "state file does not exist"
     ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     backup = p.with_name(f"{p.name}.corrupt-{ts}")
     try:
         os.replace(p, backup)
-        return backup
-    except OSError:
-        return None
+        return backup, ""
+    except OSError as exc:
+        return None, str(exc)
 
 
 def _save_state_unlocked(state: dict[str, Any], p: Path) -> Path:
@@ -281,17 +284,21 @@ def _save_state_unlocked(state: dict[str, Any], p: Path) -> Path:
 
 
 def _handle_corrupt_state(p: Path, detail: str, *, for_write: bool = False) -> dict[str, Any]:
-    backup = _backup_corrupt_state(p)
+    backup, backup_err = _backup_corrupt_state(p)
     if backup is not None:
         sys.stderr.write(f"shadibrain bandit: {detail} at {p} (backed up to {backup}); resetting state.\n")
         fresh = _empty_state()
         _save_state_unlocked(fresh, p)
         return fresh
-    sys.stderr.write(
-        f"shadibrain bandit: {detail} at {p}; backup failed, leaving file untouched and using in-memory fresh state.\n"
-    )
+    reason = f" ({backup_err})" if backup_err else ""
     if for_write:
-        raise OSError(f"refusing to overwrite corrupt bandit state at {p}: backup failed")
+        sys.stderr.write(
+            f"shadibrain bandit: {detail} at {p}; backup failed{reason}, leaving file untouched and refusing write.\n"
+        )
+        raise OSError(f"refusing to overwrite corrupt bandit state at {p}: backup failed{reason}")
+    sys.stderr.write(
+        f"shadibrain bandit: {detail} at {p}; backup failed{reason}, leaving file untouched and continuing with in-memory fresh state.\n"
+    )
     return _empty_state()
 
 

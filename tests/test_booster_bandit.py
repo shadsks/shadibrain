@@ -11,10 +11,13 @@ import io
 import json
 import os
 import random
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "boosters"))
@@ -410,15 +413,21 @@ class TestBoosterBandit(unittest.TestCase):
         corrupt_payload = "{not valid json"
         state_file.write_text(corrupt_payload, encoding="utf-8")
 
-        orig_backup = bandit._backup_corrupt_state
-        bandit._backup_corrupt_state = lambda _p: None  # type: ignore[assignment]
-        try:
+        err_msg = "simulated backup permission denied"
+
+        def fail_replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+            raise OSError(err_msg)
+
+        with mock.patch.object(os, "replace", side_effect=fail_replace):
             err_buf = io.StringIO()
             with contextlib.redirect_stderr(err_buf):
                 loaded = bandit.load_state(state_file)
             self.assertEqual(loaded["routes"], {})
-            self.assertIn(str(state_file), err_buf.getvalue())
-            self.assertIn("backup failed", err_buf.getvalue().lower())
+            read_err = err_buf.getvalue()
+            self.assertIn(str(state_file), read_err)
+            self.assertIn("backup failed", read_err.lower())
+            self.assertIn(err_msg, read_err)
+            self.assertIn("in-memory fresh state", read_err.lower())
             self.assertEqual(state_file.read_text(encoding="utf-8"), corrupt_payload)
 
             # Invalid schema also preserves the file when backup fails
@@ -429,35 +438,71 @@ class TestBoosterBandit(unittest.TestCase):
                 loaded2 = bandit.load_state(state_file)
             self.assertEqual(loaded2["routes"], {})
             self.assertIn(str(state_file), err_buf2.getvalue())
+            self.assertIn(err_msg, err_buf2.getvalue())
             self.assertEqual(state_file.read_text(encoding="utf-8"), bad_schema)
 
-            # Write path refuses to overwrite unbacked corrupt state
+            # Write path refuses to overwrite unbacked corrupt state and reports the error reason
             err_buf3 = io.StringIO()
-            with contextlib.redirect_stderr(err_buf3):
-                with self.assertRaises(OSError):
-                    bandit.record_outcome(
-                        "build", "claude-code", "sonnet", "high", passed=True, state_path=state_file
-                    )
+            with contextlib.redirect_stderr(err_buf3), self.assertRaises(OSError) as ctx:
+                bandit.record_outcome(
+                    "build", "claude-code", "sonnet", "high", passed=True, state_path=state_file
+                )
+            write_err = err_buf3.getvalue()
+            self.assertIn("backup failed", write_err.lower())
+            self.assertIn(err_msg, write_err)
+            self.assertIn("refusing", write_err.lower())
+            self.assertNotIn("in-memory fresh state", write_err.lower())
+            self.assertIn(err_msg, str(ctx.exception))
             self.assertEqual(state_file.read_text(encoding="utf-8"), bad_schema)
-        finally:
-            bandit._backup_corrupt_state = orig_backup  # type: ignore[assignment]
 
     def test_stale_lock_not_removed_while_holder_pid_is_alive(self) -> None:
         state_file = self.tmp_path / "live-lock.json"
         lock_file = state_file.with_name(f"{state_file.name}.lock")
         lock_file.write_text(f"{os.getpid()}\n", encoding="utf-8")
-        stale_ts = 1_000_000_000.0
+        stale_ts = time.time() - 10.0
         os.utime(lock_file, (stale_ts, stale_ts))
 
-        with self.assertRaises(TimeoutError):
-            with bandit._state_lock(state_file, timeout_s=0.06, stale_age_s=1.0):
-                pass
+        with self.assertRaises(TimeoutError), bandit._state_lock(state_file, timeout_s=0.06, stale_age_s=5.0):
+            pass
         self.assertTrue(lock_file.exists(), "lock held by live PID was removed")
 
         # Unreadable PID with stale age is still recovered
         lock_file.write_text("not-a-pid\n", encoding="utf-8")
         os.utime(lock_file, (stale_ts, stale_ts))
-        with bandit._state_lock(state_file, timeout_s=0.5, stale_age_s=1.0):
+        with bandit._state_lock(state_file, timeout_s=0.5, stale_age_s=5.0):
+            self.assertEqual(lock_file.read_text(encoding="utf-8").strip(), str(os.getpid()))
+        self.assertFalse(lock_file.exists())
+
+    def test_far_stale_own_pid_lock_is_recovered_without_sleeping(self) -> None:
+        state_file = self.tmp_path / "far-stale-own-pid.json"
+        lock_file = state_file.with_name(f"{state_file.name}.lock")
+        lock_file.write_text(f"{os.getpid()}\n", encoding="utf-8")
+        fixed_old_ts = 1_000_000_000.0
+        os.utime(lock_file, (fixed_old_ts, fixed_old_ts))
+
+        self.assertGreater(bandit.LOCK_FORCE_STALE_MULTIPLIER, 1.0)
+        with bandit._state_lock(state_file, timeout_s=0.5, stale_age_s=bandit.LOCK_STALE_AGE_S):
+            self.assertEqual(lock_file.read_text(encoding="utf-8").strip(), str(os.getpid()))
+        self.assertFalse(lock_file.exists())
+
+        if os.name == "nt":
+            with mock.patch.object(os, "kill", side_effect=AssertionError("os.kill must never be called on Windows")):
+                self.assertFalse(bandit._pid_is_alive(999999))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX os.kill liveness check")
+    def test_posix_dead_subprocess_pid_lock_is_recovered(self) -> None:
+        proc = subprocess.Popen([sys.executable, "-c", "pass"])
+        proc.wait(timeout=5.0)
+        dead_pid = proc.pid
+
+        self.assertFalse(bandit._pid_is_alive(dead_pid))
+        state_file = self.tmp_path / "posix-dead-pid.json"
+        lock_file = state_file.with_name(f"{state_file.name}.lock")
+        lock_file.write_text(f"{dead_pid}\n", encoding="utf-8")
+        stale_ts = time.time() - 10.0
+        os.utime(lock_file, (stale_ts, stale_ts))
+
+        with bandit._state_lock(state_file, timeout_s=0.5, stale_age_s=5.0):
             self.assertEqual(lock_file.read_text(encoding="utf-8").strip(), str(os.getpid()))
         self.assertFalse(lock_file.exists())
 
