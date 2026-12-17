@@ -60,6 +60,13 @@ CACHED_PREFIX_NOISE = [
     re.compile(r"(?i)\bplease be concise and accurate\b[^.\n]*\.?"),
 ]
 
+PRIVATE_KEY_BLOCK_RE = re.compile(
+    r"-----BEGIN ([A-Z0-9 ]*)PRIVATE KEY-----(?:(?!-----BEGIN )[\s\S])*?-----END \1PRIVATE KEY-----"
+)
+PRIVATE_KEY_LINE_RE = re.compile(
+    r"-----BEGIN ([A-Z0-9 ]*)PRIVATE KEY-----.*?(?:-----END \1PRIVATE KEY-----|$)"
+)
+
 
 def _clamp_max_chars(max_chars: int) -> int:
     try:
@@ -77,7 +84,10 @@ def _clamp_max_chars(max_chars: int) -> int:
 def _mask_secrets_line(line: str) -> str:
     masked = line
     for rule_name, pat in precommit.DLP_RULES:
-        masked = pat.sub(f"[REDACTED {rule_name}]", masked)
+        if rule_name == "private_key":
+            masked = PRIVATE_KEY_LINE_RE.sub("[REDACTED private_key]", masked)
+        else:
+            masked = pat.sub(f"[REDACTED {rule_name}]", masked)
 
     def _replace_assign(m: re.Match[str]) -> str:
         val = m.group(1)
@@ -91,7 +101,8 @@ def _mask_secrets_line(line: str) -> str:
 
 
 def _mask_secrets(text: str) -> str:
-    return "\n".join(_mask_secrets_line(line) for line in text.splitlines())
+    redacted = PRIVATE_KEY_BLOCK_RE.sub("[REDACTED private_key]", text)
+    return "\n".join(_mask_secrets_line(line) for line in redacted.splitlines())
 
 
 def _safe_task_id(task_id: str, limit: int = MAX_TASK_ID_CHARS) -> str:

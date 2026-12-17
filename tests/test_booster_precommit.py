@@ -67,6 +67,21 @@ class TestBoosterPrecommit(unittest.TestCase):
         self.assertTrue(ok_res["ok"])
         self.assertEqual(ok_res["findings"], [])
 
+    def test_dlp_detects_trailing_dash_tokens_without_truncating_match(self) -> None:
+        cases = [
+            ("jwt_token", "eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0" + "." + "12345678--"),
+            ("openai_api_key", "sk-" + "proj-" + "123456789012345678--"),
+            ("google_api_key", "AIza" + "1234567890123456789012345678--"),
+            ("google_oauth", "ya29" + "." + "123456789012345678--"),
+            ("slack_token", "xox" + "b-" + "12345678901234--"),
+        ]
+        for rule_name, token in cases:
+            with self.subTest(rule=rule_name):
+                hits = sb_git_precommit.scan_dlp_line(f'TOKEN = "{token}"')
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(hits[0]["rule"], rule_name)
+                self.assertTrue(hits[0]["preview"].endswith("--"), hits[0])
+
     def test_detects_swallowed_errors_and_weakened_tests(self) -> None:
         swallow_inline = "except ValueError: " + "pass"
         swallow_js = "try { run(); } catch (err) " + "{}"

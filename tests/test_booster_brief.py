@@ -198,6 +198,60 @@ class TestBoosterBrief(unittest.TestCase):
         self.assertIn("verify login passes without [REDACTED github_token] in logs", res["compiled"])
         self.assertIn("do not commit [REDACTED github_token] into deploy config", res["compiled"])
 
+    def test_private_key_span_masking_hides_one_line_pem_body_and_preserves_prefix(self) -> None:
+        pem_begin = "-----BEGIN " + "RSA PRIVATE KEY-----"
+        pem_end = "-----END " + "RSA PRIVATE KEY-----"
+        pem_body = "MIIE" + "owIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo"
+
+        # One-line escaped PEM (as found in .env or JSON) masks header, body, and end marker
+        one_line = f'Update auth.py\nKEY="{pem_begin}\\n{pem_body}\\n{pem_end}"'
+        res_one = compiler.compile_brief(one_line, self.repo)
+        self.assertNotIn(pem_body, res_one["compiled"])
+        self.assertNotIn(pem_begin, res_one["compiled"])
+        self.assertNotIn(pem_end, res_one["compiled"])
+        self.assertIn('KEY="[REDACTED private_key]"', res_one["compiled"])
+
+        # Header-only line is masked cleanly
+        hdr_only = f"Update auth.py\n{pem_begin}"
+        res_hdr = compiler.compile_brief(hdr_only, self.repo)
+        self.assertNotIn(pem_begin, res_hdr["compiled"])
+        self.assertIn("[REDACTED private_key]", res_hdr["compiled"])
+
+        # Prefix text before the key is preserved, and missing END masks through end of line
+        prefix_no_end = f"Update auth.py\nkeep-prefix {pem_begin}\\n{pem_body}"
+        res_no_end = compiler.compile_brief(prefix_no_end, self.repo)
+        self.assertNotIn(pem_body, res_no_end["compiled"])
+        self.assertIn("keep-prefix [REDACTED private_key]", res_no_end["compiled"])
+
+        # Prefix and suffix around a complete one-line PEM are both preserved
+        prefix_with_end = f"Update auth.py\nkeep-prefix {pem_begin}\\n{pem_body}\\n{pem_end} keep-suffix"
+        res_both = compiler.compile_brief(prefix_with_end, self.repo)
+        self.assertNotIn(pem_body, res_both["compiled"])
+        self.assertIn("keep-prefix [REDACTED private_key] keep-suffix", res_both["compiled"])
+
+        # Multi-line paired PEM across separate lines masks the body and keeps surrounding text
+        multi_line = f"Update auth.py\nkeep-before\n{pem_begin}\n{pem_body}\n{pem_end}\nkeep-after"
+        res_multi = compiler.compile_brief(multi_line, self.repo)
+        self.assertNotIn(pem_body, res_multi["compiled"])
+        self.assertNotIn(pem_begin, res_multi["compiled"])
+        self.assertNotIn(pem_end, res_multi["compiled"])
+        self.assertIn("keep-before\n[REDACTED private_key]\nkeep-after", res_multi["compiled"])
+
+    def test_trailing_dashes_masked_for_dash_accepting_token_rules(self) -> None:
+        cases = [
+            ("jwt_token", "eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0" + "." + "abcdef1234sig--"),
+            ("openai_api_key", "sk-" + "proj-" + "1234567890abcdefghij--"),
+            ("google_api_key", "AIza" + "SyD1234567890abcdefghijklmnop--"),
+            ("google_oauth", "ya29" + "." + "a0AfH6SM1234567890abcd--"),
+            ("slack_token", "xox" + "b-" + "1234567890123456--"),
+        ]
+        for rule_name, token in cases:
+            with self.subTest(rule=rule_name):
+                res = compiler.compile_brief(f"Update auth.py\nval={token} ok", self.repo)
+                self.assertNotIn(token, res["compiled"])
+                self.assertIn(f"val=[REDACTED {rule_name}] ok", res["compiled"])
+                self.assertNotIn(f"[REDACTED {rule_name}]-", res["compiled"])
+
     def test_long_task_id_is_capped_and_preserves_headers_at_min_budget(self) -> None:
         long_id = "T-" + ("x" * 200)
         res = compiler.compile_brief(
