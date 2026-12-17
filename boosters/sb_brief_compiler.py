@@ -156,6 +156,14 @@ def _infer_test_cmd(impacted_tests: list[str]) -> str:
     return ""
 
 
+def _truncate_clause(text: str, limit: int) -> tuple[str, bool]:
+    if len(text) <= limit:
+        return text, False
+    if limit <= 3:
+        return text[:limit], True
+    return text[: limit - 3].rstrip() + "...", True
+
+
 def _assemble_within_budget(
     header: str,
     objective: str,
@@ -169,14 +177,36 @@ def _assemble_within_budget(
     truncated = False
     included_sections = ["Objective", "Done when", "Never touch", "Stop if"]
 
-    contract_lines = [
-        f"Done when: {done_when}",
-        f"Never touch: {never_touch}",
-        f"Stop if: {stop_if}",
+    contract_pairs = [
+        ("Done when: ", done_when),
+        ("Never touch: ", never_touch),
+        ("Stop if: ", stop_if),
     ]
+    contract_lines = [f"{prefix}{val}" for prefix, val in contract_pairs]
     fixed_overhead = len(header) + 1 + sum(len(l) + 1 for l in contract_lines) + len(CLOSING_TAG)
     obj_prefix = "Objective: "
     avail_for_obj = cap - fixed_overhead - len(obj_prefix) - 1
+
+    if avail_for_obj < 16:
+        framing = (
+            len(header)
+            + 1
+            + len(obj_prefix)
+            + 1
+            + sum(len(prefix) + 1 for prefix, _ in contract_pairs)
+            + len(CLOSING_TAG)
+        )
+        per_clause_budget = max(MIN_CLAUSE_LEN + 3, (cap - framing - 16) // 3)
+        clause_cap = min(max(MIN_CLAUSE_LEN + 3, cap // 5), per_clause_budget)
+        capped_lines: list[str] = []
+        for prefix, val in contract_pairs:
+            capped_val, was_cut = _truncate_clause(val, clause_cap)
+            if was_cut:
+                truncated = True
+            capped_lines.append(f"{prefix}{capped_val}")
+        contract_lines = capped_lines
+        fixed_overhead = len(header) + 1 + sum(len(l) + 1 for l in contract_lines) + len(CLOSING_TAG)
+        avail_for_obj = cap - fixed_overhead - len(obj_prefix) - 1
 
     obj_text = objective
     if avail_for_obj < 16:

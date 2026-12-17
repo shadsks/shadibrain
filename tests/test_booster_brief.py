@@ -182,6 +182,27 @@ class TestBoosterBrief(unittest.TestCase):
                 self.assertNotIn(secret, res["compiled"])
                 self.assertIn("[REDACTED", res["compiled"])
 
+    def test_oversized_contract_clauses_survive_within_cap(self) -> None:
+        done_huge = "tests pass for " + ("a" * 9000)
+        never_huge = "never edit " + ("b" * 9000)
+        stop_huge = "stop immediately on " + ("c" * 9000)
+        for cap in (240, 1800, compiler.HARD_MAX_CHARS):
+            with self.subTest(cap=cap):
+                res = compiler.compile_brief(
+                    "Update auth.py validation logic",
+                    self.repo,
+                    max_chars=cap,
+                    done_when=done_huge,
+                    never_touch=never_huge,
+                    stop_if=stop_huge,
+                )
+                self.assertLessEqual(res["chars"], cap)
+                self.assertTrue(res["truncated"])
+                for header in ("Objective:", "Done when:", "Never touch:", "Stop if:"):
+                    self.assertIn(header, res["compiled"])
+                self.assertTrue(res["compiled"].endswith("</worker-ir>"))
+                self.assertTrue(res["validation"]["valid"], res["validation"])
+
     def test_cli_validate_and_strict_modes_handle_corrupt_json_safely(self) -> None:
         # Strict compile fails with exit 2 when overridden with placeholder clause
         out_strict = io.StringIO()
