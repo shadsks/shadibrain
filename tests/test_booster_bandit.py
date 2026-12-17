@@ -277,6 +277,112 @@ class TestBoosterBandit(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertTrue(json.loads(out_rst.getvalue())["reset"])
 
+    def test_string_false_passed_values_do_not_raise_posterior(self) -> None:
+        state_file = self.tmp_path / "string-passed.json"
+        baseline = bandit.pick_route(route="build", strategy="ucb1", explore=False, state_path=state_file)
+        base_by_key = {a["armKey"]: a["posteriorPass"] for a in baseline["rankedChain"]}
+
+        # Inject string "false" and other non-bool/0/1 passed values
+        state_file.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "updatedAt": 1.0,
+                    "routes": {
+                        "build": [
+                            {"ts": 1_800_000_000.0, "armKey": "claude-code:opus:medium", "passed": "false"},
+                            {"ts": 1_800_000_001.0, "armKey": "claude-code:opus:medium", "passed": "0"},
+                            {"ts": 1_800_000_002.0, "armKey": "claude-code:opus:medium", "passed": "true"},
+                            {"ts": 1_800_000_003.0, "armKey": "claude-code:opus:medium", "passed": 2},
+                        ]
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        loaded = bandit.load_state(state_file)
+        self.assertEqual(loaded["routes"]["build"], [])
+
+        after = bandit.pick_route(
+            route="build", strategy="ucb1", explore=False, state_path=state_file, now=1_800_000_010.0
+        )
+        after_by_key = {a["armKey"]: a["posteriorPass"] for a in after["rankedChain"]}
+        self.assertEqual(after_by_key["claude-code:opus:medium"], base_by_key["claude-code:opus:medium"])
+
+    def test_list_typed_cost_weights_does_not_crash_pick(self) -> None:
+        custom_matrix = self.tmp_path / "list-cost-matrix.json"
+        custom_matrix.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "banditPriors": {"costWeights": ["not", "a", "dict"]},
+                    "routes": {
+                        "build": {
+                            "chain": [
+                                {"provider": "claude-code", "model": "sonnet", "effort": "high"},
+                                {"provider": "claude-code", "model": "opus", "effort": "medium"},
+                            ]
+                        }
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        res = bandit.pick_route(route="build", matrix_path=custom_matrix)
+        self.assertIsNotNone(res["selected"])
+        self.assertEqual(res["selected"]["armKey"], "claude-code:sonnet:high")
+
+    def test_corrupt_state_is_backed_up_and_lock_released_after_exception(self) -> None:
+        state_file = self.tmp_path / "corrupt-backup.json"
+        corrupt_payload = "{corrupt json payload"
+        state_file.write_text(corrupt_payload, encoding="utf-8")
+
+        err_buf = io.StringIO()
+        with contextlib.redirect_stderr(err_buf):
+            loaded = bandit.load_state(state_file)
+        self.assertEqual(loaded["routes"], {})
+        self.assertIn("corrupt", err_buf.getvalue().lower())
+        backups = list(self.tmp_path.glob("corrupt-backup.json.corrupt-*"))
+        self.assertEqual(len(backups), 1, f"expected 1 backup, found {backups}")
+        self.assertEqual(backups[0].read_text(encoding="utf-8"), corrupt_payload)
+
+        # Lock is released even when an exception occurs during state write
+        lock_file = state_file.with_name(f"{state_file.name}.lock")
+        orig_replace = os.replace
+
+        def fail_replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+            raise OSError("simulated disk failure")
+
+        os.replace = fail_replace  # type: ignore[assignment]
+        try:
+            with self.assertRaises(OSError):
+                bandit.record_outcome("build", "claude-code", "sonnet", "high", passed=True, state_path=state_file)
+        finally:
+            os.replace = orig_replace  # type: ignore[assignment]
+
+        self.assertFalse(lock_file.exists(), "lock file was not released after exception")
+        # Stale lock file is cleared automatically
+        lock_file.write_text("999999\n", encoding="utf-8")
+        stale_ts = 1_000_000_000.0
+        os.utime(lock_file, (stale_ts, stale_ts))
+        # Subsequent write succeeds cleanly and removes stale lock
+        rec = bandit.record_outcome("build", "claude-code", "sonnet", "high", passed=True, state_path=state_file)
+        self.assertTrue(rec["recorded"])
+        self.assertFalse(lock_file.exists())
+
+    def test_leaderboard_rejects_unknown_route(self) -> None:
+        state_file = self.tmp_path / "lb-unknown.json"
+        with self.assertRaises(ValueError):
+            bandit.leaderboard(route="does-not-exist", state_path=state_file)
+
+        out_buf = io.StringIO()
+        err_buf = io.StringIO()
+        with contextlib.redirect_stdout(out_buf), contextlib.redirect_stderr(err_buf):
+            rc = bandit.main(["leaderboard", "--route", "does-not-exist", "--state", str(state_file)])
+        self.assertNotEqual(rc, 0)
+        self.assertIn("unknown route", err_buf.getvalue().lower())
+        self.assertEqual(out_buf.getvalue(), "")
+
 
 if __name__ == "__main__":
     unittest.main()

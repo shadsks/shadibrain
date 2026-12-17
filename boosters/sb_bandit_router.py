@@ -14,6 +14,7 @@ Combines static model routing chains with empirical outcome tracking:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import math
 import os
@@ -40,6 +41,9 @@ DEFAULT_RANK_ALPHA_STEP = 0.8
 DEFAULT_RANK_BETA_STEP = 0.5
 DEFAULT_UCB_C = 0.25
 DEFAULT_COST_PENALTY = 0.06
+LOCK_TIMEOUT_S = 5.0
+LOCK_RETRY_S = 0.02
+LOCK_STALE_AGE_S = 15.0
 
 ROUTE_KEYWORDS: dict[str, list[str]] = {
     "audit": ["audit", "security", "review", "diff", "vulnerability", "risky", "cve", "bug hunt"],
@@ -154,27 +158,117 @@ def classify_route(task: str, available_routes: list[str] | None = None) -> tupl
     return best, scores
 
 
-def load_state(state_path: Path | None = None) -> dict[str, Any]:
-    p = state_path or default_state_path()
+def _parse_passed(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return 1 if value else 0
+    if isinstance(value, int) and value in (0, 1):
+        return value
+    return None
+
+
+@contextlib.contextmanager
+def _state_lock(
+    state_path: Path,
+    timeout_s: float = LOCK_TIMEOUT_S,
+    stale_age_s: float = LOCK_STALE_AGE_S,
+):
+    lock_path = state_path.with_name(f"{state_path.name}.lock")
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+    deadline = time.monotonic() + max(0.0, timeout_s)
+    acquired = False
+    last_err: OSError | None = None
+    while True:
+        try:
+            fd = os.open(str(lock_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            try:
+                os.write(fd, f"{os.getpid()}\n".encode("ascii"))
+            finally:
+                os.close(fd)
+            acquired = True
+            break
+        except FileExistsError:
+            unlinked = False
+            try:
+                age = time.time() - lock_path.stat().st_mtime
+                if age >= stale_age_s:
+                    lock_path.unlink(missing_ok=True)
+                    unlinked = True
+            except OSError as exc:
+                last_err = exc
+            if unlinked and time.monotonic() < deadline:
+                continue
+        except PermissionError as exc:
+            last_err = exc
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(LOCK_RETRY_S)
+    if not acquired:
+        detail = f" ({last_err})" if last_err else ""
+        raise TimeoutError(f"timed out acquiring bandit state lock: {lock_path}{detail}")
+    try:
+        yield lock_path
+    finally:
+        try:
+            lock_path.unlink(missing_ok=True)
+        except OSError as exc:
+            sys.stderr.write(f"shadibrain bandit: failed to remove lock {lock_path}: {exc}\n")
+
+
+def _backup_corrupt_state(p: Path) -> Path | None:
+    if not p.exists():
+        return None
+    ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+    backup = p.with_name(f"{p.name}.corrupt-{ts}")
+    try:
+        os.replace(p, backup)
+        return backup
+    except OSError:
+        return None
+
+
+def _save_state_unlocked(state: dict[str, Any], p: Path) -> Path:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f"{p.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    try:
+        os.replace(tmp, p)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+    return p
+
+
+def _load_state_unlocked(p: Path) -> dict[str, Any]:
     if not p.exists():
         return _empty_state()
     try:
         raw = json.loads(p.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
-        sys.stderr.write(f"shadibrain bandit: corrupt state at {p} ({exc}); resetting state.\n")
+        backup = _backup_corrupt_state(p)
+        note = f" (backed up to {backup})" if backup else ""
+        sys.stderr.write(f"shadibrain bandit: corrupt state at {p} ({exc}){note}; resetting state.\n")
         fresh = _empty_state()
-        save_state(fresh, p)
+        _save_state_unlocked(fresh, p)
         return fresh
     if not isinstance(raw, dict) or not isinstance(raw.get("routes"), dict):
-        sys.stderr.write(f"shadibrain bandit: invalid state schema at {p}; resetting state.\n")
+        backup = _backup_corrupt_state(p)
+        note = f" (backed up to {backup})" if backup else ""
+        sys.stderr.write(f"shadibrain bandit: invalid state schema at {p}{note}; resetting state.\n")
         fresh = _empty_state()
-        save_state(fresh, p)
+        _save_state_unlocked(fresh, p)
         return fresh
     cleaned_routes: dict[str, list[dict[str, Any]]] = {}
     for rname, events in raw["routes"].items():
         if not isinstance(rname, str) or not isinstance(events, list):
             continue
-        valid = [ev for ev in events if isinstance(ev, dict) and isinstance(ev.get("armKey"), str)]
+        valid: list[dict[str, Any]] = []
+        for ev in events:
+            if not isinstance(ev, dict) or not isinstance(ev.get("armKey"), str):
+                continue
+            parsed_pass = _parse_passed(ev.get("passed"))
+            if parsed_pass is None:
+                continue
+            valid.append({**ev, "passed": parsed_pass})
         cleaned_routes[rname] = valid[-MAX_EVENTS_PER_ROUTE:]
     return {
         "version": STATE_VERSION,
@@ -183,17 +277,18 @@ def load_state(state_path: Path | None = None) -> dict[str, Any]:
     }
 
 
+def load_state(state_path: Path | None = None) -> dict[str, Any]:
+    p = state_path or default_state_path()
+    if not p.exists():
+        return _empty_state()
+    with _state_lock(p):
+        return _load_state_unlocked(p)
+
+
 def save_state(state: dict[str, Any], state_path: Path | None = None) -> Path:
     p = state_path or default_state_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
-    try:
-        os.replace(tmp, p)
-    except OSError:
-        tmp.unlink(missing_ok=True)
-        raise
-    return p
+    with _state_lock(p):
+        return _save_state_unlocked(state, p)
 
 
 def reset_state(state_path: Path | None = None) -> dict[str, Any]:
@@ -265,24 +360,26 @@ def record_outcome(
     entry = {"provider": provider, "model": model, "effort": effort}
     ak = arm_key(entry)
     now = _safe_float(ts, time.time(), lo=0.0) if ts is not None else time.time()
-    state = load_state(state_path)
-    events = state["routes"].setdefault(clean_route, [])
-    events.append(
-        {
-            "ts": now,
-            "armKey": ak,
-            "provider": str(provider or "default"),
-            "model": str(model or "standard"),
-            "effort": str(effort or "medium"),
-            "passed": 1 if passed else 0,
-            "tokens": max(0, int(tokens)),
-            "durationS": _safe_float(duration_s, 0.0, lo=0.0),
-        }
-    )
-    if len(events) > MAX_EVENTS_PER_ROUTE:
-        state["routes"][clean_route] = events[-MAX_EVENTS_PER_ROUTE:]
-    state["updatedAt"] = now
-    saved = save_state(state, state_path)
+    p = state_path or default_state_path()
+    with _state_lock(p):
+        state = _load_state_unlocked(p)
+        events = state["routes"].setdefault(clean_route, [])
+        events.append(
+            {
+                "ts": now,
+                "armKey": ak,
+                "provider": str(provider or "default"),
+                "model": str(model or "standard"),
+                "effort": str(effort or "medium"),
+                "passed": 1 if passed else 0,
+                "tokens": max(0, int(tokens)),
+                "durationS": _safe_float(duration_s, 0.0, lo=0.0),
+            }
+        )
+        if len(events) > MAX_EVENTS_PER_ROUTE:
+            state["routes"][clean_route] = events[-MAX_EVENTS_PER_ROUTE:]
+        state["updatedAt"] = now
+        saved = _save_state_unlocked(state, p)
     return {
         "recorded": True,
         "route": clean_route,
@@ -310,7 +407,10 @@ def _arm_stats(
         ev_ts = _safe_float(ev.get("ts"), ref_now, lo=0.0)
         age = max(0.0, ref_now - ev_ts)
         w = math.exp(-decay_lambda * age)
-        passed = 1.0 if ev.get("passed") else 0.0
+        parsed_pass = _parse_passed(ev.get("passed"))
+        if parsed_pass is None:
+            continue
+        passed = 1.0 if parsed_pass == 1 else 0.0
         tokens = _safe_float(ev.get("tokens"), 0.0, lo=0.0)
         s = stats.setdefault(ak, {"w_trials": 0.0, "w_pass": 0.0, "w_tokens": 0.0, "raw_n": 0.0})
         s["w_trials"] += w
@@ -344,7 +444,9 @@ def _score_arm(
     beta_step = _safe_float(priors_cfg.get("rankBetaStep"), DEFAULT_RANK_BETA_STEP, lo=0.0)
     ucb_c = _safe_float(priors_cfg.get("ucbExploration"), DEFAULT_UCB_C, lo=0.0)
     cost_penalty = _safe_float(priors_cfg.get("costPenalty"), DEFAULT_COST_PENALTY, lo=0.0)
-    cost_map = {**DEFAULT_MODEL_COST_WEIGHT, **(priors_cfg.get("costWeights") or {})}
+    raw_cost_weights = priors_cfg.get("costWeights")
+    extra_cost_weights = raw_cost_weights if isinstance(raw_cost_weights, dict) else {}
+    cost_map = {**DEFAULT_MODEL_COST_WEIGHT, **extra_cost_weights}
 
     prior_alpha = _safe_float(entry.get("priorAlpha"), max(1.0, base_alpha - idx * alpha_step), lo=0.1)
     prior_beta = _safe_float(entry.get("priorBeta"), base_beta + idx * beta_step, lo=0.1)
@@ -469,7 +571,14 @@ def leaderboard(
     state_path: Path | None = None,
 ) -> dict[str, Any]:
     matrix = load_route_matrix(matrix_path)
-    routes = [route] if route else list((matrix.get("routes") or {}).keys())
+    available = matrix.get("routes") if isinstance(matrix.get("routes"), dict) else {}
+    if route:
+        if route not in available:
+            known = ", ".join(sorted(available.keys()))
+            raise ValueError(f"unknown route {route!r}; available routes: {known}")
+        routes = [route]
+    else:
+        routes = list(available.keys())
     out: dict[str, Any] = {}
     for r in routes:
         res = pick_route(
@@ -575,7 +684,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "leaderboard":
-        res = leaderboard(route=args.route or None, matrix_path=matrix_p, state_path=state_p)
+        try:
+            res = leaderboard(route=args.route or None, matrix_path=matrix_p, state_path=state_p)
+        except ValueError as exc:
+            sys.stderr.write(f"shadibrain bandit: {exc}\n")
+            return 2
         if args.json:
             print(json.dumps(res, indent=2))
             return 0
