@@ -383,6 +383,84 @@ class TestBoosterBandit(unittest.TestCase):
         self.assertIn("unknown route", err_buf.getvalue().lower())
         self.assertEqual(out_buf.getvalue(), "")
 
+    def test_record_outcome_rejects_non_bool_passed_values(self) -> None:
+        state_file = self.tmp_path / "strict-passed.json"
+        for bad in ("false", "true", "0", "1", 2, -1, None, 1.0):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                bandit.record_outcome(
+                    "build",
+                    "claude-code",
+                    "sonnet",
+                    "high",
+                    passed=bad,  # type: ignore[arg-type]
+                    state_path=state_file,
+                )
+        self.assertFalse(state_file.exists())
+
+        # Valid bool and 0/1 values succeed and store exact 0/1
+        r0 = bandit.record_outcome("build", "claude-code", "sonnet", "high", passed=0, state_path=state_file)
+        r1 = bandit.record_outcome("build", "claude-code", "sonnet", "high", passed=1, state_path=state_file)
+        self.assertFalse(r0["passed"])
+        self.assertTrue(r1["passed"])
+        saved = json.loads(state_file.read_text(encoding="utf-8"))
+        self.assertEqual([ev["passed"] for ev in saved["routes"]["build"]], [0, 1])
+
+    def test_corrupt_state_not_overwritten_when_backup_fails(self) -> None:
+        state_file = self.tmp_path / "unbacked-corrupt.json"
+        corrupt_payload = "{not valid json"
+        state_file.write_text(corrupt_payload, encoding="utf-8")
+
+        orig_backup = bandit._backup_corrupt_state
+        bandit._backup_corrupt_state = lambda _p: None  # type: ignore[assignment]
+        try:
+            err_buf = io.StringIO()
+            with contextlib.redirect_stderr(err_buf):
+                loaded = bandit.load_state(state_file)
+            self.assertEqual(loaded["routes"], {})
+            self.assertIn(str(state_file), err_buf.getvalue())
+            self.assertIn("backup failed", err_buf.getvalue().lower())
+            self.assertEqual(state_file.read_text(encoding="utf-8"), corrupt_payload)
+
+            # Invalid schema also preserves the file when backup fails
+            bad_schema = json.dumps({"routes": ["not-a-dict"]})
+            state_file.write_text(bad_schema, encoding="utf-8")
+            err_buf2 = io.StringIO()
+            with contextlib.redirect_stderr(err_buf2):
+                loaded2 = bandit.load_state(state_file)
+            self.assertEqual(loaded2["routes"], {})
+            self.assertIn(str(state_file), err_buf2.getvalue())
+            self.assertEqual(state_file.read_text(encoding="utf-8"), bad_schema)
+
+            # Write path refuses to overwrite unbacked corrupt state
+            err_buf3 = io.StringIO()
+            with contextlib.redirect_stderr(err_buf3):
+                with self.assertRaises(OSError):
+                    bandit.record_outcome(
+                        "build", "claude-code", "sonnet", "high", passed=True, state_path=state_file
+                    )
+            self.assertEqual(state_file.read_text(encoding="utf-8"), bad_schema)
+        finally:
+            bandit._backup_corrupt_state = orig_backup  # type: ignore[assignment]
+
+    def test_stale_lock_not_removed_while_holder_pid_is_alive(self) -> None:
+        state_file = self.tmp_path / "live-lock.json"
+        lock_file = state_file.with_name(f"{state_file.name}.lock")
+        lock_file.write_text(f"{os.getpid()}\n", encoding="utf-8")
+        stale_ts = 1_000_000_000.0
+        os.utime(lock_file, (stale_ts, stale_ts))
+
+        with self.assertRaises(TimeoutError):
+            with bandit._state_lock(state_file, timeout_s=0.06, stale_age_s=1.0):
+                pass
+        self.assertTrue(lock_file.exists(), "lock held by live PID was removed")
+
+        # Unreadable PID with stale age is still recovered
+        lock_file.write_text("not-a-pid\n", encoding="utf-8")
+        os.utime(lock_file, (stale_ts, stale_ts))
+        with bandit._state_lock(state_file, timeout_s=0.5, stale_age_s=1.0):
+            self.assertEqual(lock_file.read_text(encoding="utf-8").strip(), str(os.getpid()))
+        self.assertFalse(lock_file.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

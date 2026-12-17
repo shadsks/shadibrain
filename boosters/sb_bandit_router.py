@@ -166,6 +166,38 @@ def _parse_passed(value: Any) -> int | None:
     return None
 
 
+def _read_lock_pid(lock_path: Path) -> int | None:
+    try:
+        lines = lock_path.read_text(encoding="ascii", errors="ignore").strip().splitlines()
+    except OSError:
+        return None
+    if not lines:
+        return None
+    try:
+        pid = int(lines[0].strip())
+    except ValueError:
+        return None
+    return pid if pid > 0 else None
+
+
+def _pid_is_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    if os.name == "posix":
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+        except OSError:
+            return False
+    return False
+
+
 @contextlib.contextmanager
 def _state_lock(
     state_path: Path,
@@ -191,8 +223,16 @@ def _state_lock(
             try:
                 age = time.time() - lock_path.stat().st_mtime
                 if age >= stale_age_s:
-                    lock_path.unlink(missing_ok=True)
-                    unlinked = True
+                    # Remove a stale lock only when age exceeds stale_age_s and the recorded
+                    # PID is unreadable or not alive. On Windows, PID liveness is checked only
+                    # for the current process, and across platforms a narrow check-then-unlink
+                    # window remains for concurrent writers recovering post-crash; full mutual
+                    # exclusion under post-crash contention requires OS advisory locks
+                    # (fcntl.flock / msvcrt.locking).
+                    holder_pid = _read_lock_pid(lock_path)
+                    if holder_pid is None or not _pid_is_alive(holder_pid):
+                        lock_path.unlink(missing_ok=True)
+                        unlinked = True
             except OSError as exc:
                 last_err = exc
             if unlinked and time.monotonic() < deadline:
@@ -209,7 +249,9 @@ def _state_lock(
         yield lock_path
     finally:
         try:
-            lock_path.unlink(missing_ok=True)
+            holder_pid = _read_lock_pid(lock_path)
+            if holder_pid in (None, os.getpid()):
+                lock_path.unlink(missing_ok=True)
         except OSError as exc:
             sys.stderr.write(f"shadibrain bandit: failed to remove lock {lock_path}: {exc}\n")
 
@@ -238,25 +280,30 @@ def _save_state_unlocked(state: dict[str, Any], p: Path) -> Path:
     return p
 
 
-def _load_state_unlocked(p: Path) -> dict[str, Any]:
+def _handle_corrupt_state(p: Path, detail: str, *, for_write: bool = False) -> dict[str, Any]:
+    backup = _backup_corrupt_state(p)
+    if backup is not None:
+        sys.stderr.write(f"shadibrain bandit: {detail} at {p} (backed up to {backup}); resetting state.\n")
+        fresh = _empty_state()
+        _save_state_unlocked(fresh, p)
+        return fresh
+    sys.stderr.write(
+        f"shadibrain bandit: {detail} at {p}; backup failed, leaving file untouched and using in-memory fresh state.\n"
+    )
+    if for_write:
+        raise OSError(f"refusing to overwrite corrupt bandit state at {p}: backup failed")
+    return _empty_state()
+
+
+def _load_state_unlocked(p: Path, *, for_write: bool = False) -> dict[str, Any]:
     if not p.exists():
         return _empty_state()
     try:
         raw = json.loads(p.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
-        backup = _backup_corrupt_state(p)
-        note = f" (backed up to {backup})" if backup else ""
-        sys.stderr.write(f"shadibrain bandit: corrupt state at {p} ({exc}){note}; resetting state.\n")
-        fresh = _empty_state()
-        _save_state_unlocked(fresh, p)
-        return fresh
+        return _handle_corrupt_state(p, f"corrupt state ({exc})", for_write=for_write)
     if not isinstance(raw, dict) or not isinstance(raw.get("routes"), dict):
-        backup = _backup_corrupt_state(p)
-        note = f" (backed up to {backup})" if backup else ""
-        sys.stderr.write(f"shadibrain bandit: invalid state schema at {p}{note}; resetting state.\n")
-        fresh = _empty_state()
-        _save_state_unlocked(fresh, p)
-        return fresh
+        return _handle_corrupt_state(p, "invalid state schema", for_write=for_write)
     cleaned_routes: dict[str, list[dict[str, Any]]] = {}
     for rname, events in raw["routes"].items():
         if not isinstance(rname, str) or not isinstance(events, list):
@@ -348,7 +395,7 @@ def record_outcome(
     provider: str,
     model: str,
     effort: str,
-    passed: bool,
+    passed: bool | int,
     tokens: int = 0,
     duration_s: float = 0.0,
     ts: float | None = None,
@@ -357,12 +404,15 @@ def record_outcome(
     clean_route = str(route or "").strip()
     if not clean_route:
         raise ValueError("route must be a non-empty string")
+    parsed_passed = _parse_passed(passed)
+    if parsed_passed is None:
+        raise ValueError(f"passed must be a bool or 0/1, got {passed!r}")
     entry = {"provider": provider, "model": model, "effort": effort}
     ak = arm_key(entry)
     now = _safe_float(ts, time.time(), lo=0.0) if ts is not None else time.time()
     p = state_path or default_state_path()
     with _state_lock(p):
-        state = _load_state_unlocked(p)
+        state = _load_state_unlocked(p, for_write=True)
         events = state["routes"].setdefault(clean_route, [])
         events.append(
             {
@@ -371,7 +421,7 @@ def record_outcome(
                 "provider": str(provider or "default"),
                 "model": str(model or "standard"),
                 "effort": str(effort or "medium"),
-                "passed": 1 if passed else 0,
+                "passed": parsed_passed,
                 "tokens": max(0, int(tokens)),
                 "durationS": _safe_float(duration_s, 0.0, lo=0.0),
             }
@@ -384,7 +434,7 @@ def record_outcome(
         "recorded": True,
         "route": clean_route,
         "armKey": ak,
-        "passed": bool(passed),
+        "passed": bool(parsed_passed),
         "tokens": max(0, int(tokens)),
         "statePath": str(saved),
     }
