@@ -26,7 +26,7 @@ Supporting features audit session context size, check prompt-cache stability, st
 
 ---
 
-## In Plain English: What Does shadibrain Do?
+## What Does shadibrain Do?
 
 AI coding tools can run destructive terminal commands by mistake, write passwords or API keys into files, repeat the same failing edit, or re-read large folders of code on every task.
 

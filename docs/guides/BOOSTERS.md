@@ -1,7 +1,5 @@
 # Zero-Token Boosters & MCP Server (`boosters/`)
 
-## In Plain English
-
 Normally, when an AI coding assistant wants to find a function, rename a variable across 10 files, format your code, or figure out which change broke a test, it reads whole files back and forth over the internet. That takes time and burns paid tokens on every round-trip.
 
 **Zero-token boosters** are 15 small, fast helper programs that run directly on your own computer (pure Python 3.11+ standard library, zero extra packages to install). They answer those questions in milliseconds at **$0 AI cost** and hand the AI only the exact short answer it needs.
