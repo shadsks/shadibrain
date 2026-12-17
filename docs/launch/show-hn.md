@@ -12,7 +12,7 @@ Why: simple prefix or glob command filters are brittle against shell wrappers (`
 
 What shadibrain blocks locally (Node.js 18+ and Python 3.11+ standard library only, zero runtime dependencies):
 
-- Destructive shell commands (`PreToolUse`): a POSIX/PowerShell lexer unwraps nested shells and wrappers up to depth 8. It blocks recursive root/home/wildcard deletes and force-pushes, and prompts for confirmation on 26 destructive command families (`git reset --hard`, `terraform destroy`, `kubectl delete`, SQL `DROP`/`DELETE` without `WHERE`, etc.). On a 104-vector test suite (88 threat vectors + 16 benign traps like `--force-with-lease` and commit messages), it scores 104/104 with 0 false positives at 0.013 ms p95.
+- Destructive shell commands (`PreToolUse`): a POSIX/PowerShell lexer unwraps nested shells and wrappers up to depth 8. It blocks recursive root/home/wildcard deletes and force-pushes, and prompts for confirmation on 26 destructive command families (`git reset --hard`, `terraform destroy`, `kubectl delete`, SQL `DROP`/`DELETE` without `WHERE`, etc.). On a 104-vector test suite (88 threat vectors + 16 benign traps like `--force-with-lease` and commit messages), it scores 104/104 with 0 false positives at 0.016 ms p95.
 - Hardcoded secrets (`PreToolUse` `Write`/`Edit`/`MultiEdit` guard + opt-in staged `git precommit` scan): a 15-pattern linear-time regex scanner catches 13/13 secret families (private keys, AWS keys, GitHub PATs, JWTs, Stripe, Slack, Bearer tokens, URL credentials) with 0/10 false positives on benign traps (`process.env`, `[REDACTED]`, shell vars). Limits: the write guard covers `Write`, `Edit`, and `MultiEdit` tools only; Bash commands (such as `echo KEY > .env`) are not secret-scanned, and commit scanning requires opting in via `shadibrain precommit install`.
 
 Supporting features:
@@ -25,9 +25,9 @@ Numbers and cost estimates:
 
 - Measured live A/B (`bench/results/e2e-traces.json`): across 10 synthetic coding tasks (~5 turns each) run through `claude -p` on `claude-sonnet-5-5`, both arms passed 10/10 and total API cost moved from $0.6314 to $0.5039 (-20.2%, about $0.013 per task). Important confound: the control arm used an ~8,000-char repeated `CLAUDE.md` (including "carefully inspect every file in the repository") while the shadibrain arm used a 2-line `CLAUDE.md`, so the -20.2% mostly reflects `CLAUDE.md` size, not hooks or MCP alone.
 - Offline footprint (`npx shadibrain bench`): shadibrain's standard profile adds 652 estimated tokens (432 minimal), compared against an example 8,347-token config fixture. Installing shadibrain does not edit your `CLAUDE.md`; `shadibrain budget` audits always-loaded files so you can trim them yourself. The 2-tool stdio MCP server adds 238 schema tokens per request.
-- Heavy-session cost estimate (`node bench/cost-estimate.js`, estimate only, not a measured bill): for a 100-request heavy session (1 full-repo discovery pass 104,563 -> 223 tokens, 20,000 history tokens compacted once by the evictor, unchanged output tokens, Claude list prices retrieved 2026-12-16):
-  - Shadibrain by itself (`CLAUDE.md` unchanged, counting +238 MCP schema tokens/request as a cost): $0.24 on `claude-sonnet-5-5` with prompt caching ($0.20 uncached), $0.48 on `claude-opus-5-5` ($0.40 uncached).
-  - Conditional, if you also trim `CLAUDE.md` as `shadibrain budget` suggests (example 8,347 -> 652 tokens, MCP schema counted once inside 652): $0.34 on `claude-sonnet-5-5` with prompt caching ($1.78 uncached), $0.68 on `claude-opus-5-5` ($3.57 uncached).
+- Heavy-session cost estimate (`node bench/cost-estimate.js`, estimate only, not a measured bill): for a 100-request heavy session (1 full-repo discovery pass 117,005 -> 244 tokens, 20,000 history tokens compacted once by the evictor, unchanged output tokens, Claude list prices retrieved 2026-12-16):
+  - Shadibrain by itself (`CLAUDE.md` unchanged, counting +238 MCP schema tokens/request as a cost): $0.27 on `claude-sonnet-5-5` with prompt caching ($0.22 uncached), $0.53 on `claude-opus-5-5` ($0.44 uncached).
+  - Conditional, if you also trim `CLAUDE.md` as `shadibrain budget` suggests (example 8,347 -> 652 tokens, MCP schema counted once inside 652): $0.37 on `claude-sonnet-5-5` with prompt caching ($1.81 uncached), $0.73 on `claude-opus-5-5` ($3.62 uncached).
 
 Install and rollback:
 

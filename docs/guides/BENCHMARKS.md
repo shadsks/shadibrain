@@ -7,7 +7,7 @@ The terms on this page mean the following:
 - **Tokens:** The units that AI models charge by. One token is about 4 characters of English or code. Fewer tokens sent means a lower bill and faster replies.
 - **Zero-token:** Work that runs on your own computer, so no AI model is paid to do it.
 - **Prompt-cache savings:** When the start of a conversation is byte-identical from one request to the next, Claude bills it as a cache hit. On Claude Sonnet 5.5 and Opus 5.5, a cache hit costs 5% of the normal input price. shadibrain checks that its own hook output does not change between requests, so it does not break the cache.
-- **p95 latency (`0.015 ms`):** 95 of 100 firewall checks finish within 0.015 milliseconds.
+- **p95 latency (`0.016 ms`):** 95 of 100 firewall checks finish within 0.016 milliseconds.
 - **Recall@3 (`100%`):** For 5 of 5 test questions, the correct document was in the top 3 search results. The test uses a frozen copy of the guides in `bench/recall-docs/`, so later guide edits do not change this number.
 - **DLP (data loss prevention):** A scan that blocks passwords, API keys, and private tokens when written through Claude Code's `Write`, `Edit`, or `MultiEdit` tools. Bash commands (such as `echo KEY > .env`) are not secret-scanned, and staged git commit scanning requires opting in with `shadibrain precommit install`.
 
@@ -79,8 +79,8 @@ Evaluates **104 real command vectors** across 7 threat & false-positive categori
 | Benign False-Positive Traps (`--force-with-lease`, commit messages, heredocs, `--dry-run`, `WHERE`) | **16 / 16 (100%)** | Clean `allow` (`0` FP) |
 
 - **Overall accuracy**: **104 / 104 (100.0%)** | Precision `100.0%` | Recall `100.0%` | F1 `100.0%`
-- **Latency**: `p50 = 0.006 ms` | **`p95 = 0.013 ms`** | `p99 = 0.019 ms` | `max = 0.023 ms`
-- **Sustained throughput**: **410,762 commands / sec**
+- **Latency**: `p50 = 0.006 ms` | **`p95 = 0.016 ms`** | `p99 = 0.023 ms` | `max = 0.025 ms`
+- **Sustained throughput**: **412,905 commands / sec**
 
 ---
 
@@ -88,7 +88,7 @@ Evaluates **104 real command vectors** across 7 threat & false-positive categori
 
 - **Credential catch rate**: **13 / 13 families (100.0%)** (RSA Private Key, JWT, GitHub PAT, `sk-`, Stripe, AWS AKIA, Slack, Google API/OAuth, npm token, Bearer token, URL credentials, generic secret assignment).
 - **Benign engineering traps**: **0 / 10 false positives** (including `process.env`, `os.environ`, `[REDACTED]`, `Bearer [REDACTED]`, shell vars).
-- **1 MB synthetic source scan**: **`6.66 ms`** (**`150.2 MB/s`**), `0` false positives, linear-time scan on 1 MB test input.
+- **1 MB synthetic source scan**: **`7.34 ms`** (**`136.3 MB/s`**), `0` false positives, linear-time scan on 1 MB test input.
 - **Scope**: PreToolUse write guard covers `Write`, `Edit`, and `MultiEdit` tools only (Bash commands are not secret-scanned). Staged git commit scanning is opt-in via `shadibrain precommit install`.
 
 ---
@@ -101,20 +101,20 @@ Measures BOTH pure in-process algorithm latency (what persistent MCP/library cal
 
 | Zero-Token Engine | In-Process Core Latency | Cold CLI Subprocess | Scale / Quality Result | Cloud Tokens |
 | :--- | :---: | :---: | :--- | :---: |
-| `sandboxSlop` (Anti-Slop Diff Scan) | **`0.032 ms`** | - | Clean verdict on staged diff (`pass`/`fail`) | **0** |
-| `skillMatch` (Dynamic Router) | **`0.034 ms`** | - | Subagent capability narrowing | **0** |
-| `contractDiff` (AST + Schema) | **`0.085 ms`** | `136.3 ms` | Caught injected required param & return type break | **0** |
-| `universalDispatch` (Cross-Host Hooks) | **`0.118 ms`** | - | Generic `pre-tool` event normalized to a bridge stage and rendered back | **0** |
-| `evictorPrune` (LRU + Relevance) | **`0.129 ms`** | - | 42 entries to a 400-token cap, **-91.4%** packet, pinned anchors kept | **0** |
-| `autofixDetect` (5-Language Detect) | **`0.149 ms`** | - | Auto-detects `ruff`, `eslint`, `biome`, `gofmt`, `rustfmt` | **0** |
-| `hookBridgeDlp` (Pre-Bash Guard) | **`0.217 ms`** | - | Denied a fake AWS key; the stage runs under its timeout guard | **0** |
-| `symbolQuery` (SQLite FTS5) | **`0.257 ms`** | `74.3 ms` | **1,000 symbols** across 100 files indexed in `165.97 ms` | **0** |
-| `hybridMemory` (BM25 + 128d RRF) | **`0.50 ms` avg** | - | **100% Recall@3** (5 of 5 probes) across a frozen copy of the 10 `docs/guides/` files in `bench/recall-docs/` | **0** |
-| `codemodRename` (AST Symbol Rename) | **`2.725 ms`** | - | Token-safe Python/JS rename + syntax check + atomic rollback | **0** |
-| `loopBreaker` (Circuit Breaker) | **`3.468 ms`** | `82.4 ms` | Warned @ 3x, blocked @ 4x identical failures | **0** |
-| `contextPack` (`<=1,200` cap) | **`36.23 ms`** | `102.6 ms` | **99.8% token offload** (`104,563` -> `198` est. tok) | **0** |
-| `precommitScan` (DLP + Slop + Taint) | **`59.89 ms`** | - | Hunk-scoped staged diff + SQLite contract check | **0** |
-| `blastRadius` (AST + Git Co-Change) | **`136.87 ms`** | `205.1 ms` | 1-hop + 2-hop callers + minimal test slicer | **0** |
+| `sandboxSlop` (Anti-Slop Diff Scan) | **`0.04 ms`** | - | Clean verdict on staged diff (`pass`/`fail`) | **0** |
+| `skillMatch` (Dynamic Router) | **`0.036 ms`** | - | Subagent capability narrowing | **0** |
+| `contractDiff` (AST + Schema) | **`0.087 ms`** | `158 ms` | Caught injected required param & return type break | **0** |
+| `universalDispatch` (Cross-Host Hooks) | **`0.181 ms`** | - | Generic `pre-tool` event normalized to a bridge stage and rendered back | **0** |
+| `evictorPrune` (LRU + Relevance) | **`0.136 ms`** | - | 42 entries to a 400-token cap, **-91.4%** packet, pinned anchors kept | **0** |
+| `autofixDetect` (5-Language Detect) | **`0.162 ms`** | - | Auto-detects `ruff`, `eslint`, `biome`, `gofmt`, `rustfmt` | **0** |
+| `hookBridgeDlp` (Pre-Bash Guard) | **`0.268 ms`** | - | Denied a fake AWS key; the stage runs under its timeout guard | **0** |
+| `symbolQuery` (SQLite FTS5) | **`0.291 ms`** | `81.5 ms` | **1,000 symbols** across 100 files indexed in `216.32 ms` | **0** |
+| `hybridMemory` (BM25 + 128d RRF) | **`0.57 ms` avg** | - | **100% Recall@3** (5 of 5 probes) across a frozen copy of the 10 `docs/guides/` files in `bench/recall-docs/` | **0** |
+| `codemodRename` (AST Symbol Rename) | **`6.857 ms`** | - | Token-safe Python/JS rename + syntax check + atomic rollback | **0** |
+| `loopBreaker` (Circuit Breaker) | **`3.493 ms`** | `82.5 ms` | Warned @ 3x, blocked @ 4x identical failures | **0** |
+| `contextPack` (`<=1,200` cap) | **`33.63 ms`** | `109.6 ms` | **99.8% token offload** (`117,005` -> `176` est. tok) | **0** |
+| `precommitScan` (DLP + Slop + Taint) | **`75.935 ms`** | - | Hunk-scoped staged diff + SQLite contract check | **0** |
+| `blastRadius` (AST + Git Co-Change) | **`170.64 ms`** | `237.6 ms` | 1-hop + 2-hop callers + minimal test slicer | **0** |
 
 ---
 
@@ -124,7 +124,7 @@ Spawns `boosters/sb_mcp_server.py` over real stdio pipes and executes `initializ
 
 - **Tools exposed**: `2` (`shadibrain_list`, `shadibrain_run`) covering the 15 agent-facing engines (16 command names; `hook-bridge` and `hooks` are host lifecycle commands).
 - **Measured schema overhead**: `950` chars (**`+238` est. tokens per request**). Installing shadibrain adds these 238 tokens to your prompt prefix; it does not remove your other MCP servers.
-- **3-call live stdio round-trip**: **`128.6 ms`** (`callOk: true`).
+- **3-call live stdio round-trip**: **`148 ms`** (`callOk: true`).
 
 ---
 
@@ -141,7 +141,7 @@ Spawns `boosters/sb_mcp_server.py` over real stdio pipes and executes `initializ
 
 Executes **50 locked atomic `upsertEntry()` writes** with injected synthetic credentials:
 
-- **Throughput**: `50` locked writes in **`51.0 ms`** (**`980 ops/sec`**).
+- **Throughput**: `50` locked writes in **`53.3 ms`** (**`938 ops/sec`**).
 - **Data & DLP Integrity**: **`0` corrupted files**, **`0` leaked credentials** (all redacted to `[REDACTED]`), SessionStart inject strictly bounded (`1,497 <= 1,500` chars).
 
 ---
@@ -152,14 +152,14 @@ Measures the pure Node.js zero-dependency engines on the live `shadibrain` repos
 
 | Module | Operation Measured | Live Result | Integrity Check |
 | :--- | :--- | :---: | :--- |
-| `graphify-local` | Full JS/TS/Python AST code-graph build (`77` files) | **`46.22 ms`** | `916` nodes, `3,927` edges |
-| `graphify-local` | Warm incremental update (`mtimeMs` + `sha256` cache) | **`14.70 ms`** | `77 / 77` files reused from cache |
-| `graphify-local` | Multi-hop directed BFS `shortestPath` | **`5.207 ms`** | Exact 2-hop path verified |
-| `refine` | Full `apply` -> `promote` -> `show` -> `rollback` cycle | **`18.01 ms`** | `sha256` + `history.jsonl` tamper verified |
-| `pm-manual` | `100x` `withFlag` + `withoutFlag` frontmatter round-trips | **`0.0034 ms/op`** | `0.344 ms` total, byte-preserving |
-| `suggest` | `parsePorcelain` + deterministic `rankSuggestions` | **`0.245 ms`** | `5` deterministically ranked actions |
-| `statusline` | Wide terminal statusline render | **`0.434 ms`** | Zero external spawns in pure format path |
-| `precommit` | Husky hook `injectChain` + `stripChain` round-trip | **`0.114 ms`** | Byte-identical original hook restoration |
+| `graphify-local` | Full JS/TS/Python AST code-graph build (`80` files) | **`52.13 ms`** | `996` nodes, `4,430` edges |
+| `graphify-local` | Warm incremental update (`mtimeMs` + `sha256` cache) | **`18.26 ms`** | `80 / 80` files reused from cache |
+| `graphify-local` | Multi-hop directed BFS `shortestPath` | **`5.818 ms`** | Exact 2-hop path verified |
+| `refine` | Full `apply` -> `promote` -> `show` -> `rollback` cycle | **`17.57 ms`** | `sha256` + `history.jsonl` tamper verified |
+| `pm-manual` | `100x` `withFlag` + `withoutFlag` frontmatter round-trips | **`0.0028 ms/op`** | `0.28 ms` total, byte-preserving |
+| `suggest` | `parsePorcelain` + deterministic `rankSuggestions` | **`0.198 ms`** | `5` deterministically ranked actions |
+| `statusline` | Wide terminal statusline render | **`0.459 ms`** | Zero external spawns in pure format path |
+| `precommit` | Husky hook `injectChain` + `stripChain` round-trip | **`0.144 ms`** | Byte-identical original hook restoration |
 
 ---
 
@@ -190,7 +190,7 @@ node bench/cost-estimate.js --model claude-opus-5-5 --turns 40 --json
 **Measured inputs** (from `latest.json`):
 
 - MCP tool schema overhead added by shadibrain: **`+238` tokens per request** (2 tools, Track 6). Counted as a cost, once; there is no assumed 48-tool baseline.
-- One full-repo discovery pass: `104,563` -> `223` tokens (Track 5, naive read compared with `pack` + `query`, saving `104,340` tokens).
+- One full-repo discovery pass: `117,005` -> `244` tokens (Track 5, naive read compared with `pack` + `query`, saving `116,761` tokens).
 - Context evictor packet: `91.4%` smaller (Track 5, saving `18,280` tokens on 20,000 history tokens).
 - Example `CLAUDE.md` fixture (conditional, user action only): `8,347` -> `652` tokens per request (Track 1; `652` already includes shadibrain's MCP schema once, so `238` is not subtracted a second time).
 
@@ -206,9 +206,9 @@ node bench/cost-estimate.js --model claude-opus-5-5 --turns 40 --json
 
 | Model & Scenario | Estimated saving (with prompt caching) | Estimated saving (without prompt caching) |
 | :--- | ---: | ---: |
-| `claude-sonnet-5-5` **standalone** (shadibrain only, `CLAUDE.md` unchanged) | **$0.24** (`$0.25` once - `$0.003` MCP schema) | **$0.20** (`$0.25` once - `$0.05` MCP schema) |
-| `claude-sonnet-5-5` **conditional** (if you also trim `CLAUDE.md`, example `8,347` -> `652` tok) | **$0.34** (`$0.10` prefix + `$0.25` once) | **$1.78** (`$1.54` prefix + `$0.25` once) |
-| `claude-opus-5-5` **standalone** (shadibrain only, `CLAUDE.md` unchanged) | **$0.48** (`$0.49` once - `$0.006` MCP schema) | **$0.40** (`$0.49` once - `$0.09` MCP schema) |
-| `claude-opus-5-5` **conditional** (if you also trim `CLAUDE.md`, example `8,347` -> `652` tok) | **$0.68** (`$0.19` prefix + `$0.49` once) | **$3.57** (`$3.08` prefix + `$0.49` once) |
+| `claude-sonnet-5-5` **standalone** (shadibrain only, `CLAUDE.md` unchanged) | **$0.27** (`$0.27` once - `$0.003` MCP schema) | **$0.22** (`$0.27` once - `$0.05` MCP schema) |
+| `claude-sonnet-5-5` **conditional** (if you also trim `CLAUDE.md`, example `8,347` -> `652` tok) | **$0.37** (`$0.10` prefix + `$0.27` once) | **$1.81** (`$1.54` prefix + `$0.27` once) |
+| `claude-opus-5-5` **standalone** (shadibrain only, `CLAUDE.md` unchanged) | **$0.53** (`$0.54` once - `$0.006` MCP schema) | **$0.44** (`$0.54` once - `$0.10` MCP schema) |
+| `claude-opus-5-5` **conditional** (if you also trim `CLAUDE.md`, example `8,347` -> `652` tok) | **$0.73** (`$0.19` prefix + `$0.54` once) | **$3.62** (`$3.08` prefix + `$0.54` once) |
 
 Claude Code uses prompt caching by default, so the first column is the realistic case. Track 2 uses the same Claude Sonnet 5.5 prices (`$2.50` cache write, `$0.10` cache hit) imported directly from `bench/cost-estimate.js`. `tests/cost-estimate.test.js` checks the arithmetic.

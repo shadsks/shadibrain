@@ -527,17 +527,17 @@
           </div>
           <div class="metric-cell">
             <span class="metric-label">bash firewall (104 vectors)</span>
-            <div class="metric-value">100% / 0.013ms</div>
+            <div class="metric-value">100% / 0.016ms</div>
             <div class="metric-sub">104/104 exact | 0 false positives</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">17 zero-token boosters</span>
-            <div class="metric-value accent">0.257ms / 99.8%</div>
+            <div class="metric-value accent">0.291ms / 99.8%</div>
             <div class="metric-sub">1k-sym FTS5 | 100% RRF recall@3</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">dlp &amp; 100-turn cache</span>
-            <div class="metric-value">150.2 MB/s | -95%</div>
+            <div class="metric-value">136.3 MB/s | -95%</div>
             <div class="metric-sub">13/13 secrets | $6.25 -&gt; $0.31</div>
           </div>
         </div>
@@ -688,26 +688,26 @@
               <tr>
                 <td class="mono">03</td>
                 <td>Bash &amp; PowerShell Firewall</td>
-                <td class="mono">104/104 exact | 0.013ms p95</td>
-                <td>410,762 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP (does not scan Bash commands for secrets)</td>
+                <td class="mono">104/104 exact | 0.016ms p95</td>
+                <td>412,905 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP (does not scan Bash commands for secrets)</td>
               </tr>
               <tr>
                 <td class="mono">04</td>
                 <td>DLP Secret Scanner + 1 MB Scan</td>
-                <td class="mono">13/13 caught | 150.2 MB/s</td>
-                <td>0 FP on 10 benign traps; 1 MB test input scanned in 6.66ms (linear-time scan); covers Write/Edit/MultiEdit + opt-in precommit</td>
+                <td class="mono">13/13 caught | 136.3 MB/s</td>
+                <td>0 FP on 10 benign traps; 1 MB test input scanned in 7.34ms (linear-time scan); covers Write/Edit/MultiEdit + opt-in precommit</td>
               </tr>
               <tr>
                 <td class="mono">05</td>
                 <td>17 Zero-Token Boosters (Core)</td>
-                <td class="mono">0.257ms 1k query | 0.50ms RRF</td>
-                <td>100% Recall@3 on frozen 10-guide fixture (5/5 probes, <code>bench/recall-docs/</code>); 99.8% offload; 2.725ms AST codemod; 0.032ms sandbox slop; 0.217ms hook-bridge DLP; 0.129ms evictor prune</td>
+                <td class="mono">0.291ms 1k query | 0.57ms RRF</td>
+                <td>100% Recall@3 on frozen 10-guide fixture (5/5 probes, <code>bench/recall-docs/</code>); 99.8% offload; 6.857ms AST codemod; 0.04ms sandbox slop; 0.268ms hook-bridge DLP; 0.136ms evictor prune</td>
               </tr>
               <tr>
                 <td class="mono">06</td>
                 <td>Live MCP Protocol Footprint</td>
                 <td class="mono">2 tools = 238 tok</td>
-                <td>2-tool JSON-RPC multiplexer across 15 agent-facing engines (+238 tokens schema overhead per request); 128.6ms live 3-call stdio round-trip</td>
+                <td>2-tool JSON-RPC multiplexer across 15 agent-facing engines (+238 tokens schema overhead per request); 148ms live 3-call stdio round-trip</td>
               </tr>
               <tr>
                 <td class="mono">07</td>
@@ -718,14 +718,14 @@
               <tr>
                 <td class="mono">08</td>
                 <td>Atomic Ledger &amp; Lockfile Stress</td>
-                <td class="mono">50 writes / 51.0ms (980/s)</td>
+                <td class="mono">50 writes / 53.3ms (938/s)</td>
                 <td>0 corrupted writes, 0 leaked credentials, bounded 1,497/1,500 cap</td>
               </tr>
               <tr>
                 <td class="mono">09</td>
                 <td>Core Harness &amp; AST Code Graph</td>
-                <td class="mono">916 nodes / 14.7ms incr</td>
-                <td>Local JS/TS/Py AST graph (46.22ms full, 5.207ms BFS); refine cycle 18.01ms; pm-manual 0.0034ms/op</td>
+                <td class="mono">996 nodes / 18.26ms incr</td>
+                <td>Local JS/TS/Py AST graph (52.13ms full, 5.818ms BFS); refine cycle 17.57ms; pm-manual 0.0028ms/op</td>
               </tr>
               <tr>
                 <td class="mono">10</td>
@@ -740,9 +740,9 @@
         <p class="lead" style="margin-top: 24px; max-width: none;">
           <strong>Measured cost vs heavy-session estimate:</strong>
           Track 10 measured <strong>$0.6314 -&gt; $0.5039</strong> across 10 short synthetic tasks (~$0.013/task, with the <code>CLAUDE.md</code> confound noted above).
-          For an illustrative 100-request heavy session (<code>node bench/cost-estimate.js</code>, 1 discovery pass 104,563 -&gt; 223 tok, 20k history compacted once, Claude list prices checked 2026-12-16):
-          <strong>shadibrain by itself</strong> (<code>CLAUDE.md</code> unchanged, +238 MCP schema tokens counted as a cost) saves an estimated <strong>$0.24</strong> cached (<strong>$0.20</strong> uncached) on <code>claude-sonnet-5-5</code> and <strong>$0.48</strong> cached (<strong>$0.40</strong> uncached) on <code>claude-opus-5-5</code>.
-          <strong>Conditional:</strong> if you also trim <code>CLAUDE.md</code> as <code>shadibrain budget</code> suggests (example 8,347 -&gt; 652 tok, MCP schema counted once inside 652), estimated savings are <strong>$0.34</strong> cached (<strong>$1.78</strong> uncached) on Sonnet and <strong>$0.68</strong> cached (<strong>$3.57</strong> uncached) on Opus.
+          For an illustrative 100-request heavy session (<code>node bench/cost-estimate.js</code>, 1 discovery pass 117,005 -&gt; 244 tok, 20k history compacted once, Claude list prices checked 2026-12-16):
+          <strong>shadibrain by itself</strong> (<code>CLAUDE.md</code> unchanged, +238 MCP schema tokens counted as a cost) saves an estimated <strong>$0.27</strong> cached (<strong>$0.22</strong> uncached) on <code>claude-sonnet-5-5</code> and <strong>$0.53</strong> cached (<strong>$0.44</strong> uncached) on <code>claude-opus-5-5</code>.
+          <strong>Conditional:</strong> if you also trim <code>CLAUDE.md</code> as <code>shadibrain budget</code> suggests (example 8,347 -&gt; 652 tok, MCP schema counted once inside 652), estimated savings are <strong>$0.37</strong> cached (<strong>$1.81</strong> uncached) on Sonnet and <strong>$0.73</strong> cached (<strong>$3.62</strong> uncached) on Opus.
         </p>
       </div>
     </section>
