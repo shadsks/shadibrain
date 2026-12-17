@@ -33,6 +33,17 @@ HARD_MAX_CHARS = 7999
 MIN_MAX_CHARS = 240
 CLOSING_TAG = "</worker-ir>"
 
+REQUIRED_SECTIONS = ("Objective", "Done when", "Never touch", "Stop if")
+OPTIONAL_SECTIONS = ("Targets", "1-hop callers", "Co-change coupling", "Symbol map", "Fast test")
+CANONICAL_ORDER = (*REQUIRED_SECTIONS, *OPTIONAL_SECTIONS)
+CANONICAL_LOOKUP = {name.lower(): name for name in CANONICAL_ORDER}
+SECTION_HEADER_RE = re.compile(
+    r"^\s*(Objective|Done when|Never touch|Stop if|Targets|1-hop callers|Co-change coupling|Symbol map|Fast test)\s*:(.*)$",
+    re.IGNORECASE,
+)
+PLACEHOLDER_VALUES = frozenset({"tbd", "todo", "none", "n/a", "na", "...", "-", "placeholder", "fixme"})
+MIN_CLAUSE_LEN = 6
+
 PATH_TOKEN_RE = re.compile(
     r"(?:[A-Za-z0-9_.-]+[\\/])+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,6}"
     r"|\b[A-Za-z0-9_-]+\.(?:py|js|mjs|cjs|ts|tsx|jsx|rs|go|json|md)\b"
@@ -210,6 +221,146 @@ def _assemble_within_budget(
     return compiled, truncated, included_sections
 
 
+def parse_brief_sections(brief_text: str) -> list[tuple[str, str]]:
+    """Parse canonical worker-ir sections in appearance order."""
+    sections: list[tuple[str, list[str]]] = []
+    for raw_line in (brief_text or "").splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("<worker-ir") or stripped == CLOSING_TAG:
+            continue
+        m = SECTION_HEADER_RE.match(raw_line)
+        if m:
+            canon = CANONICAL_LOOKUP[m.group(1).lower()]
+            first = m.group(2).strip()
+            sections.append((canon, [first] if first else []))
+        elif sections and stripped:
+            sections[-1][1].append(raw_line.rstrip())
+    return [(name, "\n".join(lines).strip()) for name, lines in sections]
+
+
+def _coerce_brief_text(brief: str | dict[str, Any]) -> tuple[str | None, list[str]]:
+    if isinstance(brief, str):
+        return brief, []
+    if isinstance(brief, dict):
+        if isinstance(brief.get("compiled"), str):
+            return brief["compiled"], []
+        lines = ["<worker-ir>"]
+        mapping = (
+            ("Objective", brief.get("objective") or brief.get("Objective")),
+            ("Done when", brief.get("doneWhen") or brief.get("done_when") or brief.get("Done when")),
+            ("Never touch", brief.get("neverTouch") or brief.get("never_touch") or brief.get("Never touch")),
+            ("Stop if", brief.get("stopIf") or brief.get("stop_if") or brief.get("Stop if")),
+        )
+        for label, val in mapping:
+            if isinstance(val, str) and val.strip():
+                lines.append(f"{label}: {val.strip()}")
+        lines.append(CLOSING_TAG)
+        return "\n".join(lines), []
+    return None, ["brief input must be a string or dict"]
+
+
+def validate_brief_schema(
+    brief: str | dict[str, Any],
+    max_chars: int = HARD_MAX_CHARS,
+) -> dict[str, Any]:
+    """Validate Done-when, Never-touch, Stop-if clauses, section ordering, and char cap."""
+    cap = _clamp_max_chars(max_chars)
+    text, init_errors = _coerce_brief_text(brief)
+    errors = list(init_errors)
+    warnings: list[str] = []
+    if text is None:
+        return {
+            "valid": False,
+            "errors": errors,
+            "warnings": warnings,
+            "sections": [],
+            "clauses": {},
+            "chars": 0,
+            "maxChars": cap,
+        }
+
+    if len(text) > cap:
+        errors.append(f"brief length {len(text)} exceeds max cap {cap}")
+    if len(text) >= 8000:
+        errors.append(f"brief length {len(text)} violates hard <8000 char cap")
+
+    stripped = text.strip()
+    if "<worker-ir" in stripped and not stripped.endswith(CLOSING_TAG):
+        errors.append(f"missing closing {CLOSING_TAG} tag")
+
+    parsed = parse_brief_sections(text)
+    found_names = [name for name, _ in parsed]
+    seen_map: dict[str, str] = {}
+    last_order_idx = -1
+    order_error_logged = False
+
+    for name, body in parsed:
+        if name in seen_map:
+            errors.append(f"duplicate section: {name}")
+        else:
+            seen_map[name] = body
+        order_idx = CANONICAL_ORDER.index(name)
+        if order_idx < last_order_idx and not order_error_logged:
+            errors.append(f"out-of-order section: {name} must follow canonical order")
+            order_error_logged = True
+        last_order_idx = max(last_order_idx, order_idx)
+
+    for req in REQUIRED_SECTIONS:
+        val = seen_map.get(req, "").strip()
+        if req not in seen_map or not val:
+            errors.append(f"missing required clause: {req}")
+        elif val.lower().rstrip(".") in PLACEHOLDER_VALUES:
+            errors.append(f"placeholder value not allowed for {req}: {val!r}")
+        elif len(val) < MIN_CLAUSE_LEN:
+            errors.append(f"clause too short for {req} (<{MIN_CLAUSE_LEN} chars): {val!r}")
+
+    contract_vals = [seen_map.get(k, "").strip().lower() for k in ("Done when", "Never touch", "Stop if")]
+    non_empty_contract = [v for v in contract_vals if v]
+    if len(non_empty_contract) != len(set(non_empty_contract)):
+        errors.append("Done when, Never touch, and Stop if clauses must be distinct")
+
+    if "\u2014" in text:
+        warnings.append("brief contains U+2014 em dash")
+
+    targets_body = seen_map.get("Targets", "")
+    never_body = seen_map.get("Never touch", "")
+    if targets_body and never_body and "outside" not in never_body.lower():
+        for tgt in [t.strip() for t in targets_body.split(",") if t.strip()]:
+            if tgt in never_body:
+                warnings.append(f"target {tgt} appears inside Never touch clause")
+
+    return {
+        "valid": len(errors) == 0,
+        "errors": errors,
+        "warnings": warnings,
+        "sections": found_names,
+        "clauses": {
+            "objective": seen_map.get("Objective", ""),
+            "doneWhen": seen_map.get("Done when", ""),
+            "neverTouch": seen_map.get("Never touch", ""),
+            "stopIf": seen_map.get("Stop if", ""),
+        },
+        "chars": len(text),
+        "maxChars": cap,
+    }
+
+
+def _load_brief_file(path: Path) -> tuple[str | dict[str, Any] | None, str]:
+    try:
+        raw = path.read_text(encoding="utf-8-sig")
+    except OSError as exc:
+        return None, f"cannot read brief file {path}: {exc}"
+    if path.suffix.lower() == ".json":
+        try:
+            data = json.loads(raw)
+        except ValueError as exc:
+            return None, f"corrupt JSON in brief file {path}: {exc}"
+        if not isinstance(data, dict):
+            return None, f"invalid JSON brief schema in {path}: expected object"
+        return data, ""
+    return raw, ""
+
+
 def compile_brief(
     raw_brief: str,
     cwd: Path,
@@ -290,6 +441,8 @@ def compile_brief(
         cap=cap,
     )
 
+    validation = validate_brief_schema(compiled, max_chars=cap)
+
     return {
         "compiled": compiled,
         "chars": len(compiled),
@@ -301,12 +454,14 @@ def compile_brief(
         "targets": targets,
         "minimalTestCmd": test_cmd,
         "blastScore": blast_score,
+        "validation": validation,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="ShadiBrain Compact Worker-Brief Compiler (<8k char cap)")
-    ap.add_argument("--brief", required=True, help="Raw task brief")
+    ap.add_argument("--brief", default="", help="Raw task brief")
+    ap.add_argument("--validate", default="", help="Validate an existing brief text or JSON file")
     ap.add_argument("--cwd", default=".")
     ap.add_argument("--task-id", default="")
     ap.add_argument("--max-chars", type=int, default=DEFAULT_MAX_CHARS)
@@ -314,8 +469,32 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--done-when", default="", help="Override Done when clause")
     ap.add_argument("--never-touch", default="", help="Override Never touch clause")
     ap.add_argument("--stop-if", default="", help="Override Stop if clause")
+    ap.add_argument("--strict", action="store_true", help="Exit 2 if schema validation fails")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.validate:
+        payload, err = _load_brief_file(Path(args.validate).expanduser())
+        if err:
+            sys.stderr.write(f"shadibrain brief: {err}\n")
+            if args.json:
+                print(json.dumps({"valid": False, "errors": [err], "warnings": []}, indent=2))
+            return 2
+        rep = validate_brief_schema(payload, max_chars=args.max_chars)
+        if args.json:
+            print(json.dumps(rep, indent=2))
+        else:
+            status = "VALID" if rep["valid"] else "INVALID"
+            print(f"{status} ({rep['chars']}/{rep['maxChars']} chars, sections={', '.join(rep['sections'])})")
+            for e in rep["errors"]:
+                print(f"  error: {e}")
+            for w in rep["warnings"]:
+                print(f"  warn: {w}")
+        return 0 if rep["valid"] else 2
+
+    if not args.brief.strip():
+        sys.stderr.write("shadibrain brief: --brief or --validate is required.\n")
+        return 2
 
     res = compile_brief(
         args.brief,
@@ -331,6 +510,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(res, indent=2))
     else:
         print(res["compiled"])
+    if args.strict and not res["validation"]["valid"]:
+        return 2
     return 0
 
 
