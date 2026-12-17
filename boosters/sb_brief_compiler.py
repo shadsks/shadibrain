@@ -5,7 +5,7 @@ Compiles raw task briefs into a dense, deterministic <worker-ir> packet:
   - Emits canonical Goal Block sections (Objective, Done when, Never touch, Stop if).
   - Embeds local AST blast radius (targets, 1-hop callers, git co-change, impacted tests).
   - Extracts exact line-ranged symbol headers for mentioned files instead of full file dumps.
-  - Strips redundant cached-prefix boilerplate and masks detected secret lines.
+  - Strips redundant cached-prefix boilerplate and masks detected secret spans.
   - Strictly enforces char budgets (default 1,800 chars, hard ceiling 7,999 chars < 8k)
     by trimming optional enrichment sections before ever cutting core contract fields.
 """
@@ -31,6 +31,7 @@ import sb_git_precommit as precommit
 DEFAULT_MAX_CHARS = 1800
 HARD_MAX_CHARS = 7999
 MIN_MAX_CHARS = 240
+MAX_TASK_ID_CHARS = 64
 CLOSING_TAG = "</worker-ir>"
 
 REQUIRED_SECTIONS = ("Objective", "Done when", "Never touch", "Stop if")
@@ -73,13 +74,40 @@ def _clamp_max_chars(max_chars: int) -> int:
     return val
 
 
+def _mask_secrets_line(line: str) -> str:
+    masked = line
+    for rule_name, pat in precommit.DLP_RULES:
+        masked = pat.sub(f"[REDACTED {rule_name}]", masked)
+
+    def _replace_assign(m: re.Match[str]) -> str:
+        val = m.group(1)
+        if val.startswith(("${", "$", "process.env", "os.environ")) or precommit._shannon_entropy(val) < 3.5:
+            return m.group(0)
+        start, end = m.span(1)
+        base = m.start(0)
+        return m.group(0)[: start - base] + "[REDACTED high_entropy_secret]" + m.group(0)[end - base :]
+
+    return precommit.SECRET_ASSIGN_RE.sub(_replace_assign, masked)
+
+
 def _mask_secrets(text: str) -> str:
-    lines = text.splitlines()
-    for i, line in enumerate(lines):
-        hits = precommit.scan_dlp_line(line)
-        if hits:
-            lines[i] = f"[REDACTED {hits[0]['rule']}]"
-    return "\n".join(lines)
+    return "\n".join(_mask_secrets_line(line) for line in text.splitlines())
+
+
+def _safe_task_id(task_id: str, limit: int = MAX_TASK_ID_CHARS) -> str:
+    raw = re.sub(r"\s+", " ", _mask_secrets(str(task_id or "").strip()))
+    escaped = html.escape(raw, quote=True)
+    if len(escaped) <= limit:
+        return escaped
+    out: list[str] = []
+    total = 0
+    for ch in raw:
+        part = html.escape(ch, quote=True)
+        if total + len(part) > limit:
+            break
+        out.append(part)
+        total += len(part)
+    return "".join(out)
 
 
 def _extract_symbol_ranges(path: Path, max_items: int = 6) -> list[str]:
@@ -462,7 +490,7 @@ def compile_brief(
     if test_cmd:
         optional_sections.append(("Fast test", f"Fast test: {test_cmd}"))
 
-    safe_id = html.escape(_mask_secrets(str(task_id or "").strip()), quote=True)
+    safe_id = _safe_task_id(task_id)
     header = f'<worker-ir id="{safe_id}">' if safe_id else "<worker-ir>"
 
     compiled, truncated, included_sections = _assemble_within_budget(

@@ -182,6 +182,51 @@ class TestBoosterBrief(unittest.TestCase):
                 self.assertNotIn(secret, res["compiled"])
                 self.assertIn("[REDACTED", res["compiled"])
 
+    def test_secret_masking_preserves_clause_wording_and_distinctness(self) -> None:
+        tok_a = "ghp" + "_11112222333344445555666677778888aaaa"
+        tok_b = "ghp" + "_99998888777766665555444433332222bbbb"
+        res = compiler.compile_brief(
+            "Update auth.py validation logic",
+            self.repo,
+            done_when=f"verify login passes without {tok_a} in logs",
+            never_touch=f"do not commit {tok_b} into deploy config",
+            stop_if="three consecutive test failures occur",
+        )
+        self.assertTrue(res["validation"]["valid"], res["validation"])
+        self.assertNotIn(tok_a, res["compiled"])
+        self.assertNotIn(tok_b, res["compiled"])
+        self.assertIn("verify login passes without [REDACTED github_token] in logs", res["compiled"])
+        self.assertIn("do not commit [REDACTED github_token] into deploy config", res["compiled"])
+
+    def test_long_task_id_is_capped_and_preserves_headers_at_min_budget(self) -> None:
+        long_id = "T-" + ("x" * 200)
+        res = compiler.compile_brief(
+            "Update auth.py validation logic",
+            self.repo,
+            task_id=long_id,
+            max_chars=compiler.MIN_MAX_CHARS,
+        )
+        self.assertLessEqual(res["chars"], compiler.MIN_MAX_CHARS)
+        first_line = res["compiled"].splitlines()[0]
+        self.assertLessEqual(len(first_line), len('<worker-ir id="">') + compiler.MAX_TASK_ID_CHARS)
+        for header in ("Objective:", "Done when:", "Never touch:", "Stop if:"):
+            self.assertIn(header, res["compiled"])
+        self.assertTrue(res["compiled"].endswith("</worker-ir>"))
+        self.assertTrue(res["validation"]["valid"], res["validation"])
+
+        # Escaping quotes does not exceed the cap or leave a partial HTML entity
+        quote_id = '"' * 40
+        res_q = compiler.compile_brief(
+            "Update auth.py validation logic",
+            self.repo,
+            task_id=quote_id,
+            max_chars=compiler.MIN_MAX_CHARS,
+        )
+        q_header = res_q["compiled"].splitlines()[0]
+        self.assertLessEqual(len(q_header), len('<worker-ir id="">') + compiler.MAX_TASK_ID_CHARS)
+        self.assertNotIn("&quo\"", q_header)
+        self.assertTrue(res_q["validation"]["valid"], res_q["validation"])
+
     def test_oversized_contract_clauses_survive_within_cap(self) -> None:
         done_huge = "tests pass for " + ("a" * 9000)
         never_huge = "never edit " + ("b" * 9000)
