@@ -25,10 +25,11 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
+REPO_ROOT = HERE.parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from _paths import runtime_dir
+from _paths import runtime_dir, shadibrain_home
 
 STATE_VERSION = 1
 MAX_EVENTS_PER_ROUTE = 2000
@@ -92,6 +93,16 @@ FALLBACK_MATRIX: dict[str, Any] = {
 
 def default_state_path() -> Path:
     return runtime_dir() / "bandit-state.json"
+
+
+def default_matrix_path() -> Path:
+    env = os.environ.get("SHADIBRAIN_ROUTE_MATRIX", "").strip()
+    if env:
+        return Path(env).expanduser()
+    user_override = shadibrain_home() / "route-matrix.json"
+    if user_override.is_file():
+        return user_override
+    return REPO_ROOT / "src" / "router" / "route-matrix.json"
 
 
 def _empty_state() -> dict[str, Any]:
@@ -375,15 +386,14 @@ def _score_arm(
 
 
 def load_route_matrix(matrix_path: Path | None = None) -> dict[str, Any]:
-    if matrix_path is None:
-        return FALLBACK_MATRIX
+    p = matrix_path if matrix_path is not None else default_matrix_path()
     try:
-        data = json.loads(matrix_path.read_text(encoding="utf-8-sig"))
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
-        sys.stderr.write(f"shadibrain bandit: invalid route matrix {matrix_path} ({exc}); using fallback.\n")
+        sys.stderr.write(f"shadibrain bandit: invalid route matrix {p} ({exc}); using fallback.\n")
         return FALLBACK_MATRIX
-    if not isinstance(data, dict) or not isinstance(data.get("routes"), dict):
-        sys.stderr.write(f"shadibrain bandit: malformed route matrix {matrix_path}; using fallback.\n")
+    if not isinstance(data, dict) or not isinstance(data.get("routes"), dict) or not data["routes"]:
+        sys.stderr.write(f"shadibrain bandit: malformed route matrix {p}; using fallback.\n")
         return FALLBACK_MATRIX
     return data
 
@@ -400,7 +410,9 @@ def pick_route(
     now: float | None = None,
 ) -> dict[str, Any]:
     chosen_strategy = strategy if strategy in ("ucb1", "thompson") else "ucb1"
-    matrix = load_route_matrix(matrix_path)
+    resolved_matrix = matrix_path if matrix_path is not None else default_matrix_path()
+    resolved_state = state_path if state_path is not None else default_state_path()
+    matrix = load_route_matrix(resolved_matrix)
     health = load_health(health_path)
     pools = matrix.get("pools") if isinstance(matrix.get("pools"), dict) else {}
     routes = matrix.get("routes") if isinstance(matrix.get("routes"), dict) else {}
@@ -421,7 +433,7 @@ def pick_route(
         priors_cfg.update(route_cfg["banditPriors"])
 
     half_life = _safe_float(priors_cfg.get("halfLifeDays"), DEFAULT_HALF_LIFE_DAYS, lo=0.01)
-    state = load_state(state_path)
+    state = load_state(resolved_state)
     events = state["routes"].get(chosen_route, [])
     stats, total_w = _arm_stats(events, half_life_days=half_life, now=now)
     rng = random.Random(seed) if seed is not None else random.Random()
@@ -440,6 +452,8 @@ def pick_route(
         "route": chosen_route,
         "strategy": chosen_strategy,
         "coldStart": total_w == 0.0,
+        "matrixPath": str(resolved_matrix),
+        "statePath": str(resolved_state),
         "routeSignals": route_scores,
         "selected": winner,
         "reorderedFromStatic": reordered,
