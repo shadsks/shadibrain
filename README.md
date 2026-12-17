@@ -128,9 +128,8 @@ Do not also run `npx shadibrain init` when using `--plugin-dir` or Claude Code's
 
 ### Opt-In Presets (All OFF by Default)
 
-Core stays pure engineering. Toggle opinionated workflows only if you want them (`--preset design-unslop,concise-ste,obsidian-vault`):
+Core stays pure engineering. Toggle opinionated workflows only if you want them (`--preset concise-ste,obsidian-vault`):
 
-- **`design-unslop`**: Enforces the 4-line pre-flight gate and blocks generic AI-slop fonts, gradient text, and emoji icons on UI writes.
 - **`concise-ste`**: Concise Simplified Technical English discipline + optional `U+2014` em-dash gate.
 - **`obsidian-vault`**: Connects any user-configured Markdown/Obsidian folder (`SHADIBRAIN_VAULT`) to the zero-token hybrid BM25 + vector RRF memory engine.
 

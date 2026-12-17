@@ -46,5 +46,5 @@
 
   <rect x="36" y="352" width="788" height="52" rx="4" fill="#EDE4DC" stroke="#1A1716" stroke-width="1"/>
   <text x="54" y="373" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13" font-weight="700" fill="#1A1716">modular profiles &amp; opt-in presets (shadibrain.config.json)</text>
-  <text x="54" y="392" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">Profiles: minimal | standard | full    |    Opt-In Presets (OFF by default): design-unslop, concise-ste, obsidian-vault</text>
+  <text x="54" y="392" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">Profiles: minimal | standard | full    |    Opt-In Presets (OFF by default): concise-ste, obsidian-vault</text>
 </svg>

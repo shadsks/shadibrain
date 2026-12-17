@@ -7,7 +7,7 @@ const { spawnSync } = require("child_process");
 
 const CLI = path.join(__dirname, "..", "bin", "shadibrain.js");
 const { upsertEntry, formatInject } = require("../src/memory/ledger");
-const { PROFILES, deepMerge } = require("../src/core/config");
+const { PROFILES, deepMerge, loadConfig } = require("../src/core/config");
 
 function runCli(args, env = {}) {
 	return spawnSync(process.execPath, [CLI, ...args], {
@@ -75,7 +75,7 @@ test("CLI init installs, creates backup, preserves existing user hooks, and clea
 				"--profile",
 				"standard",
 				"--preset",
-				"design-unslop",
+				"concise-ste",
 				"--yes",
 				"--claude-dir",
 				tmp,
@@ -117,7 +117,7 @@ test("CLI init installs, creates backup, preserves existing user hooks, and clea
 		const doc = JSON.parse(rDoc.stdout);
 		assert.strictEqual(doc.ok, true);
 		assert.strictEqual(doc.cache.stable, true);
-		assert.ok(doc.activePresets.includes("designUnslop"));
+		assert.ok(doc.activePresets.includes("conciseSte"));
 
 		// Uninstall removes only shadibrain entries
 		const rUn = runCli(["init", "--uninstall", "--claude-dir", tmp], {
@@ -130,6 +130,49 @@ test("CLI init installs, creates backup, preserves existing user hooks, and clea
 		assert.ok(!JSON.stringify(after.hooks).includes("shadibrain"));
 		assert.ok(after.mcpServers["user-custom-mcp"]);
 		assert.strictEqual(after.mcpServers["shadibrain-boosters"], undefined);
+	} finally {
+		fs.rmSync(tmp, { recursive: true, force: true });
+	}
+});
+
+test("removed preset design-unslop warns without enabling presets and stored config key is ignored", () => {
+	const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "shadibrain-removed-"));
+	try {
+		const r = runCli(
+			[
+				"init",
+				"--profile",
+				"standard",
+				"--preset",
+				"design-unslop",
+				"--dry-run",
+				"--yes",
+				"--claude-dir",
+				tmp,
+			],
+			{
+				SHADIBRAIN_HOME: path.join(tmp, "shadibrain"),
+			},
+		);
+		assert.strictEqual(r.status, 0);
+		assert.match(r.stderr, /design-unslop.*removed/i);
+		const out = JSON.parse(r.stdout);
+		assert.strictEqual(out.config.presets.conciseSte, false);
+		assert.strictEqual(out.config.presets.noEmDash, false);
+		assert.strictEqual(out.config.presets.obsidianVault, false);
+		assert.strictEqual(
+			Object.hasOwn(out.config.presets, "designUnslop"),
+			false,
+		);
+
+		const cfgPath = path.join(tmp, "legacy.json");
+		fs.writeFileSync(
+			cfgPath,
+			JSON.stringify({ profile: "standard", presets: { designUnslop: true } }),
+		);
+		const loaded = loadConfig(cfgPath);
+		assert.strictEqual(Object.hasOwn(loaded.presets, "designUnslop"), false);
+		assert.strictEqual(loaded.presets.conciseSte, false);
 	} finally {
 		fs.rmSync(tmp, { recursive: true, force: true });
 	}

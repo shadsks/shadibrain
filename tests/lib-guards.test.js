@@ -86,24 +86,20 @@ test("PreToolUse write-guard blocks hardcoded secrets in core and respects opt-i
 		/dlp-guard/,
 	);
 
-	// Preset design-unslop is OFF by default in standard
-	const uiPayload = {
-		tool_input: {
-			file_path: "src/styles.css",
-			content: 'body { font-family: "Inter", sans-serif; }',
-		},
-	};
-	assert.strictEqual(evaluateWrite(uiPayload, PROFILES.standard), null);
-
-	// When enabled, design-unslop blocks generic default font
-	const withUnslop = deepMerge(PROFILES.standard, {
-		presets: { designUnslop: true },
+	// Preset conciseSte is OFF by default, appends prompt hint when enabled
+	const promptPayload = { session_id: "s0", prompt: "Build a layout" };
+	assert.strictEqual(evaluatePrompt(promptPayload, PROFILES.standard), null);
+	const withConcise = deepMerge(PROFILES.standard, {
+		presets: { conciseSte: true },
 	});
-	const slopDeny = evaluateWrite(uiPayload, withUnslop);
-	assert.strictEqual(slopDeny.hookSpecificOutput.permissionDecision, "deny");
+	const conciseNote = evaluatePrompt(promptPayload, withConcise);
+	assert.strictEqual(
+		conciseNote.hookSpecificOutput.hookEventName,
+		"UserPromptSubmit",
+	);
 	assert.match(
-		slopDeny.hookSpecificOutput.permissionDecisionReason,
-		/design-unslop/,
+		conciseNote.hookSpecificOutput.additionalContext,
+		/preset:concise-ste/,
 	);
 
 	// Preset noEmDash is OFF by default, blocks U+2014 when enabled
@@ -114,10 +110,11 @@ test("PreToolUse write-guard blocks hardcoded secrets in core and respects opt-i
 	const withNoDash = deepMerge(PROFILES.standard, {
 		presets: { noEmDash: true },
 	});
-	assert.strictEqual(
-		evaluateWrite(dashPayload, withNoDash).hookSpecificOutput
-			.permissionDecision,
-		"deny",
+	const dashDeny = evaluateWrite(dashPayload, withNoDash);
+	assert.strictEqual(dashDeny.hookSpecificOutput.permissionDecision, "deny");
+	assert.match(
+		dashDeny.hookSpecificOutput.permissionDecisionReason,
+		/no-em-dash/,
 	);
 });
 

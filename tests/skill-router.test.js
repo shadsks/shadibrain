@@ -116,13 +116,14 @@ test("oversize custom SKILL-ROUTER.md over hook cap emits nothing and warns on s
 });
 
 test("opt-in presets append deterministic cues and omit obsidianVault when vaultDir is empty", () => {
+	const base = loadRouterText(structuredClone(PROFILES.standard));
+	assert.doesNotMatch(base, /Preset \[concise-ste\]/);
+
 	const cfg = structuredClone(PROFILES.standard);
-	cfg.presets.designUnslop = true;
 	cfg.presets.conciseSte = true;
 	cfg.presets.obsidianVault = true;
 	cfg.memory.vaultDir = "";
 	const withoutVault = loadRouterText(cfg);
-	assert.match(withoutVault, /Preset \[design-unslop\]/);
 	assert.match(withoutVault, /Preset \[concise-ste\]/);
 	assert.doesNotMatch(withoutVault, /Preset \[obsidian-vault\]/);
 

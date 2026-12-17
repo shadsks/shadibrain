@@ -48,6 +48,6 @@ npx shadibrain budget
 npx shadibrain init --uninstall
 ```
 
-Opt-in workflow presets (`design-unslop`, `concise-ste`, `obsidian-vault`) are off by default. It also includes a `.claude-plugin/plugin.json` manifest validated with `claude plugin validate --strict .` (use either the plugin install or `npx shadibrain init`, not both, or hooks register twice).
+Opt-in workflow presets (`concise-ste`, `obsidian-vault`) are off by default. It also includes a `.claude-plugin/plugin.json` manifest validated with `claude plugin validate --strict .` (use either the plugin install or `npx shadibrain init`, not both, or hooks register twice).
 
 Known limitations are in `SECURITY.md`: the bash firewall is a static shell lexer (not a kernel sandbox), Bash commands are not secret-scanned (the write guard covers `Write`, `Edit`, and `MultiEdit` only), and staged commit scanning is opt-in via `shadibrain precommit install`. Feedback and edge-case command vectors are welcome.

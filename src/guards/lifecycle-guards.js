@@ -2,8 +2,8 @@
 
 // shadibrain Lifecycle Guards (PreToolUse / UserPromptSubmit / SubagentStop).
 // Commands:
-//   prompt        UserPromptSubmit  -> Go-Gate state update + optional Design Anti-Slop hint
-//   write-guard   PreToolUse Write|Edit|MultiEdit -> DLP secret write blocker + optional preset gates (design-unslop, no-em-dash)
+//   prompt        UserPromptSubmit  -> Go-Gate state update + optional concise-ste hint
+//   write-guard   PreToolUse Write|Edit|MultiEdit -> DLP secret write blocker + optional preset gates (no-em-dash)
 //   spawn-guard   PreToolUse Agent|Task -> Go-Gate enforcement before autonomous worker spawns
 //   verify-stop   SubagentStop -> Flags worker reports missing deterministic Verified: output
 //
@@ -13,7 +13,6 @@ const fs = require("fs");
 const path = require("path");
 const { loadConfig, runtimeDir } = require("../core/config");
 const { atomicWrite, detectSecrets, readStdinAsync } = require("../core/lib");
-const { checkDesignWrite } = require("../../presets/design-unslop/gate");
 
 const GO_RE =
 	/\b(go|do\s+it|proceed|ship\s+it|build\s+it|ready|execute|start|continue|finish\s+(?:it|all|them))\b/gi;
@@ -104,17 +103,6 @@ function evaluatePrompt(data, cfg) {
 		writeGateState(sessionId, nextGate);
 	}
 
-	if (
-		cfg.presets.designUnslop &&
-		/\b(ui|frontend|landing\s+page|dashboard|css|tailwind|svg|html|component|redesign|layout)\b/i.test(
-			prompt,
-		)
-	) {
-		notes.push(
-			"[shadibrain preset:design-unslop] Visual task detected. Output the 4-line pre-flight gate (Palette, Type, Radius, Spacing) before writing UI code.",
-		);
-	}
-
 	if (cfg.presets.conciseSte) {
 		notes.push(
 			"[shadibrain preset:concise-ste] Concise mode active: active voice, <=20 words per sentence, cite file:line.",
@@ -154,15 +142,7 @@ function evaluateWrite(data, cfg) {
 		}
 	}
 
-	// 2. Opt-in Design Anti-Slop preset gate
-	if (cfg.presets.designUnslop && filePath) {
-		const slopReason = checkDesignWrite(filePath, content);
-		if (slopReason) {
-			return denyPreToolUse(`shadibrain preset:design-unslop: ${slopReason}`);
-		}
-	}
-
-	// 3. Opt-in U+2014 em-dash preset gate
+	// 2. Opt-in U+2014 em-dash preset gate
 	if (cfg.presets.noEmDash && content.includes("\u2014")) {
 		return denyPreToolUse(
 			`shadibrain preset:no-em-dash: U+2014 em dash blocked in ${path.basename(filePath) || "write"}. Use a colon, comma, period, or parentheses.`,

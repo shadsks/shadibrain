@@ -2,6 +2,11 @@
 
 All notable changes to shadibrain are documented in this file.
 
+## [Unreleased]
+
+### Removed
+- **`design-unslop` preset**: Removed from shadibrain and moved to a separate project. The `presets.designUnslop` config key is ignored when loading existing configs, and `--preset design-unslop` prints a warning and is ignored.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added

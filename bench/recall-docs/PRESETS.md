@@ -1,23 +1,12 @@
 # Opt-In Presets Guide (`presets/`)
 
-A common reason developers bounce off agent frameworks is **bundled personal taste**. Universal engineering safety (blocking `rm -rf /`, stopping secret leaks, auditing token bloat) belongs in Core. Stylistic opinions (banned fonts, terse prose, Obsidian directory layouts) belong in opt-in presets.
+A common reason developers bounce off agent frameworks is **bundled personal taste**. Universal engineering safety (blocking `rm -rf /`, stopping secret leaks, auditing token bloat) belongs in Core. Stylistic opinions (terse prose, em-dash rules, Obsidian directory layouts) belong in opt-in presets.
 
 In shadibrain, **all presets are OFF by default** in `minimal`, `standard`, and `full`. Enable only what fits your workflow in `shadibrain.config.json` or via CLI flags.
 
 ## Available Presets
 
-### 1. `design-unslop` (Design Anti-Slop Gate)
-- **Config key**: `presets.designUnslop: true`
-- **Env override**: `SHADIBRAIN_PRESET_DESIGN_UNSLOP=1`
-- **What it does**:
-  - On `UserPromptSubmit`: detects UI/frontend/CSS/HTML/SVG tasks and injects the 4-line pre-flight gate reminder (Palette, Type, Radius, Spacing).
-  - On `PreToolUse (Write|Edit|MultiEdit)`: blocks writes to `.css`, `.scss`, `.html`, `.tsx`, `.jsx`, `.svg`, `.vue`, `.svelte` containing overused default AI fonts (`Inter`, `Geist`, `Space Grotesk`, `Roboto`, `Poppins`, `Arial`, `JetBrains Mono`), gradient text (`bg-clip-text` / `-webkit-background-clip: text`), or decorative sparkle/rocket/fire emoji icons.
-- **Enable**:
-  ```bash
-  node bin/shadibrain.js init --profile standard --preset design-unslop --yes
-  ```
-
-### 2. `concise-ste` (Concise STE / Caveman-Lite Prose + Optional Em-Dash Gate)
+### 1. `concise-ste` (Concise STE / Caveman-Lite Prose + Optional Em-Dash Gate)
 - **Config keys**: `presets.conciseSte: true`, `presets.noEmDash: true`
 - **Env overrides**: `SHADIBRAIN_PRESET_CONCISE=1`, `SHADIBRAIN_NO_EM_DASH=1`
 - **What it does**:
@@ -28,7 +17,7 @@ In shadibrain, **all presets are OFF by default** in `minimal`, `standard`, and 
   node bin/shadibrain.js init --profile standard --preset concise-ste --yes
   ```
 
-### 3. `obsidian-vault` (Markdown / Obsidian Knowledge Vault Adapter)
+### 2. `obsidian-vault` (Markdown / Obsidian Knowledge Vault Adapter)
 - **Config key**: `presets.obsidianVault: true` + `memory.vaultDir: "/path/to/vault"`
 - **Env overrides**: `SHADIBRAIN_PRESET_OBSIDIAN=1`, `SHADIBRAIN_VAULT="/path/to/vault"`
 - **What it does**:
@@ -46,7 +35,6 @@ In shadibrain, **all presets are OFF by default** in `minimal`, `standard`, and 
   "$schema": "https://raw.githubusercontent.com/shadsks/shadibrain/main/shadibrain.schema.json",
   "profile": "standard",
   "presets": {
-    "designUnslop": true,
     "conciseSte": false,
     "noEmDash": false,
     "obsidianVault": true

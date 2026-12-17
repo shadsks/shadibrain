@@ -44,7 +44,7 @@ function helpText() {
 		"Commands:",
 		"  init            Interactive setup wizard to wire shadibrain into Claude Code",
 		"                    --profile <minimal|standard|full>  Select modular profile",
-		"                    --preset <list>   Opt-in presets: design-unslop,concise-ste,obsidian-vault",
+		"                    --preset <list>   Opt-in presets: concise-ste,obsidian-vault",
 		"                    --vault <path>    Path to Markdown/Obsidian vault (optional)",
 		"                    --session-capture Enable opt-in SessionEnd/PreCompact redacted summary hook",
 		"                    --dry-run         Preview settings.json & config without writing",

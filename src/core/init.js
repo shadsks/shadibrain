@@ -93,7 +93,7 @@ function buildHooksForProfile(cfg, installRoot = REPO_ROOT) {
 		});
 	}
 
-	if (cfg.guards.goGate || cfg.presets.designUnslop || cfg.presets.conciseSte) {
+	if (cfg.guards.goGate || cfg.presets.conciseSte) {
 		hooks.UserPromptSubmit.push({
 			hooks: [
 				{
@@ -116,11 +116,7 @@ function buildHooksForProfile(cfg, installRoot = REPO_ROOT) {
 		});
 	}
 
-	if (
-		cfg.guards.dlpWriteGuard ||
-		cfg.presets.designUnslop ||
-		cfg.presets.noEmDash
-	) {
+	if (cfg.guards.dlpWriteGuard || cfg.presets.noEmDash) {
 		hooks.PreToolUse.push({
 			matcher: "Write|Edit|MultiEdit",
 			hooks: [
@@ -261,7 +257,6 @@ function removeShadibrainFromSettings(existing) {
 
 function parsePresets(raw) {
 	const presets = {
-		designUnslop: false,
 		conciseSte: false,
 		noEmDash: false,
 		obsidianVault: false,
@@ -272,9 +267,11 @@ function parsePresets(raw) {
 		.map((s) => s.trim().toLowerCase())
 		.filter(Boolean);
 	for (const item of items) {
-		if (item === "design-unslop" || item === "designunslop")
-			presets.designUnslop = true;
-		else if (item === "concise-ste" || item === "concise") {
+		if (item === "design-unslop" || item === "designunslop") {
+			process.stderr.write(
+				"shadibrain: preset 'design-unslop' was removed from shadibrain and is now a separate project (ignored).\n",
+			);
+		} else if (item === "concise-ste" || item === "concise") {
 			presets.conciseSte = true;
 			presets.noEmDash = true;
 		} else if (item === "no-em-dash") presets.noEmDash = true;
@@ -365,7 +362,7 @@ async function runWizard(opts = {}) {
 			console.log(
 				"\nOpt-in opinionated presets (comma-separated, or leave blank for pure core):",
 			);
-			console.log("  design-unslop, concise-ste, obsidian-vault");
+			console.log("  concise-ste, obsidian-vault");
 			const preAns = await ask(rl, "Presets (default none): ");
 			presets = parsePresets(preAns);
 			if (presets.obsidianVault) {

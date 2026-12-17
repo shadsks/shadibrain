@@ -39,11 +39,6 @@ function loadRouterText(cfg) {
 		}
 	}
 	const presetLines = [];
-	if (cfg.presets.designUnslop) {
-		presetLines.push(
-			"- Preset [design-unslop]: Write the 4-line pre-flight gate (Palette, Type, Radius, Spacing) before any UI/CSS/HTML/SVG edit.",
-		);
-	}
 	if (cfg.presets.conciseSte) {
 		presetLines.push(
 			"- Preset [concise-ste]: Active voice, <=20 words per sentence, no filler, cite file:line.",

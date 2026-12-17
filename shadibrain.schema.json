@@ -123,11 +123,6 @@
 			"type": "object",
 			"description": "Opt-in opinionated presets (all OFF by default unless explicitly enabled).",
 			"properties": {
-				"designUnslop": {
-					"type": "boolean",
-					"default": false,
-					"description": "Enforce Design Anti-Slop pre-flight gate on UI/CSS/HTML/TSX/SVG writes."
-				},
 				"conciseSte": {
 					"type": "boolean",
 					"default": false,

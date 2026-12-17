@@ -24,7 +24,6 @@ BUILTIN_SKILLS: list[dict[str, str]] = [
     {"name": "contract-oracle", "desc": "api schema type contract breaking drift python typescript json"},
     {"name": "hybrid-memory", "desc": "bm25 vector rrf markdown obsidian vault adr decision search"},
     {"name": "loop-breaker", "desc": "retry error loop circuit breaker thrashing stuck failure"},
-    {"name": "design-unslop", "desc": "ui frontend css html tsx svg typography palette anti-slop"},
 ]
 
 

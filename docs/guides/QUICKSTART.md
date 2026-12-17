@@ -46,7 +46,7 @@ npx shadibrain init --profile full --yes
 
 ### Adding Opt-In Presets
 ```bash
-npx shadibrain init --profile standard --preset design-unslop,concise-ste --yes
+npx shadibrain init --profile standard --preset concise-ste --yes
 
 # Or with opt-in redacted session summaries (standalone, no vault required)
 npx shadibrain init --profile standard --session-capture --yes

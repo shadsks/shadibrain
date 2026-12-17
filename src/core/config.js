@@ -34,7 +34,6 @@ const PROFILES = {
 			maxSessionNotes: 50,
 		},
 		presets: {
-			designUnslop: false,
 			conciseSte: false,
 			noEmDash: false,
 			obsidianVault: false,
@@ -70,7 +69,6 @@ const PROFILES = {
 			maxSessionNotes: 50,
 		},
 		presets: {
-			designUnslop: false,
 			conciseSte: false,
 			noEmDash: false,
 			obsidianVault: false,
@@ -106,7 +104,6 @@ const PROFILES = {
 			maxSessionNotes: 50,
 		},
 		presets: {
-			designUnslop: false,
 			conciseSte: false,
 			noEmDash: false,
 			obsidianVault: false,
@@ -173,6 +170,10 @@ function loadConfig(configPath) {
 
 	const profileName = PROFILES[user.profile] ? user.profile : "standard";
 	const cfg = deepMerge(PROFILES[profileName], user);
+	const validPresetKeys = new Set(Object.keys(PROFILES[profileName].presets));
+	for (const k of Object.keys(cfg.presets || {})) {
+		if (!validPresetKeys.has(k)) delete cfg.presets[k];
+	}
 
 	// Explicit environment overrides take precedence for emergency off-switches or CI
 	cfg.guards.bashGuard = envBool("SHADIBRAIN_BASH_GUARD", cfg.guards.bashGuard);
@@ -191,10 +192,6 @@ function loadConfig(configPath) {
 		cfg.guards.verificationGate,
 	);
 
-	cfg.presets.designUnslop = envBool(
-		"SHADIBRAIN_PRESET_DESIGN_UNSLOP",
-		cfg.presets.designUnslop,
-	);
 	cfg.presets.conciseSte = envBool(
 		"SHADIBRAIN_PRESET_CONCISE",
 		cfg.presets.conciseSte,

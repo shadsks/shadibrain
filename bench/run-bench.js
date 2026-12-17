@@ -679,7 +679,7 @@ with tempfile.TemporaryDirectory() as td:
     probes = [
         ("ANSI-C shell lexer destructive ask families", "BASH_GUARD"),
         ("prompt cache byte determinism fail open", "ARCHITECTURE"),
-        ("design-unslop concise-ste obsidian vault", "PRESETS"),
+        ("concise-ste obsidian vault", "PRESETS"),
         ("SQLite FTS5 blast radius contract oracle", "BOOSTERS"),
         ("two-sided binomial sign test precision recall", "BENCHMARKS"),
     ]
