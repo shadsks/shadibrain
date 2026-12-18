@@ -4,19 +4,29 @@
 Incrementally indexes source-code symbols and import edges across git repositories
 into a local SQLite FTS5 database (<shadibrain_home>/runtime/symbols.sqlite) for
 sub-10ms zero-token symbol lookups and reverse-dependency queries.
+
+Daemon lifecycle features:
+  - Atomic O_CREAT|O_EXCL pidfile lock with stale-PID detection and recovery.
+  - Graceful shutdown via SIGINT/SIGTERM or loopback control socket.
+  - Strictly localhost (127.0.0.1) JSON control & health-check socket.
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import ctypes
+import errno
 import json
 import os
 import re
 import shutil
+import signal
+import socket
 import sqlite3
 import subprocess
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -29,6 +39,7 @@ SKIP_DIRS = {
     "__pycache__", ".cache", ".turbo", "coverage", "backups", "vendor",
 }
 MAX_FILE_BYTES = 512_000
+MAX_SOCKET_LINE = 65_536
 
 SYMBOL_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("fn", re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)")),
@@ -46,8 +57,138 @@ GO_IMPORT_RE = re.compile(r"""^\s*(?:import\s+)?['"]([^'"]+)['"]""")
 RUST_USE_RE = re.compile(r"^\s*use\s+([A-Za-z0-9_:]+)")
 
 
+class DaemonAlreadyRunningError(RuntimeError):
+    """Raised when a live graph daemon already owns the pidfile lock."""
+
+    def __init__(self, pid: int, meta: dict[str, Any] | None = None) -> None:
+        self.pid = pid
+        self.meta = meta or {}
+        super().__init__(f"graph daemon already running (pid={pid})")
+
+
 def db_path() -> Path:
     return runtime_dir() / "symbols.sqlite"
+
+
+def pidfile_path(path: Path | None = None) -> Path:
+    return path if path is not None else runtime_dir() / "graph-daemon.pid"
+
+
+def _atomic_write_json(target: Path, data: dict[str, Any]) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f"{target.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    try:
+        os.replace(tmp, target)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def pid_is_alive(pid: int) -> bool:
+    """Return True if process `pid` currently exists on Windows or POSIX."""
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    if pid == os.getpid():
+        return True
+    if os.name == "nt":
+        process_query_limited = 0x1000
+        still_active = 259
+        error_access_denied = 5
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(process_query_limited, False, pid)
+        if not handle:
+            return ctypes.GetLastError() == error_access_denied
+        try:
+            exit_code = ctypes.c_ulong(0)
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return False
+            return exit_code.value == still_active
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError as exc:
+        return exc.errno != errno.ESRCH
+
+
+def read_pidfile(path: Path | None = None) -> dict[str, Any] | None:
+    p = pidfile_path(path)
+    if not p.is_file():
+        return None
+    try:
+        raw = p.read_text(encoding="utf-8").strip()
+        if not raw:
+            return None
+        data = json.loads(raw)
+        if isinstance(data, dict) and isinstance(data.get("pid"), int):
+            return data
+        if isinstance(data, int):
+            return {"pid": data}
+    except (OSError, ValueError):
+        return None
+    return None
+
+
+def acquire_pidfile(
+    path: Path | None = None,
+    *,
+    port: int = 0,
+    db_file: Path | None = None,
+    repos: list[Path] | None = None,
+    alive_fn: Callable[[int], bool] = pid_is_alive,
+) -> dict[str, Any]:
+    """Claim an exclusive pidfile lock, automatically recovering stale PID files."""
+    p = pidfile_path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    meta: dict[str, Any] = {
+        "pid": os.getpid(),
+        "port": int(port),
+        "startedAt": time.time(),
+        "dbPath": str(db_file or db_path()),
+        "repos": [str(Path(r).resolve()) for r in (repos or [])],
+    }
+    recovered_from: int | None = None
+
+    for _ in range(3):
+        try:
+            fd = os.open(str(p), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            try:
+                os.write(fd, (json.dumps(meta, indent=2) + "\n").encode("utf-8"))
+            finally:
+                os.close(fd)
+            return {"pidfile": str(p), "meta": meta, "recoveredStalePid": recovered_from}
+        except FileExistsError:
+            existing = read_pidfile(p)
+            existing_pid = existing.get("pid") if isinstance(existing, dict) else None
+            if isinstance(existing_pid, int) and alive_fn(existing_pid):
+                raise DaemonAlreadyRunningError(existing_pid, existing)
+            recovered_from = existing_pid if isinstance(existing_pid, int) else -1
+            try:
+                p.unlink(missing_ok=True)
+            except OSError as exc:
+                raise DaemonAlreadyRunningError(existing_pid or -1, {"error": str(exc)}) from exc
+
+    raise DaemonAlreadyRunningError(-1, {"error": "unable to acquire pidfile after stale cleanup"})
+
+
+def release_pidfile(path: Path | None = None, owner_pid: int | None = None) -> bool:
+    """Remove pidfile only when owned by `owner_pid` (defaults to current PID)."""
+    p = pidfile_path(path)
+    expected = os.getpid() if owner_pid is None else owner_pid
+    existing = read_pidfile(p)
+    if existing is not None and existing.get("pid") != expected:
+        return False
+    try:
+        p.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
 
 
 def open_db(path: Path | None = None) -> sqlite3.Connection:
@@ -64,7 +205,6 @@ def open_db(path: Path | None = None) -> sqlite3.Connection:
             PRIMARY KEY (repo, relpath)
         )
     """)
-    # Migrate older file_meta schema that lacked the size column.
     cols = {r[1] for r in conn.execute("PRAGMA table_info(file_meta)").fetchall()}
     if "size" not in cols:
         conn.execute("ALTER TABLE file_meta ADD COLUMN size INTEGER NOT NULL DEFAULT 0")
@@ -353,6 +493,227 @@ def discover_repos(base_dir: Path | None = None) -> list[Path]:
     return repos
 
 
+class _ControlServer:
+    """Strictly localhost (127.0.0.1) line-delimited JSON health and query control server."""
+
+    def __init__(
+        self,
+        port: int,
+        stop_event: threading.Event,
+        handler: Callable[[dict[str, Any]], dict[str, Any]],
+    ) -> None:
+        self._stop = stop_event
+        self._handler = handler
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._sock.bind(("127.0.0.1", int(port)))
+        self._sock.listen(8)
+        self._sock.settimeout(0.2)
+        self.port: int = int(self._sock.getsockname()[1])
+        self._thread = threading.Thread(target=self._serve, name="sb-graph-control", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def _serve(self) -> None:
+        while not self._stop.is_set():
+            try:
+                conn, _ = self._sock.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                break
+            self._handle_conn(conn)
+
+    def _handle_conn(self, conn: socket.socket) -> None:
+        with conn:
+            conn.settimeout(2.0)
+            chunks: list[bytes] = []
+            total = 0
+            while total < MAX_SOCKET_LINE:
+                try:
+                    data = conn.recv(4096)
+                except OSError:
+                    break
+                if not data:
+                    break
+                chunks.append(data)
+                total += len(data)
+                if b"\n" in data:
+                    break
+            raw = b"".join(chunks).split(b"\n", 1)[0].decode("utf-8", errors="replace").strip()
+            try:
+                req = json.loads(raw) if raw else {"op": "health"}
+                if not isinstance(req, dict):
+                    req = {"op": "invalid"}
+            except ValueError:
+                req = {"op": "invalid"}
+            try:
+                resp = self._handler(req)
+            except Exception as exc:  # noqa: BLE001
+                resp = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+            try:
+                conn.sendall((json.dumps(resp) + "\n").encode("utf-8"))
+            except OSError:
+                return
+
+    def close(self) -> None:
+        try:
+            self._sock.close()
+        except OSError:
+            return
+        if self._thread.is_alive():
+            self._thread.join(timeout=1.5)
+
+
+def send_control_request(
+    port: int,
+    payload: dict[str, Any],
+    timeout: float = 1.5,
+) -> dict[str, Any]:
+    """Send a single JSON request to the localhost control socket."""
+    with socket.create_connection(("127.0.0.1", int(port)), timeout=timeout) as sock:
+        sock.settimeout(timeout)
+        sock.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+        chunks: list[bytes] = []
+        total = 0
+        while total < MAX_SOCKET_LINE:
+            buf = sock.recv(4096)
+            if not buf:
+                break
+            chunks.append(buf)
+            total += len(buf)
+            if b"\n" in buf:
+                break
+    raw = b"".join(chunks).decode("utf-8", errors="replace").strip()
+    if not raw:
+        return {"ok": False, "error": "empty response"}
+    obj = json.loads(raw)
+    return obj if isinstance(obj, dict) else {"ok": False, "error": "non-object response"}
+
+
+def health_check(
+    pid_path: Path | None = None,
+    timeout: float = 1.0,
+    alive_fn: Callable[[int], bool] = pid_is_alive,
+) -> dict[str, Any]:
+    """Inspect pidfile liveness and probe the localhost control socket."""
+    p = pidfile_path(pid_path)
+    meta = read_pidfile(p)
+    if meta is None:
+        return {"ok": False, "running": False, "stalePid": False, "pidfile": str(p)}
+
+    pid = int(meta.get("pid") or 0)
+    port = int(meta.get("port") or 0)
+    if not alive_fn(pid):
+        return {
+            "ok": False,
+            "running": False,
+            "stalePid": True,
+            "pid": pid,
+            "port": port,
+            "pidfile": str(p),
+        }
+
+    if port > 0:
+        try:
+            probe = send_control_request(port, {"op": "health"}, timeout=timeout)
+            return {
+                "ok": bool(probe.get("ok")),
+                "running": True,
+                "stalePid": False,
+                "pid": pid,
+                "port": port,
+                "pidfile": str(p),
+                "health": probe,
+            }
+        except (OSError, ValueError) as exc:
+            return {
+                "ok": False,
+                "running": True,
+                "stalePid": False,
+                "pid": pid,
+                "port": port,
+                "pidfile": str(p),
+                "error": f"control socket unreachable: {exc}",
+            }
+
+    return {"ok": True, "running": True, "stalePid": False, "pid": pid, "port": 0, "pidfile": str(p)}
+
+
+def stop_daemon(
+    pid_path: Path | None = None,
+    timeout: float = 3.0,
+    alive_fn: Callable[[int], bool] = pid_is_alive,
+) -> dict[str, Any]:
+    """Gracefully stop a running daemon via control socket or SIGTERM, or clean a stale pidfile."""
+    p = pidfile_path(pid_path)
+    meta = read_pidfile(p)
+    if meta is None:
+        return {"ok": True, "stopped": False, "reason": "not running"}
+
+    pid = int(meta.get("pid") or 0)
+    port = int(meta.get("port") or 0)
+    if not alive_fn(pid):
+        p.unlink(missing_ok=True)
+        return {"ok": True, "stopped": False, "staleCleaned": True, "pid": pid}
+
+    via = "signal"
+    if port > 0:
+        try:
+            resp = send_control_request(port, {"op": "shutdown"}, timeout=min(1.5, timeout))
+            if resp.get("ok"):
+                via = "socket"
+        except (OSError, ValueError):
+            via = "signal"
+
+    if via != "socket" and pid != os.getpid():
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError as exc:
+            return {"ok": False, "stopped": False, "pid": pid, "error": str(exc)}
+
+    deadline = time.monotonic() + max(0.2, timeout)
+    while time.monotonic() < deadline:
+        if not p.exists():
+            return {"ok": True, "stopped": True, "pid": pid, "via": via}
+        if pid != os.getpid() and not alive_fn(pid):
+            p.unlink(missing_ok=True)
+            return {"ok": True, "stopped": True, "pid": pid, "via": via}
+        time.sleep(0.05)
+
+    return {"ok": False, "stopped": False, "pid": pid, "via": via, "error": "shutdown timed out"}
+
+
+def _install_signal_handlers(stop_event: threading.Event) -> list[tuple[int, Any]]:
+    if threading.current_thread() is not threading.main_thread():
+        return []
+    saved: list[tuple[int, Any]] = []
+
+    def _on_signal(_signum: int, _frame: Any) -> None:
+        stop_event.set()
+
+    for sig_name in ("SIGINT", "SIGTERM"):
+        sig = getattr(signal, sig_name, None)
+        if sig is None:
+            continue
+        try:
+            prev = signal.getsignal(sig)
+            signal.signal(sig, _on_signal)
+            saved.append((sig, prev))
+        except (ValueError, OSError):
+            continue
+    return saved
+
+
+def _restore_signal_handlers(saved: list[tuple[int, Any]]) -> None:
+    for sig, prev in saved:
+        try:
+            signal.signal(sig, prev)
+        except (ValueError, OSError):
+            continue
+
+
 def watch_repos(
     repos: list[Path],
     interval: float = 2.0,
@@ -383,6 +744,113 @@ def watch_repos(
     return history
 
 
+def run_daemon(
+    repos: list[Path],
+    *,
+    interval: float = 2.0,
+    max_cycles: int = 0,
+    db_file: Path | None = None,
+    pid_path: Path | None = None,
+    port: int = 0,
+    run_graphify: bool = False,
+    stop_event: threading.Event | None = None,
+    on_ready: Callable[[dict[str, Any]], None] | None = None,
+    on_cycle: Callable[[int, list[dict[str, Any]]], None] | None = None,
+    alive_fn: Callable[[int], bool] = pid_is_alive,
+) -> dict[str, Any]:
+    """Run the graph daemon with exclusive pidfile lock, control socket, and graceful shutdown."""
+    stopper = stop_event or threading.Event()
+    wake = threading.Event()
+    targets = [Path(r).resolve() for r in repos if Path(r).is_dir()]
+    resolved_db = db_file or db_path()
+    lock_info = acquire_pidfile(
+        pid_path,
+        port=port,
+        db_file=resolved_db,
+        repos=targets,
+        alive_fn=alive_fn,
+    )
+    started_at = time.time()
+    state = {"cycles": 0, "last": []}
+    state_lock = threading.Lock()
+    saved_signals = _install_signal_handlers(stopper)
+
+    def _handle_control(req: dict[str, Any]) -> dict[str, Any]:
+        op = str(req.get("op") or "health")
+        if op in ("ping", "health"):
+            with state_lock:
+                cycles = state["cycles"]
+            return {
+                "ok": True,
+                "pid": os.getpid(),
+                "uptimeSec": round(time.time() - started_at, 3),
+                "cycles": cycles,
+                "repos": [str(t) for t in targets],
+                "dbPath": str(resolved_db),
+            }
+        if op == "query":
+            hits = query_symbols(
+                str(req.get("term") or ""),
+                repo=str(req.get("repo") or ""),
+                limit=int(req.get("limit") or 15),
+                path=resolved_db,
+            )
+            return {"ok": True, "hits": hits}
+        if op == "reindex":
+            wake.set()
+            return {"ok": True, "scheduled": True}
+        if op == "shutdown":
+            stopper.set()
+            wake.set()
+            return {"ok": True, "stopping": True}
+        return {"ok": False, "error": f"unknown op: {op}"}
+
+    server = _ControlServer(port, stopper, _handle_control)
+    meta = dict(lock_info["meta"])
+    meta["port"] = server.port
+    _atomic_write_json(pidfile_path(pid_path), meta)
+    server.start()
+
+    history: list[list[dict[str, Any]]] = []
+    conn = open_db(resolved_db)
+    try:
+        if on_ready is not None:
+            on_ready(meta)
+        while not stopper.is_set():
+            wake.clear()
+            results = [index_repo(t, conn, run_graphify=run_graphify) for t in targets]
+            with state_lock:
+                state["cycles"] += 1
+                state["last"] = results
+                cur_cycle = state["cycles"]
+            history.append(results)
+            if on_cycle is not None:
+                on_cycle(cur_cycle, results)
+            if max_cycles > 0 and cur_cycle >= max_cycles:
+                break
+            deadline = time.monotonic() + max(0.05, float(interval))
+            while not stopper.is_set() and not wake.is_set():
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    break
+                stopper.wait(min(0.1, rem))
+    finally:
+        stopper.set()
+        conn.close()
+        server.close()
+        release_pidfile(pid_path)
+        _restore_signal_handlers(saved_signals)
+
+    return {
+        "ok": True,
+        "pid": os.getpid(),
+        "port": server.port,
+        "cycles": len(history),
+        "recoveredStalePid": lock_info["recoveredStalePid"],
+        "last": history[-1] if history else [],
+    }
+
+
 def _build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="sb_graph_daemon.py",
@@ -409,13 +877,29 @@ def _build_parser() -> argparse.ArgumentParser:
     p_dep.add_argument("--db", default="")
     p_dep.add_argument("--json", action="store_true", dest="as_json")
 
-    p_w = sub.add_parser("watch", help="Watch repos and incrementally refresh symbols on change")
-    p_w.add_argument("repos", nargs="*")
-    p_w.add_argument("--interval", type=float, default=2.0)
-    p_w.add_argument("--max-cycles", type=int, default=0)
-    p_w.add_argument("--graphify", action="store_true")
-    p_w.add_argument("--db", default="")
-    p_w.add_argument("--json", action="store_true", dest="as_json")
+    for name, help_text in (
+        ("watch", "Watch repos and incrementally refresh symbols on change"),
+        ("serve", "Run graph daemon with pidfile lock and localhost health socket"),
+    ):
+        pw = sub.add_parser(name, help=help_text)
+        pw.add_argument("repos", nargs="*")
+        pw.add_argument("--interval", type=float, default=2.0)
+        pw.add_argument("--max-cycles", type=int, default=0)
+        pw.add_argument("--port", type=int, default=0)
+        pw.add_argument("--pidfile", default="")
+        pw.add_argument("--graphify", action="store_true")
+        pw.add_argument("--db", default="")
+        pw.add_argument("--json", action="store_true", dest="as_json")
+
+    p_st = sub.add_parser("status", help="Check daemon pidfile and localhost socket health")
+    p_st.add_argument("--pidfile", default="")
+    p_st.add_argument("--timeout", type=float, default=1.0)
+    p_st.add_argument("--json", action="store_true", dest="as_json")
+
+    p_stop = sub.add_parser("stop", help="Gracefully stop the running graph daemon")
+    p_stop.add_argument("--pidfile", default="")
+    p_stop.add_argument("--timeout", type=float, default=3.0)
+    p_stop.add_argument("--json", action="store_true", dest="as_json")
 
     return ap
 
@@ -423,6 +907,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     db_file = Path(args.db) if getattr(args, "db", "") else None
+    pid_file = Path(args.pidfile) if getattr(args, "pidfile", "") else None
 
     if args.cmd == "index":
         targets = [Path(r) for r in args.repos] if args.repos else discover_repos()
@@ -459,18 +944,44 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[{r['repo']}] {r['file']} -> {r['ref']}")
         return 0
 
-    if args.cmd == "watch":
+    if args.cmd in ("watch", "serve"):
         targets = [Path(r) for r in args.repos] if args.repos else discover_repos()
-        history = watch_repos(
-            targets,
-            interval=args.interval,
-            max_cycles=args.max_cycles,
-            db_file=db_file,
-            run_graphify=args.graphify,
-        )
+        try:
+            res = run_daemon(
+                targets,
+                interval=args.interval,
+                max_cycles=args.max_cycles,
+                db_file=db_file,
+                pid_path=pid_file,
+                port=args.port,
+                run_graphify=args.graphify,
+            )
+        except DaemonAlreadyRunningError as exc:
+            if args.as_json:
+                print(json.dumps({"ok": False, "error": str(exc), "pid": exc.pid}))
+            else:
+                print(f"Error: {exc}")
+            return 1
         if args.as_json:
-            print(json.dumps({"cycles": len(history), "last": history[-1] if history else []}, indent=2))
+            print(json.dumps(res, indent=2))
         return 0
+
+    if args.cmd == "status":
+        res = health_check(pid_path=pid_file, timeout=args.timeout)
+        if args.as_json:
+            print(json.dumps(res, indent=2))
+        else:
+            state = "RUNNING" if res["running"] else ("STALE_PID" if res["stalePid"] else "STOPPED")
+            print(f"graph-daemon: {state} (pid={res.get('pid', '-')}, port={res.get('port', '-')})")
+        return 0 if res["ok"] else 1
+
+    if args.cmd == "stop":
+        res = stop_daemon(pid_path=pid_file, timeout=args.timeout)
+        if args.as_json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"graph-daemon stop: ok={res['ok']} stopped={res.get('stopped', False)}")
+        return 0 if res["ok"] else 1
 
     return 0
 
