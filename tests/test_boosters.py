@@ -305,6 +305,34 @@ class TestShadibrainBoosters(unittest.TestCase):
             server.stdin.close()
             server.stdout.close()
 
+    def test_sb_boost_cli_exposes_day12_subcommands(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+
+        import sb_boost
+
+        for name in ("bandit", "brief", "evict", "evictor", "graph-daemon", "nervous"):
+            self.assertIn(name, sb_boost.DISPATCH)
+
+        repo = self.tmp_path / "cli-repo"
+        repo.mkdir()
+        (repo / "mod.py").write_text("def cli_graph_symbol():\n    return 7\n", encoding="utf-8")
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = sb_boost.main(["graph-daemon", "index", str(repo), "--json"])
+        self.assertEqual(rc, 0)
+        idx = json.loads(buf.getvalue())
+        self.assertEqual(idx[0]["filesUpdated"], 1)
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = sb_boost.main(["nervous", "tick", "--cwd", str(repo), "--no-memory", "--json"])
+        self.assertEqual(rc, 0)
+        tick = json.loads(buf.getvalue())
+        self.assertEqual(tick["tickCount"], 1)
+        self.assertGreaterEqual(tick["symbols"]["symbols"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

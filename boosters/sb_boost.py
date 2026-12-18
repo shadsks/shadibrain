@@ -20,6 +20,8 @@ Subcommands:
   hooks <host> <event>       # Cross-host lifecycle dispatcher (claude, antigravity, cursor, generic)
   bandit pick|record|leaderboard|reset # Empirical UCB1/Thompson model-route optimizer
   brief --brief "..."|--validate FILE  # Compact <worker-ir> brief compiler (<8k cap) & validator
+  graph-daemon index|query|serve|status|stop # Incremental AST watcher & localhost health daemon
+  nervous tick|status|alerts|daemon          # Periodic drift, budget & repo-health tick engine
 """
 
 from __future__ import annotations
@@ -47,10 +49,13 @@ DISPATCH: dict[str, tuple[str, list[str]]] = {
     "precommit": ("sb_git_precommit", []),
     "sandbox": ("sb_shadow_sandbox", []),
     "evict": ("sb_context_evictor", []),
+    "evictor": ("sb_context_evictor", []),
     "hook-bridge": ("sb_hook_bridge", []),
     "hooks": ("sb_universal_hooks", []),
     "bandit": ("sb_bandit_router", []),
     "brief": ("sb_brief_compiler", []),
+    "graph-daemon": ("sb_graph_daemon", []),
+    "nervous": ("sb_nervous_system", []),
 }
 
 
