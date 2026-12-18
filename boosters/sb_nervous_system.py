@@ -3,14 +3,16 @@
 
 Runs fast, deterministic zero-token orchestration ticks across ShadiBrain's local
 subsystems (git repo health, always-loaded context budget, hybrid memory index,
-incremental symbol graph, empirical bandit router, and optional prompt-cache guard)
-and persists atomic snapshots to <shadibrain_home>/runtime/nervous-state.json.
+incremental symbol graph, empirical bandit router, and optional prompt-cache guard),
+evaluates configurable alert thresholds with quiet-mode exponential backoff, and
+persists atomic snapshots to <shadibrain_home>/runtime/nervous-state.json.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import subprocess
 import sys
@@ -27,9 +29,27 @@ if str(HERE) not in sys.path:
 
 from _paths import claude_dir, load_config, runtime_dir
 
+DEFAULT_THRESHOLDS: dict[str, float] = {
+    "dirtyFilesWarn": 25,
+    "dirtyFilesCritical": 100,
+    "staleDocsWarn": 10,
+    "budgetWarnChars": 12000,
+    "budgetFailChars": 20000,
+    "tickWarnMs": 2000.0,
+    "quietCooldownSec": 300.0,
+    "backoffFactor": 2.0,
+    "maxBackoffSec": 3600.0,
+}
+
+SEVERITY_RANK = {"info": 1, "warn": 2, "critical": 3}
+
 
 def nervous_state_path(path: Path | None = None) -> Path:
     return path if path is not None else runtime_dir() / "nervous-state.json"
+
+
+def backoff_state_path(path: Path | None = None) -> Path:
+    return path if path is not None else runtime_dir() / "nervous-alerts.json"
 
 
 def _atomic_write_json(target: Path, data: dict[str, Any]) -> None:
@@ -48,6 +68,206 @@ def _read_json(path: Path, default: Any = None) -> Any:
         return json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return default
+
+
+def _safe_num(value: Any, fallback: float, lo: float = 0.0) -> float:
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return fallback
+    if math.isnan(num) or math.isinf(num) or num < lo:
+        return fallback
+    return num
+
+
+def resolve_thresholds(overrides: dict[str, Any] | None = None) -> dict[str, float]:
+    """Merge default thresholds, shadibrain.config.json settings, and caller overrides."""
+    merged = dict(DEFAULT_THRESHOLDS)
+    cfg = load_config()
+    budgets = cfg.get("budgets") if isinstance(cfg.get("budgets"), dict) else {}
+    if "alwaysLoadedWarnChars" in budgets:
+        merged["budgetWarnChars"] = _safe_num(budgets["alwaysLoadedWarnChars"], merged["budgetWarnChars"], lo=1.0)
+    if "alwaysLoadedFailChars" in budgets:
+        merged["budgetFailChars"] = _safe_num(budgets["alwaysLoadedFailChars"], merged["budgetFailChars"], lo=1.0)
+
+    nervous_cfg = cfg.get("nervous") if isinstance(cfg.get("nervous"), dict) else {}
+    cfg_limits = nervous_cfg.get("thresholds") if isinstance(nervous_cfg.get("thresholds"), dict) else {}
+
+    for src in (cfg_limits, overrides or {}):
+        if not isinstance(src, dict):
+            continue
+        for key, default_val in DEFAULT_THRESHOLDS.items():
+            if key in src:
+                min_bound = 1.0 if key == "backoffFactor" else 0.0
+                merged[key] = _safe_num(src[key], default_val, lo=min_bound)
+
+    merged["budgetFailChars"] = max(merged["budgetFailChars"], merged["budgetWarnChars"])
+    merged["dirtyFilesCritical"] = max(merged["dirtyFilesCritical"], merged["dirtyFilesWarn"])
+    merged["maxBackoffSec"] = max(merged["maxBackoffSec"], merged["quietCooldownSec"])
+    return merged
+
+
+def evaluate_alerts(metrics: dict[str, Any], thresholds: dict[str, float]) -> list[dict[str, Any]]:
+    """Evaluate tick metrics against configured thresholds and return structured alerts."""
+    alerts: list[dict[str, Any]] = []
+
+    repo = metrics.get("repo") or {}
+    dirty = int(repo.get("dirtyFiles") or 0)
+    if dirty >= thresholds["dirtyFilesCritical"] and thresholds["dirtyFilesCritical"] > 0:
+        alerts.append({
+            "code": "repo_dirty",
+            "severity": "critical",
+            "value": dirty,
+            "threshold": int(thresholds["dirtyFilesCritical"]),
+            "message": f"Repo has {dirty} uncommitted files (>= critical threshold {int(thresholds['dirtyFilesCritical'])}).",
+        })
+    elif dirty >= thresholds["dirtyFilesWarn"] and thresholds["dirtyFilesWarn"] > 0:
+        alerts.append({
+            "code": "repo_dirty",
+            "severity": "warn",
+            "value": dirty,
+            "threshold": int(thresholds["dirtyFilesWarn"]),
+            "message": f"Repo has {dirty} uncommitted files (>= warn threshold {int(thresholds['dirtyFilesWarn'])}).",
+        })
+
+    budget = metrics.get("budget") or {}
+    chars = int(budget.get("alwaysLoadedChars") or 0)
+    if chars >= thresholds["budgetFailChars"] and thresholds["budgetFailChars"] > 0:
+        alerts.append({
+            "code": "budget_overflow",
+            "severity": "critical",
+            "value": chars,
+            "threshold": int(thresholds["budgetFailChars"]),
+            "message": f"Always-loaded context is {chars} chars (>= fail cap {int(thresholds['budgetFailChars'])}).",
+        })
+    elif chars >= thresholds["budgetWarnChars"] and thresholds["budgetWarnChars"] > 0:
+        alerts.append({
+            "code": "budget_overflow",
+            "severity": "warn",
+            "value": chars,
+            "threshold": int(thresholds["budgetWarnChars"]),
+            "message": f"Always-loaded context is {chars} chars (>= warn cap {int(thresholds['budgetWarnChars'])}).",
+        })
+
+    memory = metrics.get("memory") or {}
+    stale = int(memory.get("staleCount") or 0)
+    if stale >= thresholds["staleDocsWarn"] and thresholds["staleDocsWarn"] > 0:
+        alerts.append({
+            "code": "memory_stale",
+            "severity": "warn",
+            "value": stale,
+            "threshold": int(thresholds["staleDocsWarn"]),
+            "message": f"Memory index holds {stale} stale docs (>= {int(thresholds['staleDocsWarn'])}).",
+        })
+
+    cache = metrics.get("cache") or {}
+    if cache.get("allStable") is False:
+        alerts.append({
+            "code": "cache_unstable",
+            "severity": "critical",
+            "value": False,
+            "threshold": True,
+            "message": "Prompt-cache prefix stability check failed (non-deterministic hook output).",
+        })
+
+    tick_ms = float(metrics.get("tickMs") or 0.0)
+    if tick_ms >= thresholds["tickWarnMs"] and thresholds["tickWarnMs"] > 0:
+        alerts.append({
+            "code": "tick_slow",
+            "severity": "warn",
+            "value": round(tick_ms, 2),
+            "threshold": thresholds["tickWarnMs"],
+            "message": f"Nervous tick took {tick_ms:.1f}ms (>= {thresholds['tickWarnMs']:.1f}ms).",
+        })
+
+    return alerts
+
+
+def apply_alert_backoff(
+    alerts: list[dict[str, Any]],
+    thresholds: dict[str, float],
+    *,
+    now_ts: float,
+    quiet: bool = False,
+    backoff_path: Path | None = None,
+    write_state: bool = True,
+) -> dict[str, Any]:
+    """Filter alerts with quiet-mode gating and exponential backoff cooldown per alert code."""
+    bp = backoff_state_path(backoff_path)
+    raw_state = _read_json(bp, {"active": {}})
+    active: dict[str, dict[str, Any]] = (
+        dict(raw_state.get("active"))
+        if isinstance(raw_state, dict) and isinstance(raw_state.get("active"), dict)
+        else {}
+    )
+
+    emitted: list[dict[str, Any]] = []
+    suppressed: list[dict[str, Any]] = []
+    current_codes = {str(a["code"]) for a in alerts}
+    resolved = sorted(code for code in active if code not in current_codes)
+    for code in resolved:
+        active.pop(code, None)
+
+    base_cd = float(thresholds["quietCooldownSec"])
+    factor = max(1.0, float(thresholds["backoffFactor"]))
+    max_cd = max(base_cd, float(thresholds["maxBackoffSec"]))
+
+    for alert in alerts:
+        code = str(alert["code"])
+        sev = str(alert.get("severity") or "warn")
+        rank = SEVERITY_RANK.get(sev, 2)
+        prev = active.get(code)
+        prev_rank = SEVERITY_RANK.get(str(prev.get("severity") or ""), 0) if isinstance(prev, dict) else 0
+
+        if quiet and sev != "critical":
+            suppressed.append({**alert, "suppressedReason": "quiet_mode"})
+            continue
+
+        escalated = prev is not None and rank > prev_rank
+        next_allowed = float(prev.get("nextAllowedAt") or 0.0) if isinstance(prev, dict) else 0.0
+        if prev is not None and now_ts < next_allowed and not escalated:
+            suppressed.append({
+                **alert,
+                "suppressedReason": "backoff_cooldown",
+                "retryAfterSec": round(next_allowed - now_ts, 2),
+            })
+            continue
+
+        if prev is None or escalated:
+            next_cd = base_cd
+            count = 1
+        else:
+            prev_cd = float(prev.get("cooldownSec") or base_cd)
+            next_cd = min(max_cd, prev_cd * factor)
+            count = int(prev.get("count") or 0) + 1
+
+        entry = {
+            "severity": sev,
+            "count": count,
+            "lastEmittedAt": now_ts,
+            "cooldownSec": round(next_cd, 2),
+            "nextAllowedAt": now_ts + next_cd,
+        }
+        active[code] = entry
+        emitted.append({**alert, "emitCount": count, "nextCooldownSec": round(next_cd, 2)})
+
+    if write_state:
+        _atomic_write_json(bp, {"updatedAt": now_ts, "active": active})
+
+    return {
+        "emitted": emitted,
+        "suppressed": suppressed,
+        "resolved": resolved,
+        "quiet": quiet,
+        "backoffStatePath": str(bp),
+    }
+
+
+def reset_backoff(backoff_path: Path | None = None) -> dict[str, Any]:
+    bp = backoff_state_path(backoff_path)
+    existed = bp.exists()
+    bp.unlink(missing_ok=True)
+    return {"ok": True, "cleared": existed, "backoffStatePath": str(bp)}
 
 
 def inspect_repo_health(cwd: Path) -> dict[str, Any]:
@@ -222,8 +442,11 @@ def run_tick(
     refresh_symbols: bool = True,
     check_cache: bool = False,
     stale_days: int = 30,
+    thresholds: dict[str, Any] | None = None,
+    quiet: bool = False,
     write_state: bool = True,
     state_path: Path | None = None,
+    backoff_path: Path | None = None,
     claude_root: Path | None = None,
     now_ts: float | None = None,
 ) -> dict[str, Any]:
@@ -231,6 +454,7 @@ def run_tick(
     t0 = time.perf_counter()
     target_cwd = (cwd or Path.cwd()).resolve()
     ts = time.time() if now_ts is None else float(now_ts)
+    resolved_limits = resolve_thresholds(thresholds)
 
     repo = inspect_repo_health(target_cwd)
     budget = inspect_budget_health(target_cwd, claude_root=claude_root)
@@ -244,6 +468,26 @@ def run_tick(
 
         cache_info = cache_guard.audit_prefix_stability()
 
+    tick_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    raw_alerts = evaluate_alerts(
+        {
+            "repo": repo,
+            "budget": budget,
+            "memory": memory,
+            "cache": cache_info,
+            "tickMs": tick_ms,
+        },
+        resolved_limits,
+    )
+    alert_summary = apply_alert_backoff(
+        raw_alerts,
+        resolved_limits,
+        now_ts=ts,
+        quiet=quiet,
+        backoff_path=backoff_path,
+        write_state=write_state,
+    )
+
     prev = _read_json(nervous_state_path(state_path), {})
     prev_ticks = int(prev.get("tickCount") or 0) if isinstance(prev, dict) else 0
 
@@ -252,13 +496,18 @@ def run_tick(
         "tickCount": prev_ticks + 1,
         "generatedAt": datetime.fromtimestamp(ts, tz=UTC).isoformat(),
         "timestamp": ts,
-        "tickMs": round((time.perf_counter() - t0) * 1000.0, 2),
+        "tickMs": tick_ms,
         "repo": repo,
         "budget": budget,
         "memory": memory,
         "symbols": symbols,
         "bandit": bandit,
         "cache": cache_info,
+        "thresholds": resolved_limits,
+        "alerts": alert_summary["emitted"],
+        "suppressedAlerts": alert_summary["suppressed"],
+        "resolvedAlerts": alert_summary["resolved"],
+        "quiet": quiet,
     }
 
     if write_state:
@@ -273,7 +522,10 @@ def run_daemon(
     max_ticks: int = 0,
     memory_every: int = 5,
     symbols_every: int = 1,
+    thresholds: dict[str, Any] | None = None,
+    quiet: bool = False,
     state_path: Path | None = None,
+    backoff_path: Path | None = None,
     claude_root: Path | None = None,
     sleep_fn: Callable[[float], None] = time.sleep,
     clock_fn: Callable[[], float] = time.time,
@@ -288,8 +540,11 @@ def run_daemon(
             cwd=cwd,
             refresh_memory=(tick % mem_mod == 0),
             refresh_symbols=(tick % sym_mod == 0),
+            thresholds=thresholds,
+            quiet=quiet,
             write_state=True,
             state_path=state_path,
+            backoff_path=backoff_path,
             claude_root=claude_root,
             now_ts=clock_fn(),
         )
@@ -309,6 +564,13 @@ def read_status(state_path: Path | None = None) -> dict[str, Any]:
     return {"ok": True, "statePath": str(p), "state": data}
 
 
+def _parse_thresholds_json(raw: str) -> dict[str, Any] | None:
+    if not raw or not raw.strip():
+        return None
+    obj = json.loads(raw)
+    return obj if isinstance(obj, dict) else None
+
+
 def _build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
         prog="sb_nervous_system.py",
@@ -322,10 +584,18 @@ def _build_parser() -> argparse.ArgumentParser:
     p_tick.add_argument("--no-symbols", action="store_true")
     p_tick.add_argument("--check-cache", action="store_true")
     p_tick.add_argument("--stale-days", type=int, default=30)
+    p_tick.add_argument("--quiet", action="store_true", help="Suppress non-critical alerts")
+    p_tick.add_argument("--thresholds", default="", help="Optional JSON object overriding alert thresholds")
     p_tick.add_argument("--json", action="store_true", dest="as_json")
 
     p_st = sub.add_parser("status", help="Show last recorded nervous system snapshot")
     p_st.add_argument("--json", action="store_true", dest="as_json")
+
+    p_al = sub.add_parser("alerts", help="Show alerts from last recorded tick")
+    p_al.add_argument("--json", action="store_true", dest="as_json")
+
+    p_rb = sub.add_parser("reset-backoff", help="Clear persisted alert cooldown backoff state")
+    p_rb.add_argument("--json", action="store_true", dest="as_json")
 
     p_d = sub.add_parser("daemon", help="Run periodic tick loop")
     p_d.add_argument("--cwd", default=".")
@@ -333,6 +603,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_d.add_argument("--max-ticks", type=int, default=0)
     p_d.add_argument("--memory-every", type=int, default=5)
     p_d.add_argument("--symbols-every", type=int, default=1)
+    p_d.add_argument("--quiet", action="store_true")
+    p_d.add_argument("--thresholds", default="")
     p_d.add_argument("--json", action="store_true", dest="as_json")
 
     return ap
@@ -341,12 +613,15 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     if args.cmd == "tick":
+        limits = _parse_thresholds_json(args.thresholds)
         st = run_tick(
             cwd=Path(args.cwd),
             refresh_memory=not args.no_memory,
             refresh_symbols=not args.no_symbols,
             check_cache=args.check_cache,
             stale_days=args.stale_days,
+            thresholds=limits,
+            quiet=args.quiet,
         )
         if args.as_json:
             print(json.dumps(st, indent=2))
@@ -355,7 +630,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"Nervous tick #{st['tickCount']} ({st['tickMs']}ms): "
                 f"dirty={st['repo']['dirtyFiles']}, budget={st['budget']['alwaysLoadedChars']} chars, "
                 f"mem={st['memory']['totalDocs']} docs ({st['memory']['staleCount']} stale), "
-                f"syms={st['symbols']['symbols']}, routes={st['bandit']['routesTracked']}"
+                f"syms={st['symbols']['symbols']}, alerts={len(st['alerts'])}"
             )
         return 0
 
@@ -371,17 +646,53 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"Last tick #{st.get('tickCount', 0)} at {st.get('generatedAt', '?')} "
                 f"(dirty={st.get('repo', {}).get('dirtyFiles', 0)}, "
-                f"budget={st.get('budget', {}).get('alwaysLoadedChars', 0)} chars)"
+                f"budget={st.get('budget', {}).get('alwaysLoadedChars', 0)} chars, "
+                f"alerts={len(st.get('alerts') or [])})"
             )
         return 0
 
+    if args.cmd == "alerts":
+        res = read_status()
+        if not res["ok"]:
+            if args.as_json:
+                print(json.dumps({"ok": False, "alerts": [], "suppressedAlerts": []}))
+            else:
+                print(res["message"])
+            return 1
+        st = res["state"]
+        payload = {
+            "ok": True,
+            "alerts": st.get("alerts") or [],
+            "suppressedAlerts": st.get("suppressedAlerts") or [],
+            "resolvedAlerts": st.get("resolvedAlerts") or [],
+        }
+        if args.as_json:
+            print(json.dumps(payload, indent=2))
+        elif not payload["alerts"]:
+            print("No active alerts.")
+        else:
+            for a in payload["alerts"]:
+                print(f"[{a['severity'].upper()}] {a['code']}: {a['message']}")
+        return 0
+
+    if args.cmd == "reset-backoff":
+        res = reset_backoff()
+        if args.as_json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"Backoff state cleared={res['cleared']} ({res['backoffStatePath']})")
+        return 0
+
     if args.cmd == "daemon":
+        limits = _parse_thresholds_json(args.thresholds)
         hist = run_daemon(
             cwd=Path(args.cwd),
             interval=args.interval,
             max_ticks=args.max_ticks,
             memory_every=args.memory_every,
             symbols_every=args.symbols_every,
+            thresholds=limits,
+            quiet=args.quiet,
         )
         if args.as_json:
             print(json.dumps({"ticks": len(hist), "last": hist[-1] if hist else None}, indent=2))
