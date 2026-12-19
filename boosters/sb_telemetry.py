@@ -14,7 +14,10 @@ Privacy guarantees:
 from __future__ import annotations
 
 import argparse
+import csv
+import io
 import json
+import math
 import os
 import re
 import sys
@@ -244,6 +247,242 @@ def load_events(
     return out
 
 
+def percentile(sorted_vals: list[float], p: float) -> float:
+    """Nearest-rank percentile matching bench/run-bench.js."""
+    if not sorted_vals:
+        return 0.0
+    idx = min(len(sorted_vals) - 1, max(0, math.ceil((p / 100.0) * len(sorted_vals)) - 1))
+    return round(float(sorted_vals[idx]), 3)
+
+
+def _latency_stats(samples: list[float]) -> dict[str, Any]:
+    if not samples:
+        return {"count": 0, "min": 0.0, "mean": 0.0, "p50": 0.0, "p95": 0.0, "p99": 0.0, "max": 0.0}
+    ordered = sorted(float(x) for x in samples)
+    return {
+        "count": len(ordered),
+        "min": round(ordered[0], 3),
+        "mean": round(sum(ordered) / len(ordered), 3),
+        "p50": percentile(ordered, 50),
+        "p95": percentile(ordered, 95),
+        "p99": percentile(ordered, 99),
+        "max": round(ordered[-1], 3),
+    }
+
+
+def _aggregate_bucket(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    total_events = 0
+    error_count = 0
+    tokens_in = 0
+    tokens_out = 0
+    tokens_saved = 0
+    latencies: list[float] = []
+
+    for r in rows:
+        is_rollup = r.get("kind") == "rollup" or "rollupCount" in r
+        ev_cnt = int(r.get("rollupCount", 1))
+        err_cnt = int(r["errorCount"]) if "errorCount" in r else (0 if r.get("ok", True) else 1)
+        total_events += ev_cnt
+        error_count += err_cnt
+        tokens_in += int(r.get("tokensIn", 0))
+        tokens_out += int(r.get("tokensOut", 0))
+        tokens_saved += int(r.get("tokensSaved", 0))
+        if not is_rollup:
+            latencies.append(float(r.get("latencyMs", 0.0)))
+
+    ok_count = max(0, total_events - error_count)
+    err_rate = round((error_count / total_events) * 100.0, 2) if total_events else 0.0
+    return {
+        "count": total_events,
+        "okCount": ok_count,
+        "errorCount": error_count,
+        "errorRatePct": err_rate,
+        "tokensIn": tokens_in,
+        "tokensOut": tokens_out,
+        "tokensSaved": tokens_saved,
+        "totalTokens": tokens_in + tokens_out,
+        "latencyMs": _latency_stats(latencies),
+    }
+
+
+def aggregate_events(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compute overall and per-(kind:name) latency percentiles and token totals."""
+    by_key: dict[str, list[dict[str, Any]]] = {}
+    for r in rows:
+        key = f"{r['kind']}:{r['name']}"
+        by_key.setdefault(key, []).append(r)
+
+    groups = {k: _aggregate_bucket(by_key[k]) for k in sorted(by_key.keys())}
+    overall = _aggregate_bucket(rows)
+    return {
+        "records": len(rows),
+        "overall": overall,
+        "byGroup": groups,
+    }
+
+
+def compact_events(
+    path: Path | None = None,
+    *,
+    max_events: int = 500,
+    max_age_days: float | None = None,
+    now_ts: float | None = None,
+) -> dict[str, Any]:
+    """Compact telemetry JSONL atomically, folding evicted rows into one rollup record."""
+    ep = events_path(path)
+    if not ep.is_file():
+        return {"compacted": False, "beforeRecords": 0, "afterRecords": 0, "evictedRecords": 0}
+
+    rows = load_events(ep)
+    before = len(rows)
+    if before == 0:
+        return {"compacted": False, "beforeRecords": 0, "afterRecords": 0, "evictedRecords": 0}
+
+    cap = max(1, int(max_events))
+    now = float(now_ts) if now_ts is not None else time.time()
+    cutoff = (now - float(max_age_days) * 86400.0) if max_age_days is not None else None
+
+    prior_rollups: list[dict[str, Any]] = []
+    regular: list[dict[str, Any]] = []
+    for r in rows:
+        if r.get("kind") == "rollup":
+            prior_rollups.append(r)
+        else:
+            regular.append(r)
+
+    evicted: list[dict[str, Any]] = list(prior_rollups)
+    kept: list[dict[str, Any]] = []
+    for r in regular:
+        if cutoff is not None and r["ts"] < cutoff:
+            evicted.append(r)
+        else:
+            kept.append(r)
+
+    if len(kept) > cap:
+        overflow = len(kept) - cap
+        evicted.extend(kept[:overflow])
+        kept = kept[overflow:]
+
+    out_rows: list[dict[str, Any]] = []
+    if evicted:
+        rollup_count = sum(int(r.get("rollupCount", 1)) for r in evicted)
+        error_count = sum(
+            int(r["errorCount"]) if "errorCount" in r else (0 if r.get("ok", True) else 1)
+            for r in evicted
+        )
+        ts_vals = [float(r["ts"]) for r in evicted]
+        rollup = sanitize_record({
+            "ts": max(ts_vals),
+            "kind": "rollup",
+            "name": "compacted",
+            "latencyMs": 0.0,
+            "tokensIn": sum(int(r.get("tokensIn", 0)) for r in evicted),
+            "tokensOut": sum(int(r.get("tokensOut", 0)) for r in evicted),
+            "tokensSaved": sum(int(r.get("tokensSaved", 0)) for r in evicted),
+            "ok": error_count == 0,
+            "rollupCount": rollup_count,
+            "errorCount": error_count,
+            "meta": {
+                "fromTs": round(min(ts_vals), 3),
+                "toTs": round(max(ts_vals), 3),
+            },
+        })
+        out_rows.append(rollup)
+    out_rows.extend(kept)
+
+    body = "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in out_rows)
+    atomic_write_text(ep, body)
+    return {
+        "compacted": True,
+        "beforeRecords": before,
+        "afterRecords": len(out_rows),
+        "evictedRecords": len(evicted),
+        "rollupCount": int(out_rows[0].get("rollupCount", 0)) if evicted else 0,
+    }
+
+
+def _csv_safe(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    if value and value[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
+def export_events(
+    path: Path | None = None,
+    *,
+    fmt: str = "json",
+    output_path: Path | None = None,
+    aggregate: bool = False,
+    since_ts: float | None = None,
+    kind: str | None = None,
+    name: str | None = None,
+) -> str:
+    """Export sanitized telemetry events or aggregated percentiles as JSON or CSV."""
+    rows = [sanitize_record(r) for r in load_events(path, since_ts=since_ts, kind=kind, name=name)]
+    fmt_low = (fmt or "json").strip().lower()
+    if fmt_low not in ("json", "csv"):
+        raise ValueError(f"Unsupported export format: {fmt}")
+
+    if fmt_low == "json":
+        payload: Any = aggregate_events(rows) if aggregate else rows
+        rendered = json.dumps(payload, indent=2) + "\n"
+    else:
+        buf = io.StringIO()
+        if aggregate:
+            agg = aggregate_events(rows)
+            cols = [
+                "group", "count", "okCount", "errorCount", "errorRatePct",
+                "tokensIn", "tokensOut", "tokensSaved", "p50Ms", "p95Ms", "p99Ms", "maxMs",
+            ]
+            writer = csv.DictWriter(buf, fieldnames=cols, lineterminator="\n")
+            writer.writeheader()
+            for grp, stats in agg["byGroup"].items():
+                lat = stats["latencyMs"]
+                writer.writerow({
+                    "group": _csv_safe(grp),
+                    "count": stats["count"],
+                    "okCount": stats["okCount"],
+                    "errorCount": stats["errorCount"],
+                    "errorRatePct": stats["errorRatePct"],
+                    "tokensIn": stats["tokensIn"],
+                    "tokensOut": stats["tokensOut"],
+                    "tokensSaved": stats["tokensSaved"],
+                    "p50Ms": lat["p50"],
+                    "p95Ms": lat["p95"],
+                    "p99Ms": lat["p99"],
+                    "maxMs": lat["max"],
+                })
+        else:
+            cols = [
+                "ts", "iso", "kind", "name", "latencyMs",
+                "tokensIn", "tokensOut", "tokensSaved", "ok", "rollupCount", "errorCount", "meta",
+            ]
+            writer = csv.DictWriter(buf, fieldnames=cols, lineterminator="\n")
+            writer.writeheader()
+            for r in rows:
+                writer.writerow({
+                    "ts": r["ts"],
+                    "iso": _csv_safe(r["iso"]),
+                    "kind": _csv_safe(r["kind"]),
+                    "name": _csv_safe(r["name"]),
+                    "latencyMs": r["latencyMs"],
+                    "tokensIn": r["tokensIn"],
+                    "tokensOut": r["tokensOut"],
+                    "tokensSaved": r["tokensSaved"],
+                    "ok": r["ok"],
+                    "rollupCount": r.get("rollupCount", ""),
+                    "errorCount": r.get("errorCount", ""),
+                    "meta": _csv_safe(json.dumps(r["meta"], separators=(",", ":"))) if r.get("meta") else "",
+                })
+        rendered = buf.getvalue()
+
+    if output_path is not None:
+        atomic_write_text(output_path.resolve(), rendered)
+    return rendered
+
+
 def build_snapshot(
     *,
     events_file: Path | None = None,
@@ -310,6 +549,27 @@ def main(argv: list[str] | None = None) -> int:
     p_snap.add_argument("--no-write", action="store_true")
     p_snap.add_argument("--json", action="store_true", dest="as_json")
 
+    p_sum = sub.add_parser("summary", help="Aggregate latency percentiles and token totals")
+    p_sum.add_argument("--store", default="")
+    p_sum.add_argument("--kind", default="")
+    p_sum.add_argument("--name", default="")
+    p_sum.add_argument("--since-hours", type=float, default=None)
+    p_sum.add_argument("--json", action="store_true", dest="as_json")
+
+    p_cmp = sub.add_parser("compact", help="Compact JSONL store into bounded recent events + rollup")
+    p_cmp.add_argument("--store", default="")
+    p_cmp.add_argument("--max-events", type=int, default=500)
+    p_cmp.add_argument("--max-age-days", type=float, default=None)
+    p_cmp.add_argument("--json", action="store_true", dest="as_json")
+
+    p_exp = sub.add_parser("export", help="Export sanitized telemetry as JSON or CSV")
+    p_exp.add_argument("--store", default="")
+    p_exp.add_argument("--format", dest="fmt", choices=("json", "csv"), default="json")
+    p_exp.add_argument("--aggregate", action="store_true")
+    p_exp.add_argument("--out", default="")
+    p_exp.add_argument("--kind", default="")
+    p_exp.add_argument("--name", default="")
+
     args = ap.parse_args(argv)
     store_p = Path(args.store) if getattr(args, "store", "") else None
 
@@ -350,6 +610,42 @@ def main(argv: list[str] | None = None) -> int:
                 f"ShadiBrain Telemetry: {snap['eventsCount']} events, "
                 f"{snap['tokensSaved']} tokens saved, {len(snap['alerts'])} alerts"
             )
+        return 0
+
+    if args.subcmd == "summary":
+        since_ts = (time.time() - args.since_hours * 3600.0) if args.since_hours is not None else None
+        rows = load_events(store_p, since_ts=since_ts, kind=args.kind or None, name=args.name or None)
+        agg = aggregate_events(rows)
+        if args.as_json:
+            print(json.dumps(agg, indent=2))
+        else:
+            ov = agg["overall"]
+            lat = ov["latencyMs"]
+            print(
+                f"Telemetry Summary: {ov['count']} events ({ov['errorRatePct']}% err), "
+                f"saved {ov['tokensSaved']} tok, p50={lat['p50']}ms p95={lat['p95']}ms p99={lat['p99']}ms"
+            )
+        return 0
+
+    if args.subcmd == "compact":
+        res = compact_events(store_p, max_events=args.max_events, max_age_days=args.max_age_days)
+        if args.as_json:
+            print(json.dumps(res, indent=2))
+        else:
+            print(f"Compacted: {res['beforeRecords']} -> {res['afterRecords']} records (evicted {res['evictedRecords']})")
+        return 0
+
+    if args.subcmd == "export":
+        rendered = export_events(
+            store_p,
+            fmt=args.fmt,
+            output_path=Path(args.out) if args.out else None,
+            aggregate=args.aggregate,
+            kind=args.kind or None,
+            name=args.name or None,
+        )
+        if not args.out:
+            sys.stdout.write(rendered)
         return 0
 
     return 2
