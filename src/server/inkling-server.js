@@ -37,6 +37,45 @@ const ALLOWED_TRANSITIONS = {
 	cancelled: new Set(["pending"]),
 };
 
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "::1", "localhost"]);
+
+function assertLoopbackHost(host) {
+	const value = String(host || "").trim().toLowerCase();
+	if (!LOOPBACK_HOSTS.has(value)) {
+		throw new Error(
+			`inkling-server binds strictly to loopback (127.0.0.1); refused host "${host}"`,
+		);
+	}
+	return value === "localhost" ? DEFAULT_HOST : value;
+}
+
+function verifyBearer(authHeader, expectedToken) {
+	if (!expectedToken) return true;
+	if (typeof authHeader !== "string") return false;
+	const match = /^Bearer\s+(\S+)$/i.exec(authHeader.trim());
+	if (!match) return false;
+	const givenHash = crypto.createHash("sha256").update(match[1], "utf8").digest();
+	const expectedHash = crypto
+		.createHash("sha256")
+		.update(String(expectedToken), "utf8")
+		.digest();
+	return crypto.timingSafeEqual(givenHash, expectedHash);
+}
+
+function resolveBearerToken(options = {}) {
+	if (typeof options.token === "string" && options.token.trim()) {
+		return options.token.trim();
+	}
+	if (options.tokenFile) {
+		return readOrCreateKey(path.resolve(options.tokenFile));
+	}
+	if (options.requireAuth) {
+		return readOrCreateKey(path.join(defaultStateDir(), "api-key"));
+	}
+	const envTok = (process.env.SHADIBRAIN_INKLING_TOKEN || "").trim();
+	return envTok || "";
+}
+
 function defaultStateDir() {
 	return path.join(shadibrainHome(), "runtime", "inkling-state");
 }
@@ -344,23 +383,46 @@ function sendJson(res, statusCode, payload, extraHeaders = {}) {
 
 function createInklingServer(options = {}) {
 	const storePath = path.resolve(options.storePath || defaultStorePath());
-	const host = options.host || DEFAULT_HOST;
+	const host = assertLoopbackHost(options.host || DEFAULT_HOST);
+	const bearerToken = resolveBearerToken(options);
+	const authRequired = Boolean(bearerToken);
+	const authHealth = Boolean(options.authHealth);
 	const startedAt = Date.now();
 
 	const server = http.createServer(async (req, res) => {
 		try {
-			const url = new URL(req.url || "/", `http://${host}`);
+			const url = new URL(req.url || "/", `http://${DEFAULT_HOST}`);
 			const pathname = url.pathname;
 			const method = (req.method || "GET").toUpperCase();
 
 			if (method === "GET" && pathname === "/health") {
-				const { counts } = queueCounts(storePath);
-				return sendJson(res, 200, {
+				if (authRequired && authHealth && !verifyBearer(req.headers.authorization, bearerToken)) {
+					return sendJson(
+						res,
+						401,
+						{ error: "Unauthorized" },
+						{ "WWW-Authenticate": 'Bearer realm="shadibrain-inkling"' },
+					);
+				}
+				const payload = {
 					ok: true,
 					service: "shadibrain-inkling",
 					uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
-					queueDepth: counts.pending,
-				});
+					authRequired,
+				};
+				if (!authRequired) {
+					payload.queueDepth = queueCounts(storePath).counts.pending;
+				}
+				return sendJson(res, 200, payload);
+			}
+
+			if (authRequired && !verifyBearer(req.headers.authorization, bearerToken)) {
+				return sendJson(
+					res,
+					401,
+					{ error: "Unauthorized" },
+					{ "WWW-Authenticate": 'Bearer realm="shadibrain-inkling"' },
+				);
 			}
 
 			if (method === "GET" && pathname === "/status") {
@@ -371,6 +433,7 @@ function createInklingServer(options = {}) {
 					service: "shadibrain-inkling",
 					host,
 					port: addr && typeof addr === "object" ? addr.port : options.port || DEFAULT_PORT,
+					authRequired,
 					uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
 					counts,
 					totalJobs,
@@ -421,9 +484,10 @@ function createInklingServer(options = {}) {
 }
 
 function startServer(options = {}) {
-	const host = options.host || DEFAULT_HOST;
+	const host = assertLoopbackHost(options.host || DEFAULT_HOST);
 	const port = options.port !== undefined ? Number(options.port) : DEFAULT_PORT;
-	const server = createInklingServer({ ...options, host, port });
+	const bearerToken = resolveBearerToken(options);
+	const server = createInklingServer({ ...options, host, port, token: bearerToken });
 	return new Promise((resolve, reject) => {
 		server.once("error", reject);
 		server.listen(port, host, () => {
@@ -432,6 +496,7 @@ function startServer(options = {}) {
 				server,
 				host,
 				port: addr && typeof addr === "object" ? addr.port : port,
+				authRequired: Boolean(bearerToken),
 				close: () => new Promise((res) => server.close(() => res())),
 			});
 		});
@@ -444,17 +509,22 @@ if (require.main === module) {
 		const idx = args.indexOf(flag);
 		return idx >= 0 && args[idx + 1] ? args[idx + 1] : fallback;
 	};
+	const host = getArg("--host", DEFAULT_HOST);
 	const port = Number(getArg("--port", process.env.SHADIBRAIN_INKLING_PORT || DEFAULT_PORT));
 	const storePath = getArg("--store", defaultStorePath());
-	startServer({ host: DEFAULT_HOST, port, storePath })
+	const tokenFile = getArg("--token-file", "");
+	const requireAuth = args.includes("--require-auth");
+	startServer({ host, port, storePath, tokenFile: tokenFile || undefined, requireAuth })
 		.then((handle) => {
-			console.log(JSON.stringify({ listening: true, host: handle.host, port: handle.port }));
+			process.stdout.write(
+				`${JSON.stringify({ listening: true, host: handle.host, port: handle.port, authRequired: handle.authRequired })}\n`,
+			);
 			const shutdown = () => handle.close().then(() => process.exit(0));
 			process.once("SIGINT", shutdown);
 			process.once("SIGTERM", shutdown);
 		})
 		.catch((err) => {
-			console.error(`inkling-server failed: ${err.message}`);
+			process.stderr.write(`inkling-server failed: ${err.message}\n`);
 			process.exit(1);
 		});
 }
@@ -465,6 +535,9 @@ module.exports = {
 	LOCK_STALE_MS,
 	VALID_STATUSES,
 	ALLOWED_TRANSITIONS,
+	assertLoopbackHost,
+	verifyBearer,
+	resolveBearerToken,
 	readOrCreateKey,
 	isLockStale,
 	takeLock,
