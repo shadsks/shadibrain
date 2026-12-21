@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """shadibrain Zero-Token Local Stdio MCP Server (Pure Python 3.11+ stdlib).
 
-Exposes 2 ultra-compact tools (238 tokens total schema overhead) over JSON-RPC 2.0 stdio:
-  - shadibrain_list : list all zero-token boosters and their subcommands
+Exposes 2 ultra-compact tools (<350 tokens total schema overhead) over JSON-RPC 2.0 stdio:
+  - shadibrain_list : list all 25 zero-token boosters and their subcommands
   - shadibrain_run  : run any booster (cmd, args, cwd) at 0 cloud LLM tokens (stdout capped <= 6,000 chars)
 """
 
@@ -17,26 +17,31 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 BOOST_CLI = HERE / "sb_boost.py"
 MAX_OUT_CHARS = 6000
-SERVER_INFO = {"name": "shadibrain-boosters", "version": "1.0.0"}
+SERVER_INFO = {"name": "shadibrain-boosters", "version": "1.2.0"}
 
 TOOLS = [
     {
         "name": "shadibrain_list",
-        "description": "List all shadibrain zero-token local boosters and subcommands.",
+        "description": "List all 25 shadibrain zero-token local boosters and subcommands.",
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
     },
     {
         "name": "shadibrain_run",
         "description": (
-            "Run a shadibrain zero-token local booster (0 LLM tokens, CPU-only). "
-            "Commands: index, query, blast, pack, contracts, memory, loop, cache-audit, skills, autofix, codemod, precommit, sandbox, evict, bandit, brief."
+            "Run any of the 25 shadibrain zero-token local boosters (0 LLM tokens, CPU-only). "
+            "Call shadibrain_list for subcommand flags."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "cmd": {
                     "type": "string",
-                    "description": "Booster command: index | query | blast | pack | contracts | memory | loop | cache-audit | skills | autofix | codemod | precommit | sandbox | evict | bandit | brief",
+                    "description": (
+                        "Booster command: index | query | blast | pack | contracts | memory | loop | "
+                        "cache-audit | skills | autofix | codemod | precommit | sandbox | evict | "
+                        "hook-bridge | hooks | bandit | brief | graph-daemon | nervous | telemetry | "
+                        "replay | auto-refine | inkling-jobs | inkling-triage"
+                    ),
                 },
                 "args": {
                     "type": "array",

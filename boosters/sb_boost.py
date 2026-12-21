@@ -22,6 +22,11 @@ Subcommands:
   brief --brief "..."|--validate FILE  # Compact <worker-ir> brief compiler (<8k cap) & validator
   graph-daemon index|query|serve|status|stop # Incremental AST watcher & localhost health daemon
   nervous tick|status|alerts|daemon          # Periodic drift, budget & repo-health tick engine
+  telemetry record|summary|compact|export    # Privacy-first local token & latency metrics store
+  replay audit|run|compare                   # Deterministic session-trace replay & skill-listing bench
+  auto-refine mine|distill|status            # Post-run workflow n-gram & failure-pattern extractor
+  inkling-jobs enqueue|list|cancel|drain|status # Local SQLite async task queue & housekeeping
+  inkling-triage classify|pre-review|fuzz|qcache # Deterministic P0-P3 issue classifier & local triage
 """
 
 from __future__ import annotations
@@ -56,6 +61,11 @@ DISPATCH: dict[str, tuple[str, list[str]]] = {
     "brief": ("sb_brief_compiler", []),
     "graph-daemon": ("sb_graph_daemon", []),
     "nervous": ("sb_nervous_system", []),
+    "telemetry": ("sb_telemetry", []),
+    "replay": ("sb_replay_bench", []),
+    "auto-refine": ("sb_auto_refine", []),
+    "inkling-jobs": ("sb_inkling_jobs", []),
+    "inkling-triage": ("sb_inkling_triage", []),
 }
 
 
