@@ -8,7 +8,7 @@
 //   2. Prompt-Cache Prefix Stability & Economics (byte-determinism + cache-read vs cache-bust cost math)
 //   3. Bash/PowerShell Firewall Stress Matrix (104 categorized vectors across 7 classes + cmds/sec throughput)
 //   4. DLP Secret Firewall & 1 MB Throughput Benchmark (13 credential families + 10 benign traps + MB/s)
-//   5. Zero-Token Boosters (17 engines): In-Process Core + CLI Subprocess + 1,000-Symbol Scale & Recall@3
+//   5. Zero-Token Boosters (25 engines): In-Process Core + CLI Subprocess + 1,000-Symbol Scale & Recall@3
 //   6. Live MCP JSON-RPC 2.0 Protocol & Schema Footprint (2-tool compact schema)
 //   7. Rule-Checker Fixture Self-Test (12 hand-written good/bad fixture pairs)
 //   8. Cross-Session Atomic Ledger & Lockfile Stress Test (50 locked writes, 0 corruption, 0 secret leaks)
@@ -632,7 +632,7 @@ function benchBoosters() {
 import json, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, str(Path(r"${REPO_ROOT.replace(/\\/g, "\\\\")}") / "boosters"))
-import sb_symbol_index, sb_blast_radius, sb_context_pack, sb_contract_oracle, sb_hybrid_memory, sb_loop_breaker, sb_skill_match, sb_autofix, sb_ast_codemod, sb_git_precommit, sb_shadow_sandbox, sb_hook_bridge, sb_universal_hooks, sb_context_evictor
+import sb_symbol_index, sb_blast_radius, sb_context_pack, sb_contract_oracle, sb_hybrid_memory, sb_loop_breaker, sb_skill_match, sb_autofix, sb_ast_codemod, sb_git_precommit, sb_shadow_sandbox, sb_hook_bridge, sb_universal_hooks, sb_context_evictor, sb_bandit_router, sb_brief_compiler, sb_graph_daemon, sb_nervous_system, sb_telemetry, sb_replay_bench, sb_auto_refine, sb_inkling_jobs, sb_inkling_triage
 
 repo = Path(r"${REPO_ROOT.replace(/\\/g, "\\\\")}")
 out = {}
@@ -752,6 +752,73 @@ ev_packet = sb_context_evictor.render_packet(ev_kept)
 out["evictorPruneMs"] = round((time.perf_counter() - t0) * 1000, 3)
 out["evictorWithinCap"] = sb_context_evictor.estimate_tokens(ev_packet) <= 400
 out["evictorReductionPct"] = round((1 - len(ev_packet) / max(1, ev_raw)) * 100, 1)
+
+# Day 11-14 boosters: bandit, brief, graph-daemon, nervous, telemetry, replay, auto-refine, inkling-jobs, inkling-triage
+with tempfile.TemporaryDirectory() as td:
+    tdp = Path(td)
+    t0 = time.perf_counter()
+    b_pick = sb_bandit_router.pick_route(route="build", state_path=tdp / "bandit.json")
+    out["banditPickMs"] = round((time.perf_counter() - t0) * 1000, 3)
+    out["banditOk"] = b_pick.get("selected") is not None
+
+    t0 = time.perf_counter()
+    br_res = sb_brief_compiler.compile_brief("Update src/core/lib.js safely", repo, task_id="BENCH", max_chars=1800)
+    out["briefCompileMs"] = round((time.perf_counter() - t0) * 1000, 3)
+    out["briefValid"] = bool(br_res.get("validation", {}).get("valid"))
+
+    gd_repo = tdp / "gd"
+    gd_repo.mkdir()
+    (gd_repo / "sample.py").write_text("def bench_target(x: int) -> int:\\n    return x + 1\\n", encoding="utf-8")
+    gd_db = tdp / "gd.sqlite"
+    gd_con = sb_graph_daemon.open_db(gd_db)
+    t0 = time.perf_counter()
+    sb_graph_daemon.index_repo(gd_repo, gd_con)
+    out["graphDaemonIndexMs"] = round((time.perf_counter() - t0) * 1000, 3)
+    gd_con.close()
+    t0 = time.perf_counter()
+    gd_hits = sb_graph_daemon.query_symbols("bench_target", path=gd_db)
+    out["graphDaemonQueryMs"] = round((time.perf_counter() - t0) * 1000, 3)
+    out["graphDaemonHits"] = len(gd_hits)
+
+    t0 = time.perf_counter()
+    nv_res = sb_nervous_system.run_tick(cwd=gd_repo, refresh_memory=False, write_state=False)
+    out["nervousTickMs"] = round((time.perf_counter() - t0) * 1000, 3)
+    out["nervousOk"] = nv_res.get("tickCount", 0) >= 1
+
+    ev_log = tdp / "telemetry.jsonl"
+    t0 = time.perf_counter()
+    sb_telemetry.record_event("booster", "blast", latency_ms=12.5, tokens_saved=450, ok=True, path=ev_log)
+    sb_telemetry.aggregate_events(sb_telemetry.load_events(ev_log))
+    out["telemetryMs"] = round((time.perf_counter() - t0) * 1000, 3)
+
+    t0 = time.perf_counter()
+    rp_res = sb_replay_bench.run_replay_bench()
+    out["replayBenchMs"] = round((time.perf_counter() - t0) * 1000, 3)
+    out["replaySavingsPct"] = rp_res.get("routerSavingsPct", 0)
+
+    ar_rows = [
+        {"ts": i, "session": f"s{s}", "tool": t, "head": h}
+        for s in (1, 2, 3)
+        for i, (t, h) in enumerate([("Read", ".py"), ("Bash", "git status"), ("Edit", ".py"), ("Bash", "unittest")] * 2)
+    ]
+    t0 = time.perf_counter()
+    ar_wf = sb_auto_refine.mine_workflows(ar_rows, min_repeats=3, min_sessions=2)
+    out["autoRefineMs"] = round((time.perf_counter() - t0) * 1000, 3)
+    out["autoRefineWorkflows"] = len(ar_wf)
+
+    ij_db = tdp / "inkling.sqlite"
+    t0 = time.perf_counter()
+    sb_inkling_jobs.enqueue_job("bench", payload={"ok": True}, priority=10, db_path=ij_db)
+    ij_res = sb_inkling_jobs.drain_queue(handlers={"bench": lambda p: p}, db_path=ij_db, max_jobs=1, force=True)
+    out["inklingJobsMs"] = round((time.perf_counter() - t0) * 1000, 3)
+    out["inklingJobsDrained"] = ij_res.get("drained", 0)
+
+    t0 = time.perf_counter()
+    it_res = sb_inkling_triage.classify_task("Fix SQL injection in auth handler", labels=["security"])
+    out["inklingTriageMs"] = round((time.perf_counter() - t0) * 1000, 3)
+    out["inklingTriagePriority"] = it_res.get("priority")
+
+out["enginesBenchmarked"] = 25
 
 print(json.dumps(out))
 `;
@@ -1514,8 +1581,8 @@ function formatSummary(r) {
 		`2. Prompt-Cache Econ    : byte-stable=${pc.allStable} | 100-turn 25k prefix $${pc.sim100Turns.bustedCacheUsd} -> $${pc.sim100Turns.stableCacheUsd} (-${pc.sim100Turns.cacheSavingsPct}%)`,
 		`3. Bash/PS Firewall     : ${bg.exactMatches}/${bg.totalVectors} exact (${bg.exactAccuracyPct}%) | P=${bg.precisionPct}% R=${bg.recallPct}% | p95=${bg.latencyMs.p95}ms | ${bg.cmdsPerSec.toLocaleString()} cmds/s`,
 		`4. DLP Secret Scanner   : ${dlp.caught}/${dlp.secretSamples} caught (${dlp.catchRatePct}%) | ${dlp.falsePositives} FP | 1 MB scan ${dlp.scan1MbMs}ms (${dlp.throughputMbPerSec} MB/s)`,
-		`5. Zero-Token Boosters  : 1k-sym query=${bo.inProcess.query1kSymbolsMs}ms | RRF memory recall@3=${bo.inProcess.memoryRecallAt3Pct}% (${bo.inProcess.memoryQueryAvgMs}ms) | offload=${bo.discoveryOffloadPct}%`,
-		`   Day 10 Hooks/Evict   : hook-bridge DLP=${bo.inProcess.hookBridgeDlpMs}ms (denied=${bo.inProcess.hookBridgeDenied}) | dispatch=${bo.inProcess.universalDispatchMs}ms | evict=${bo.inProcess.evictorPruneMs}ms (-${bo.inProcess.evictorReductionPct}%, withinCap=${bo.inProcess.evictorWithinCap})`,
+		`5. Zero-Token Boosters  : ${bo.inProcess.enginesBenchmarked || 25} engines | 1k-sym query=${bo.inProcess.query1kSymbolsMs}ms | RRF memory recall@3=${bo.inProcess.memoryRecallAt3Pct}% (${bo.inProcess.memoryQueryAvgMs}ms) | offload=${bo.discoveryOffloadPct}%`,
+		`   Day 10-14 Boosters   : hook-bridge=${bo.inProcess.hookBridgeDlpMs}ms | evict=${bo.inProcess.evictorPruneMs}ms | bandit=${bo.inProcess.banditPickMs}ms | brief=${bo.inProcess.briefCompileMs}ms | replay=${bo.inProcess.replayBenchMs}ms | triage=${bo.inProcess.inklingTriageMs}ms`,
 		`6. MCP Protocol         : ${mcp.toolCount} tools (${mcp.shadibrainSchemaTokens} tok schema overhead) | 3-call RT=${mcp.threeCallRoundTripMs}ms`,
 		`7. Fixture Self-Test    : ${bh.goodWins}/${bh.cases} pairs matched, ${bh.badWins} mismatches, ${bh.ties} ties (hand-written fixtures)`,
 		`8. Atomic Ledger Stress : ${cc.ops} locked writes in ${cc.elapsedMs}ms (${cc.opsPerSec} ops/s) | leaks=${cc.secretLeaks} | withinCap=${cc.withinCap}`,
