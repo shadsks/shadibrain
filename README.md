@@ -22,7 +22,7 @@
 
 **shadibrain** blocks hardcoded secrets and destructive shell commands before an AI coding agent runs them.
 It runs locally in Node.js and Python standard library code with zero runtime dependencies and zero cloud tokens.
-Supporting features audit session context size, check prompt-cache stability, stop retry loops, and provide 17 local code-analysis tools over a 2-tool MCP server (Claude Code first, compatible with Antigravity, Cursor, Codex, and Windsurf).
+Supporting features audit session context size, check prompt-cache stability, stop retry loops, and provide 25 local code-analysis tools over a 2-tool MCP server (Claude Code first, compatible with Antigravity, Cursor, Codex, and Windsurf).
 
 ---
 
@@ -34,7 +34,7 @@ shadibrain runs locally on your computer alongside Claude Code and stops those f
 
 - **Blocks destructive commands:** Recursive root or home deletes and force-pushes are blocked before they execute. Destructive commands that are sometimes legitimate (such as `git reset --hard` or `terraform destroy`) pause and ask for your confirmation first.
 - **Blocks leaked secrets in file edits:** When an agent uses Claude Code's `Write`, `Edit`, or `MultiEdit` tools to write an API key, password, private key, or token, shadibrain blocks the write locally. Known limits: Bash commands (such as `echo KEY > .env`) are not secret-scanned, and staged git commit scanning requires opting in with `shadibrain precommit install`.
-- **Reduces token usage:** Instead of paying the model to re-read whole folders, 17 local Python tools search symbols, check edit impact, format files, run AST refactors, test changes in a temporary worktree, route models, compile compact briefs, and compact long sessions at $0 in model tokens.
+- **Reduces token usage:** Instead of paying the model to re-read whole folders, 25 local Python tools search symbols, check edit impact, format files, run AST refactors, test changes in a temporary worktree, route models, compile compact briefs, watch symbol graphs, track local telemetry, replay prompts, triage tasks, and compact long sessions at $0 in model tokens.
 - **Reversible setup:** Preview changes with `--dry-run`. Every install writes a timestamped backup of `~/.claude/settings.json`, and `npx shadibrain init --uninstall` removes every shadibrain hook and MCP entry.
 
 > You do not need to edit config files by hand. Run `npx shadibrain init` and choose the `standard` profile. The rest of this README documents the technical behavior and reproducible benchmarks.
@@ -46,11 +46,11 @@ shadibrain runs locally on your computer alongside Claude Code and stops those f
 | Failure Mode | Deterministic Fix | Measured Result |
 | :--- | :--- | :--- |
 | **Hardcoded secret writes** (AWS, GitHub PATs, private keys, JWTs, Stripe, URL creds) | 15-pattern DLP scanner blocks `PreToolUse` `Write`/`Edit`/`MultiEdit` writes (Bash commands are not secret-scanned); opt-in staged git scan via `shadibrain precommit install`; redacts ledgers & `session-capture` summaries | **13/13 caught**, `0` FP |
-| **Bypassable shell deny globs** (`sh -c "rm -rf /"`, `env -iS`, `$'\x2f'`, `git --no-pager push -f`) | `bash-guard.js` runs a POSIX/PowerShell lexer + wrapper unwrapper + 26 interactive `ask` families + standalone `bash-guard-register.js` | **104/104 exact**, `0` FP, **`0.016 ms` p95** |
+| **Bypassable shell deny globs** (`sh -c "rm -rf /"`, `env -iS`, `$'\x2f'`, `git --no-pager push -f`) | `bash-guard.js` runs a POSIX/PowerShell lexer + wrapper unwrapper + 26 interactive `ask` families + standalone `bash-guard-register.js` | **104/104 exact**, `0` FP, **`0.013 ms` p95** |
 | **SessionStart context bloat** (`CLAUDE.md` + plugins using 8k+ tokens/turn) | `budget.js` audits `@import` chains + unconditional rules so you can trim them (`init` does not edit your `CLAUDE.md`); `skill-router.js` caps hooks at `9,500` chars | **652 tok** shadibrain standard footprint (**432** min) vs example `8,347`-tok config fixture |
-| **Compact local MCP server** (15 local code-analysis tools in one stdio server) | `sb_mcp_server.py` routes all 15 agent-facing engines through 2 compact JSON-RPC tools | **+238 tokens** schema overhead per request (2 tools) |
-| **Blind repo greps, repetitive edits & retry loops** (117k-token reads + repeated identical error loops) | 17 local Python 3.11+ stdlib engines (search, blast radius, autofix, AST codemod, staged precommit, shadow worktree sandbox, hook bridge, cross-host hooks, context evictor, bandit router, brief compiler) + zero-API AST code graph (`shadibrain graph`) | **99.8%** discovery offload \| **`0.291 ms`** 1k-symbol query \| **100% Recall@3** (frozen fixture) |
-| **Post-task rule drift & unverified commits** (unreviewed lessons & broken commits) | `refine` tamper-checked lesson store (`--go` promotion, `sha256` + rollback) + `precommit` husky/lefthook gate + `sandbox` isolated worktree preflight/bisect | **`17.57 ms`** full refine cycle \| **`18.26 ms`** incremental AST graph update |
+| **Compact local MCP server** (25 local code-analysis tools in one stdio server) | `sb_mcp_server.py` routes all 25 zero-token engines through 2 compact JSON-RPC tools | **+245 tokens** schema overhead per request (2 tools, `<350` ceiling) |
+| **Blind repo greps, repetitive edits & retry loops** (159k-token reads + repeated identical error loops) | 25 local Python 3.11+ stdlib engines (search, blast radius, autofix, AST codemod, staged precommit, shadow worktree sandbox, hook bridge, cross-host hooks, context evictor, bandit router, brief compiler, graph daemon, nervous system, telemetry, replay bench, auto-refine, inkling queue/triage) + zero-API AST code graph (`shadibrain graph`) | **99.9%** discovery offload \| **`0.645 ms`** 1k-symbol query \| **100% Recall@3** (frozen fixture) |
+| **Post-task rule drift & unverified commits** (unreviewed lessons & broken commits) | `refine` tamper-checked lesson store (`--go` promotion, `sha256` + rollback) + `precommit` husky/lefthook gate + `sandbox` isolated worktree preflight/bisect | **`21.36 ms`** full refine cycle \| **`29.17 ms`** incremental AST graph update |
 | **Silent prompt-cache busting** (volatile hook timestamps multiplying API bills) | `cache-guard` verifies 2x byte-identical SessionStart stdout in `shadibrain doctor` + live `statusline` telemetry | Detects volatile hooks (**$6.25 -> $0.31**, `-95.0%` on 25k prefix / 100 turns) |
 | **Framework lock-in & personal rules** (forced style opinions & hardcoded paths) | Modular profiles (`minimal`, `standard`, `full`), opt-in presets OFF by default, backup + `--uninstall` | **Timestamped backup, 1-command uninstall** |
 
@@ -122,7 +122,7 @@ Do not also run `npx shadibrain init` when using `--plugin-dir` or Claude Code's
 | Prompt-Cache-Safe **SessionStart Router** + **Cache Guard** | Yes | Yes | Yes |
 | PostToolUse **Bounded Lint & Secret Gate** (DLP + Ruff/Biome) | - | Yes | Yes |
 | PostToolUse **Runaway Loop Circuit Breaker** (warn @ 3x, block @ 4x) | - | Yes | Yes |
-| **17 Zero-Token Python Boosters + 2-Tool Stdio MCP Server** (includes `autofix`, `codemod`, `precommit`, `sandbox`, `evict`, `hooks`, `hook-bridge`, `bandit`, `brief`) | - | Yes | Yes |
+| **25 Zero-Token Python Boosters + 2-Tool Stdio MCP Server** (includes `autofix`, `codemod`, `precommit`, `sandbox`, `evict`, `hooks`, `hook-bridge`, `bandit`, `brief`, `graph-daemon`, `nervous`, `telemetry`, `replay`, `auto-refine`, `inkling-jobs`, `inkling-triage`) | - | Yes | Yes |
 | Autonomous Build-Worker **Go-Gate** (blocks edits until explicit go-word) | - | - | Yes |
 | **Dynamic Subagent Skill Matcher** + **Bounded Cross-Session Ledger** | - | - | Yes |
 
@@ -171,20 +171,20 @@ Tracks 1-9 measured live (`win32/x64`, Node `v26.13.1`, Python `3.11.15`, 16 CPU
 | :--- | :--- | :--- | :--- |
 | **1** | **Context Injection Budget** | Example `8,347`-tok fixture vs shadibrain **`652` tok** std / **`432` tok** min | Compares two fixtures; installing shadibrain does not shrink your `CLAUDE.md` (`shadibrain budget` audits it so you can trim it) |
 | **2** | **Prompt-Cache Economics** | Byte-stable `true` \| `$6.25` -> `$0.31` (**-95.0%**) | Detects volatile SessionStart hooks that bust prompt caching (modeled 25k prefix, 100 turns, Sonnet 5.5 `$2.50`/`$0.10` MTok) |
-| **3** | **Bash/PS Firewall (104 Vectors)** | **104/104 exact (100%)**, `0` FP, **`0.016 ms` p95** | Sustained **412,905 cmds/sec** across 7 threat classes (does not scan Bash commands for secrets) |
-| **4** | **DLP Secret Scanner + 1 MB Scan** | **13/13 caught (100%)**, `0` FP, **`7.34 ms` / 1 MB** | **136.3 MB/s** linear-time scan on 1 MB test input (`Write`/`Edit`/`MultiEdit` hook + opt-in `precommit`) |
-| **5** | **17 Zero-Token Boosters (Core + Scale)** | `0.291 ms` 1k-sym query \| **100% Recall@3** (5/5 probes, `0.57 ms`) | **99.8% offload**, `6.857 ms` AST codemod, `0.04 ms` sandbox slop, `0.268 ms` hook-bridge DLP, `0.136 ms` evictor prune (-91.4%); Recall@3 uses the frozen 10-guide fixture in `bench/recall-docs/` |
-| **6** | **Live MCP Protocol Footprint** | **2 tools = 238 tokens** schema overhead | Multiplexes 15 agent-facing engines through 2 JSON-RPC tools; `148 ms` 3-call live stdio round-trip |
+| **3** | **Bash/PS Firewall (104 Vectors)** | **104/104 exact (100%)**, `0` FP, **`0.013 ms` p95** | Sustained **393,103 cmds/sec** across 7 threat classes (does not scan Bash commands for secrets) |
+| **4** | **DLP Secret Scanner + 1 MB Scan** | **13/13 caught (100%)**, `0` FP, **`7.28 ms` / 1 MB** | **137.4 MB/s** linear-time scan on 1 MB test input (`Write`/`Edit`/`MultiEdit` hook + opt-in `precommit`) |
+| **5** | **25 Zero-Token Boosters (Core + Scale)** | `0.645 ms` 1k-sym query \| **100% Recall@3** (5/5 probes, `0.59 ms`) | **99.9% offload**, `5.615 ms` AST codemod, `0.035 ms` sandbox slop, `0.235 ms` hook-bridge DLP, `0.129 ms` evictor prune (-91.4%), `0.371 ms` bandit, `0.022 ms` triage; Recall@3 uses the frozen 10-guide fixture in `bench/recall-docs/` |
+| **6** | **Live MCP Protocol Footprint** | **2 tools = 245 tokens** schema overhead | Multiplexes all 25 engines through 2 JSON-RPC tools (`<350` ceiling); `144.1 ms` 3-call live stdio round-trip |
 | **7** | **Rule-Checker Fixture Self-Test** | **12/12 pairs matched**, `0` mismatches, `0` ties | Verifies `bench/grade.js` against 12 hand-written good/bad text fixtures in `bench/fixtures/` (checker self-test, not a model benchmark) |
-| **8** | **Atomic Ledger & Lockfile Stress** | **50 locked writes in `53.3 ms`** (**938 ops/s**) | `0` secret leaks, `1,497 / 1,500` cap verified |
-| **9** | **Core Harness & AST Code Graph** | **996 nodes / 4,430 edges** (`52.13 ms` build, `18.26 ms` incr, `5.818 ms` BFS) | `refine` full tamper-checked cycle **`17.57 ms`**; `pm-manual` **`0.0028 ms/op`** |
+| **8** | **Atomic Ledger & Lockfile Stress** | **50 locked writes in `57.8 ms`** (**865 ops/s**) | `0` secret leaks, `1,497 / 1,500` cap verified |
+| **9** | **Core Harness & AST Code Graph** | **1,249 nodes / 6,357 edges** (`72.99 ms` build, `29.17 ms` incr, `8.483 ms` BFS) | `refine` full tamper-checked cycle **`21.36 ms`**; `pm-manual` **`0.0051 ms/op`** |
 | **10** | **Live 10-Task Claude Code A/B** | **`$0.6314` -> `$0.5039` (-20.2%)** \| **10/10 pass** (`claude-sonnet-5-5`) | **Confound:** control arm had an ~8,000-char repeated `CLAUDE.md` ("carefully inspect every file") vs a 2-line `CLAUDE.md` in the shadibrain arm, so `-20.2%` (`~$0.013`/task, 5 turns/task) mostly measures `CLAUDE.md` size, not hooks/MCP alone |
 
 **Measured cost vs heavy-session estimate:**
 - **Measured live A/B (Track 10):** `$0.6314` -> `$0.5039` across 10 short synthetic tasks (`~$0.013` saved per task, ~5 turns each) on `claude-sonnet-5-5`, with the `CLAUDE.md` size confound noted above.
-- **Heavy-session estimate (`bench/cost-estimate.js`):** An illustrative 100-request session (1 full-repo discovery pass `117,005 -> 244` tokens, 20,000 history tokens compacted once by the evictor, output tokens unchanged, Claude list prices checked 2026-12-16):
-  - **Shadibrain by itself (`CLAUDE.md` unchanged; `+238` MCP schema tokens/request counted as a cost):** **$0.27** per heavy session on `claude-sonnet-5-5` with prompt caching (**$0.22** uncached), and **$0.53** on `claude-opus-5-5` (**$0.44** uncached).
-  - **Conditional, if you also trim `CLAUDE.md` as `shadibrain budget` suggests (example `8,347 -> 652` token fixture; MCP schema counted once inside `652`):** **$0.37** per heavy session on `claude-sonnet-5-5` with prompt caching (**$1.81** uncached), and **$0.73** on `claude-opus-5-5` (**$3.62** uncached).
+- **Heavy-session estimate (`bench/cost-estimate.js`):** An illustrative 100-request session (1 full-repo discovery pass `159,477 -> 313` tokens, 20,000 history tokens compacted once by the evictor, output tokens unchanged, Claude list prices checked 2026-12-16):
+  - **Shadibrain by itself (`CLAUDE.md` unchanged; `+245` MCP schema tokens/request counted as a cost):** **$0.35** per heavy session on `claude-sonnet-5-5` with prompt caching (**$0.31** uncached), and **$0.70** on `claude-opus-5-5` (**$0.61** uncached).
+  - **Conditional, if you also trim `CLAUDE.md` as `shadibrain budget` suggests (example `8,347 -> 652` token fixture; MCP schema counted once inside `652`):** **$0.45** per heavy session on `claude-sonnet-5-5` with prompt caching (**$1.89** uncached), and **$0.90** on `claude-opus-5-5` (**$3.79** uncached).
   See [method and assumptions](docs/guides/BENCHMARKS.md#dollar-estimate-per-session).
 
 ---
@@ -204,8 +204,8 @@ shadibrain precommit <install|uninstall|check> [repoPath] [--cmd CMD] [--chain] 
 shadibrain migrate [--vault DIR] [--db-dir DIR] [--dry-run] [--manifest-out FILE] [--final]  # Legacy memory importer
 shadibrain bench [--json] [--svg] [--assert-budget] # Run all 9 offline tracks, assert <700 tok ceiling & regenerate SVGs
 shadibrain check-bash "<cmd>" [--powershell]       # Test any shell command against the Bash/PowerShell Firewall
-shadibrain boost <index|query|blast|pack|contracts|memory|loop|cache-audit|skills|autofix|codemod|precommit|sandbox|evict|hook-bridge|hooks|bandit|brief> [args...]
-shadibrain mcp                                     # Launch the 238-token JSON-RPC 2.0 stdio MCP server
+shadibrain boost <index|query|blast|pack|contracts|memory|loop|cache-audit|skills|autofix|codemod|precommit|sandbox|evict|hook-bridge|hooks|bandit|brief|graph-daemon|nervous|telemetry|replay|auto-refine|inkling-jobs|inkling-triage> [args...]
+shadibrain mcp                                     # Launch the 245-token JSON-RPC 2.0 stdio MCP server
 shadibrain route <plan|audit|build|tests|search|small-edit>
 shadibrain ledger <list|set|inject>                # Manage per-project DLP-redacted task ledger
 ```
@@ -220,6 +220,7 @@ shadibrain ledger <list|set|inject>                # Manage per-project DLP-reda
 - [CLI Workflows: `suggest` & `pm-manual`](docs/guides/CLI_WORKFLOWS.md)
 - [Bash & PowerShell Firewall Specification](docs/guides/BASH_GUARD.md)
 - [Zero-Token Boosters, Local AST Graph & MCP Server Reference](docs/guides/BOOSTERS.md)
+- [Optional Inkling Local Job Queue & Triage Guide](docs/guides/INKLING.md)
 - [Opt-In Presets Guide](docs/guides/PRESETS.md)
 - [Full 10-Track Benchmarks & Statistical Methodology](docs/guides/BENCHMARKS.md)
 - [Live 10-Issue Claude Code A/B Trace Harness](docs/guides/LIVE_TRACES.md)

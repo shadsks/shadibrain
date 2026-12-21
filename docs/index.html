@@ -501,7 +501,7 @@
             <p class="lead">
               <strong>Blocks hardcoded secrets and destructive shell commands</strong> before an AI coding agent runs them.
               Runs locally in Node.js and Python standard library code with zero runtime dependencies,
-              plus session budget auditing, prompt-cache checks, loop breaking, and 17 zero-token local code tools.
+              plus session budget auditing, prompt-cache checks, loop breaking, and 25 zero-token local code tools.
             </p>
             <div class="cta-row">
               <a class="cta-primary" href="#install">wire into claude code</a>
@@ -513,7 +513,7 @@
           <figure class="hero-art">
             <img src="assets/shadibrain-logo.jpg" alt="shadibrain official illustrated logo">
             <figcaption>
-              <span>shadibrain v1.1.0</span>
+              <span>shadibrain v1.2.0</span>
               <span>mit license | 0 deps</span>
             </figcaption>
           </figure>
@@ -522,22 +522,22 @@
         <div class="metrics-strip" role="region" aria-label="Verified benchmark highlights">
           <div class="metric-cell">
             <span class="metric-label">shadibrain footprint</span>
-            <div class="metric-value pass">652 / 238 tok</div>
+            <div class="metric-value pass">652 / 245 tok</div>
             <div class="metric-sub">std footprint | 2-tool MCP</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">bash firewall (104 vectors)</span>
-            <div class="metric-value">100% / 0.016ms</div>
+            <div class="metric-value">100% / 0.013ms</div>
             <div class="metric-sub">104/104 exact | 0 false positives</div>
           </div>
           <div class="metric-cell">
-            <span class="metric-label">17 zero-token boosters</span>
-            <div class="metric-value accent">0.291ms / 99.8%</div>
+            <span class="metric-label">25 zero-token boosters</span>
+            <div class="metric-value accent">0.645ms / 99.9%</div>
             <div class="metric-sub">1k-sym FTS5 | 100% RRF recall@3</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">dlp &amp; 100-turn cache</span>
-            <div class="metric-value">136.3 MB/s | -95%</div>
+            <div class="metric-value">137.4 MB/s | -95%</div>
             <div class="metric-sub">13/13 secrets | $6.25 -&gt; $0.31</div>
           </div>
         </div>
@@ -570,8 +570,8 @@
           <div class="plain-card">
             <h3>3. reduces AI token usage</h3>
             <p>
-              Instead of paying the model to re-read whole folders, 17 local tools search symbols, check edit impact,
-              format files, run AST refactors, route models, compile compact briefs, and compact long sessions on your machine at $0 in model tokens.
+              Instead of paying the model to re-read whole folders, 25 local tools search symbols, check edit impact,
+              format files, run AST refactors, route models, compile compact briefs, watch symbol graphs, track local telemetry, triage tasks, and compact long sessions on your machine at $0 in model tokens.
             </p>
           </div>
           <div class="plain-card">
@@ -608,7 +608,7 @@
             </div>
 
             <p class="status-note" id="profile-summary">
-              standard: bash firewall, dlp write guard, budget auditor, lint gate, loop breaker, verify gate, 17 zero-token boosters &amp; 2-tool mcp (~652 est. tokens).
+              standard: bash firewall, dlp write guard, budget auditor, lint gate, loop breaker, verify gate, 25 zero-token boosters &amp; 2-tool mcp (~652 est. tokens).
             </p>
           </div>
 
@@ -688,26 +688,26 @@
               <tr>
                 <td class="mono">03</td>
                 <td>Bash &amp; PowerShell Firewall</td>
-                <td class="mono">104/104 exact | 0.016ms p95</td>
-                <td>412,905 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP (does not scan Bash commands for secrets)</td>
+                <td class="mono">104/104 exact | 0.013ms p95</td>
+                <td>393,103 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP (does not scan Bash commands for secrets)</td>
               </tr>
               <tr>
                 <td class="mono">04</td>
                 <td>DLP Secret Scanner + 1 MB Scan</td>
-                <td class="mono">13/13 caught | 136.3 MB/s</td>
-                <td>0 FP on 10 benign traps; 1 MB test input scanned in 7.34ms (linear-time scan); covers Write/Edit/MultiEdit + opt-in precommit</td>
+                <td class="mono">13/13 caught | 137.4 MB/s</td>
+                <td>0 FP on 10 benign traps; 1 MB test input scanned in 7.28ms (linear-time scan); covers Write/Edit/MultiEdit + opt-in precommit</td>
               </tr>
               <tr>
                 <td class="mono">05</td>
-                <td>17 Zero-Token Boosters (Core)</td>
-                <td class="mono">0.291ms 1k query | 0.57ms RRF</td>
-                <td>100% Recall@3 on frozen 10-guide fixture (5/5 probes, <code>bench/recall-docs/</code>); 99.8% offload; 6.857ms AST codemod; 0.04ms sandbox slop; 0.268ms hook-bridge DLP; 0.136ms evictor prune</td>
+                <td>25 Zero-Token Boosters (Core)</td>
+                <td class="mono">0.645ms 1k query | 0.59ms RRF</td>
+                <td>100% Recall@3 on frozen 10-guide fixture (5/5 probes, <code>bench/recall-docs/</code>); 99.9% offload; 5.615ms AST codemod; 0.035ms sandbox slop; 0.235ms hook-bridge DLP; 0.129ms evictor prune; 0.371ms bandit; 0.022ms triage</td>
               </tr>
               <tr>
                 <td class="mono">06</td>
                 <td>Live MCP Protocol Footprint</td>
-                <td class="mono">2 tools = 238 tok</td>
-                <td>2-tool JSON-RPC multiplexer across 15 agent-facing engines (+238 tokens schema overhead per request); 148ms live 3-call stdio round-trip</td>
+                <td class="mono">2 tools = 245 tok</td>
+                <td>2-tool JSON-RPC multiplexer across all 25 engines (+245 tokens schema overhead per request, &lt;350 ceiling); 144.1ms live 3-call stdio round-trip</td>
               </tr>
               <tr>
                 <td class="mono">07</td>
@@ -718,14 +718,14 @@
               <tr>
                 <td class="mono">08</td>
                 <td>Atomic Ledger &amp; Lockfile Stress</td>
-                <td class="mono">50 writes / 53.3ms (938/s)</td>
+                <td class="mono">50 writes / 57.8ms (865/s)</td>
                 <td>0 corrupted writes, 0 leaked credentials, bounded 1,497/1,500 cap</td>
               </tr>
               <tr>
                 <td class="mono">09</td>
                 <td>Core Harness &amp; AST Code Graph</td>
-                <td class="mono">996 nodes / 18.26ms incr</td>
-                <td>Local JS/TS/Py AST graph (52.13ms full, 5.818ms BFS); refine cycle 17.57ms; pm-manual 0.0028ms/op</td>
+                <td class="mono">1,249 nodes / 29.17ms incr</td>
+                <td>Local JS/TS/Py AST graph (72.99ms full, 8.483ms BFS); refine cycle 21.36ms; pm-manual 0.0051ms/op</td>
               </tr>
               <tr>
                 <td class="mono">10</td>
@@ -740,9 +740,9 @@
         <p class="lead" style="margin-top: 24px; max-width: none;">
           <strong>Measured cost vs heavy-session estimate:</strong>
           Track 10 measured <strong>$0.6314 -&gt; $0.5039</strong> across 10 short synthetic tasks (~$0.013/task, with the <code>CLAUDE.md</code> confound noted above).
-          For an illustrative 100-request heavy session (<code>node bench/cost-estimate.js</code>, 1 discovery pass 117,005 -&gt; 244 tok, 20k history compacted once, Claude list prices checked 2026-12-16):
-          <strong>shadibrain by itself</strong> (<code>CLAUDE.md</code> unchanged, +238 MCP schema tokens counted as a cost) saves an estimated <strong>$0.27</strong> cached (<strong>$0.22</strong> uncached) on <code>claude-sonnet-5-5</code> and <strong>$0.53</strong> cached (<strong>$0.44</strong> uncached) on <code>claude-opus-5-5</code>.
-          <strong>Conditional:</strong> if you also trim <code>CLAUDE.md</code> as <code>shadibrain budget</code> suggests (example 8,347 -&gt; 652 tok, MCP schema counted once inside 652), estimated savings are <strong>$0.37</strong> cached (<strong>$1.81</strong> uncached) on Sonnet and <strong>$0.73</strong> cached (<strong>$3.62</strong> uncached) on Opus.
+          For an illustrative 100-request heavy session (<code>node bench/cost-estimate.js</code>, 1 discovery pass 159,477 -&gt; 313 tok, 20k history compacted once, Claude list prices checked 2026-12-16):
+          <strong>shadibrain by itself</strong> (<code>CLAUDE.md</code> unchanged, +245 MCP schema tokens counted as a cost) saves an estimated <strong>$0.35</strong> cached (<strong>$0.31</strong> uncached) on <code>claude-sonnet-5-5</code> and <strong>$0.70</strong> cached (<strong>$0.61</strong> uncached) on <code>claude-opus-5-5</code>.
+          <strong>Conditional:</strong> if you also trim <code>CLAUDE.md</code> as <code>shadibrain budget</code> suggests (example 8,347 -&gt; 652 tok, MCP schema counted once inside 652), estimated savings are <strong>$0.45</strong> cached (<strong>$1.89</strong> uncached) on Sonnet and <strong>$0.90</strong> cached (<strong>$3.79</strong> uncached) on Opus.
         </p>
       </div>
     </section>
@@ -765,7 +765,7 @@
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/BOOSTERS.md">zero-token boosters, ast graph &amp; mcp server</a></strong>
-            <span>all 17 python 3.11+ stdlib engines (including autofix, codemod, precommit, sandbox, hook bridge, cross-host hooks, context evictor, bandit router &amp; brief compiler), local ast code graph, and the 2-tool mcp server.</span>
+            <span>all 25 python 3.11+ stdlib engines (including autofix, codemod, precommit, sandbox, hook bridge, cross-host hooks, context evictor, bandit router, brief compiler, graph daemon, nervous system, telemetry, replay bench, auto-refine &amp; inkling queue/triage), local ast code graph, and the 2-tool mcp server.</span>
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/CLI_WORKFLOWS.md">cli workflows: suggest &amp; pm-manual</a></strong>
@@ -789,7 +789,7 @@
   </main>
 
   <footer class="container">
-    <span>shadibrain v1.1.0 | mit license | 0 runtime dependencies</span>
+    <span>shadibrain v1.2.0 | mit license | 0 runtime dependencies</span>
     <span>claude code first + universal mcp</span>
   </footer>
 
@@ -797,7 +797,7 @@
     (function () {
       const summaries = {
         minimal: 'minimal: bash firewall, dlp write guard, context budget auditor, verification gate (~432 est. tokens, node 18+ only).',
-        standard: 'standard: minimal + posttooluse lint gate, runaway loop breaker, 17 zero-token python boosters & 2-tool mcp (~652 est. tokens).',
+        standard: 'standard: minimal + posttooluse lint gate, runaway loop breaker, 25 zero-token python boosters & 2-tool mcp (~652 est. tokens).',
         full: 'full: standard + autonomous go-gate, dynamic subagent skill matcher, bounded cross-session task ledger (~877 est. tokens).'
       };
       let profile = 'standard';

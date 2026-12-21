@@ -2,11 +2,19 @@
 
 All notable changes to shadibrain are documented in this file.
 
-## [Unreleased]
+## [1.2.0] - 2026-12-21
 
 ### Added
+- **Full 25-Booster CLI & Compact MCP Parity (`boosters/sb_boost.py`, `boosters/sb_mcp_server.py`)**: Exposed all 25 zero-token Python 3.11+ stdlib boosters via `sb_boost.py` and the 2-tool stdio MCP server (`shadibrain_list`, `shadibrain_run`) at `245` tokens total schema overhead (strictly under the `350`-token ceiling).
 - **Empirical Bandit Model-Route Optimizer (`boosters/sb_bandit_router.py`, `shadibrain boost bandit`)**: UCB1 and Beta-Bernoulli Thompson Sampling route optimizer seeded from `src/router/route-matrix.json` priors, with exponential decay, portable user runtime state persistence, and corrupt-state reset with stderr warning.
 - **Compact Worker-Brief Compiler (`boosters/sb_brief_compiler.py`, `shadibrain boost brief`)**: Generates `<worker-ir>` briefs strictly under the 8k char cap with AST symbol maps, blast radius, secret masking, canonical section ordering, and `Done when`/`Never touch`/`Stop if` schema validation.
+- **Incremental AST Graph Daemon (`boosters/sb_graph_daemon.py`, `shadibrain boost graph-daemon`)**: Zero-dep SQLite FTS5 symbol and import-edge watcher with atomic `O_CREAT|O_EXCL` pidfile lock, stale-PID recovery, graceful shutdown, and `127.0.0.1` JSON health/control socket.
+- **Periodic Nervous System Tick Engine (`boosters/sb_nervous_system.py`, `shadibrain boost nervous`)**: Tracks repo dirtiness, context budget, hybrid memory staleness, symbol graph counts, and bandit routes with configurable alert thresholds and quiet-mode exponential backoff.
+- **Privacy-First Local Telemetry Store (`boosters/sb_telemetry.py`, `shadibrain boost telemetry`)**: Append-only local JSONL token and latency metrics store with PII/secret stripping, compaction rollups, percentile aggregation, and CSV/JSON export.
+- **Deterministic Session-Trace Replay Bench (`boosters/sb_replay_bench.py`, `shadibrain boost replay`)**: Replays historical prompts through dynamic skill matching with SHA-256 `inputDigest` repeatability, skill-listing frontmatter auditing, and baseline regression comparison.
+- **Automated Post-Run Auto-Refine Extractor (`boosters/sb_auto_refine.py`, `shadibrain boost auto-refine`)**: Mines repeated cross-session workflow n-grams and loop-breaker failure clusters into schema-valid `shadibrain refine` proposals and Python macro drafts.
+- **Optional Inkling Local Job Queue, Triage & Loopback Server (`boosters/sb_inkling_jobs.py`, `boosters/sb_inkling_triage.py`, `src/server/inkling-server.js`, `docs/guides/INKLING.md`)**: Priority-ordered SQLite async job queue with RAM-load guard (`<75%`), deterministic `P0`-`P3` issue/task classifier, boundary fuzz matrix generator, git-tree Q&A cache, and strict `127.0.0.1` zero-dep HTTP API with timing-safe Bearer token guard.
+- **v7/v8/v9 Integration Regression Suites & 25-Booster Benchmark Track (`tests/test_boosters_v7.py`, `tests/test_boosters_v8.py`, `tests/test_boosters_v9.py`, `bench/run-bench.js`)**: End-to-end cross-booster integration coverage, `<350`-token MCP schema assertion, and live latency benchmarking across all 25 engines.
 
 ### Removed
 - **`design-unslop` preset**: Removed from shadibrain and moved to a separate project. The `presets.designUnslop` config key is ignored when loading existing configs, and `--preset design-unslop` prints a warning and is ignored.

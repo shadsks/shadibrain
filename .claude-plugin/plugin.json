@@ -1,7 +1,7 @@
 {
 	"name": "shadibrain",
 	"displayName": "shadibrain",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"description": "Blocks hardcoded secrets and destructive shell commands before Claude Code runs them, with local context-budget, loop-breaker, and zero-token code analysis tools.",
 	"author": {
 		"name": "shad",

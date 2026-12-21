@@ -2,7 +2,7 @@
 
 Normally, when an AI coding assistant wants to find a function, rename a variable across 10 files, format your code, or figure out which change broke a test, it reads whole files back and forth over the internet. That takes time and burns paid tokens on every round-trip.
 
-**Zero-token boosters** are 17 small, fast helper programs that run directly on your own computer (pure Python 3.11+ standard library, zero extra packages to install). They answer those questions in milliseconds at **$0 AI cost** and hand the AI only the exact short answer it needs.
+**Zero-token boosters** are 25 small, fast helper engines that run directly on your own computer (pure Python 3.11+ standard library, zero extra packages to install). They answer those questions in milliseconds at **$0 AI cost** and hand the AI only the exact short answer it needs.
 
 ### The newest boosters, in plain words
 
@@ -14,7 +14,7 @@ Normally, when an AI coding assistant wants to find a function, rename a variabl
 
 ---
 
-## The 17 Engines at a Glance
+## The 25 Engines at a Glance
 
 | Engine | CLI Command | What It Does (Plain & Technical) | Output Cap |
 | :--- | :--- | :--- | :--- |
@@ -26,28 +26,34 @@ Normally, when an AI coding assistant wants to find a function, rename a variabl
 | **6. Hybrid Memory** | `shadibrain boost memory index\|query` | Searches past docs and notes by meaning + keywords (SQLite FTS5 BM25 + 128-dim vector RRF + recency decay) | Top 6 hits |
 | **7. Loop Breaker** | `shadibrain boost loop --session ...` | Stops an AI stuck repeating the same broken fix (warns at 3x identical error, blocks at 4x or 5x edit thrash) | JSON verdict |
 | **8. Cache Guard** | `shadibrain boost cache-audit` | Checks that startup hooks stay byte-identical so your provider's prompt-cache discount never breaks | JSON audit |
-| **9. Autofix** | `shadibrain boost autofix fix\|detect\|squeeze` | Auto-detects project linters (`ruff`, `eslint`, `biome`, `gofmt`, `rustfmt`), formats files, and shrinks noisy error logs | Squeezed errors |
-| **10. AST Codemod** | `shadibrain boost codemod --op ...` | Performs safe multi-file refactors (`rename-symbol`, `add-import`, `guard-clause`, `replace-import`, `rename-kwarg`) with syntax checks and atomic rollback | Diff / JSON |
-| **11. Staged Pre-Commit** | `shadibrain boost precommit [--cwd .]` | Scans staged git diffs for leaked secrets, swallowed errors, weakened tests, and source->sink taint flows (with hunk scoping and `# shadibrain-allow:` directives) | Pass / Block |
-| **12. Shadow Sandbox** | `shadibrain boost sandbox slop\|preflight\|bisect` | Runs anti-slop checks, isolated temp-worktree preflight tests, and automatic `O(log H)` hunk bisect to pinpoint the exact edit that broke tests | Verdict / Culprit |
-| **13. Hook Bridge** | `shadibrain boost hook-bridge <stage>` | Lifecycle hook adapter (stdin JSON in, Claude Code hook JSON out, exit code always `0`): secret DLP before edits and shell commands, autofix and loop breaker after them, diff slop gate on stop. Every stage runs under a timeout guard | `2,400` chars context |
-| **14. Universal Hooks** | `shadibrain boost hooks <host> <event>` | Cross-host dispatcher for `claude`, `antigravity` (`agy`), `cursor` and `generic` hosts. Normalizes each native event to one bridge stage and renders the answer in the host's own schema | Host JSON |
-| **15. Context Evictor** | `shadibrain boost evict [--max-tokens N] [--query "..."]` | Builds a `<continuation-packet>` from a session transcript under a token cap: pinned anchors, LRU recency, kind weights and query relevance decide what stays | Default `1,400` tokens |
-| **16. Bandit Router** | `shadibrain boost bandit pick\|record\|leaderboard\|reset` | Empirical UCB1 and Thompson Sampling model-route optimizer seeded from `src/router/route-matrix.json` priors with recency decay and user-dir state persistence | JSON / ranked chain |
-| **17. Brief Compiler** | `shadibrain boost brief --brief "..." [--validate FILE]` | Compiles compact `<worker-ir>` briefs with AST symbol maps, blast radius, and `Done when`/`Never touch`/`Stop if` schema validation | Default `1,800` chars (`<8k` hard cap) |
+| **9. Skill Match** | `shadibrain boost skills --prompt "..."` | Zero-token TF-IDF/keyword matcher that selects only the relevant subagent skills for a prompt | Top K skills |
+| **10. Autofix** | `shadibrain boost autofix fix\|detect\|squeeze` | Auto-detects project linters (`ruff`, `eslint`, `biome`, `gofmt`, `rustfmt`), formats files, and shrinks noisy error logs | Squeezed errors |
+| **11. AST Codemod** | `shadibrain boost codemod --op ...` | Performs safe multi-file refactors (`rename-symbol`, `add-import`, `guard-clause`, `replace-import`, `rename-kwarg`) with syntax checks and atomic rollback | Diff / JSON |
+| **12. Staged Pre-Commit** | `shadibrain boost precommit [--cwd .]` | Scans staged git diffs for leaked secrets, swallowed errors, weakened tests, and source->sink taint flows (with hunk scoping and `# shadibrain-allow:` directives) | Pass / Block |
+| **13. Shadow Sandbox** | `shadibrain boost sandbox slop\|preflight\|bisect` | Runs anti-slop checks, isolated temp-worktree preflight tests, and automatic `O(log H)` hunk bisect to pinpoint the exact edit that broke tests | Verdict / Culprit |
+| **14. Hook Bridge** | `shadibrain boost hook-bridge <stage>` | Lifecycle hook adapter (stdin JSON in, Claude Code hook JSON out, exit code always `0`): secret DLP before edits and shell commands, autofix and loop breaker after them, diff slop gate on stop. Every stage runs under a timeout guard | `2,400` chars context |
+| **15. Universal Hooks** | `shadibrain boost hooks <host> <event>` | Cross-host dispatcher for `claude`, `antigravity` (`agy`), `cursor` and `generic` hosts. Normalizes each native event to one bridge stage and renders the answer in the host's own schema | Host JSON |
+| **16. Context Evictor** | `shadibrain boost evict [--max-tokens N] [--query "..."]` | Builds a `<continuation-packet>` from a session transcript under a token cap: pinned anchors, LRU recency, kind weights and query relevance decide what stays | Default `1,400` tokens |
+| **17. Bandit Router** | `shadibrain boost bandit pick\|record\|leaderboard\|reset` | Empirical UCB1 and Thompson Sampling model-route optimizer seeded from `src/router/route-matrix.json` priors with recency decay and user-dir state persistence | JSON / ranked chain |
+| **18. Brief Compiler** | `shadibrain boost brief --brief "..." [--validate FILE]` | Compiles compact `<worker-ir>` briefs with AST symbol maps, blast radius, and `Done when`/`Never touch`/`Stop if` schema validation | Default `1,800` chars (`<8k` hard cap) |
+| **19. Graph Daemon** | `shadibrain boost graph-daemon index\|query\|serve\|status\|stop` | Incremental AST symbol & import-edge file-watcher daemon with atomic pidfile lock, stale-PID recovery, and `127.0.0.1` JSON health socket | JSON / hits |
+| **20. Nervous System** | `shadibrain boost nervous tick\|status\|alerts\|daemon` | Periodic drift, budget, memory-staleness, and repo-health tick engine with configurable alert thresholds and quiet-mode exponential backoff | JSON tick |
+| **21. Telemetry** | `shadibrain boost telemetry record\|summary\|compact\|export` | Privacy-first local JSONL token & latency metrics store with PII/secret stripping, compaction rollups, percentiles, and CSV/JSON export | JSON / CSV |
+| **22. Replay Bench** | `shadibrain boost replay [--prompts FILE] [--compare BASE]` | Deterministic session-trace replay & skill-listing footprint auditor measuring exact char savings and SHA-256 `inputDigest` repeatability | JSON report |
+| **23. Auto Refine** | `shadibrain boost auto-refine mine\|distill\|status` | Post-run workflow n-gram & loop-breaker failure-cluster extractor emitting schema-valid `shadibrain refine` proposals and macro drafts | JSON / drafts |
+| **24. Inkling Jobs** | `shadibrain boost inkling-jobs enqueue\|list\|cancel\|drain\|status` | Persistent SQLite priority task queue with RAM-load guard (`<75%`) and optional local Inkling housekeeping (`compile-clips`, `commit-draft`) | JSON queue |
+| **25. Inkling Triage** | `shadibrain boost inkling-triage classify\|pre-review\|fuzz\|qcache` | Deterministic `P0`-`P3` issue/task classifier, pre-review diff scanner, Python/JS boundary fuzz matrix generator, and git-tree Q&A cache | JSON triage |
 
-*(Plus `shadibrain boost skills --prompt "..."` for zero-token dynamic subagent skill matching.)*
-
-## Stdio MCP Server (238 Tokens Total Schema)
+## Stdio MCP Server (245 Tokens Total Schema)
 
 Typical MCP servers register 20 to 60 verbose JSON tool schemas, consuming 5,000 to 11,200 input tokens on every turn before you even type a prompt.
 
-`boosters/sb_mcp_server.py` solves MCP schema bloat with a **2-tool multiplexer** (**238 tokens** total schema, **-97.9%** vs a typical multi-server stack):
+`boosters/sb_mcp_server.py` solves MCP schema bloat with a **2-tool multiplexer** (**245 tokens** total schema, strictly under the `350`-token ceiling, **-97.8%** vs a typical multi-server stack):
 
-1. `shadibrain_list`: Returns the command directory for all 17 boosters.
+1. `shadibrain_list`: Returns the command directory for all 25 boosters.
 2. `shadibrain_run`: Executes `{ cmd, args, cwd }` locally at 0 cloud tokens, capping stdout at `6,000` chars so no tool response can ever poison the context window.
 
-The `cmd` schema advertises the 15 agent-facing engines (including `evict`, `bandit`, and `brief`). `hook-bridge` and `hooks` are lifecycle commands for agent hosts, so the schema leaves them out. Every booster child process starts with stdin set to an empty stream (`DEVNULL`), so a booster that reads stdin can never block on, or read from, the server's JSON-RPC stream.
+The `cmd` schema advertises all 25 booster commands. Every booster child process starts with stdin set to an empty stream (`DEVNULL`), so a booster that reads stdin can never block on, or read from, the server's JSON-RPC stream.
 
 ### Manual Claude Code MCP Registration
 
