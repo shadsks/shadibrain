@@ -333,6 +333,35 @@ class TestShadibrainBoosters(unittest.TestCase):
         self.assertEqual(tick["tickCount"], 1)
         self.assertGreaterEqual(tick["symbols"]["symbols"], 1)
 
+    def test_mcp_schema_footprint_under_350_tokens_for_all_25_boosters(self) -> None:
+        import math
+
+        import sb_boost
+
+        expected_25 = (
+            "index", "query", "blast", "pack", "contracts", "memory", "loop", "cache-audit", "skills",
+            "autofix", "codemod", "precommit", "sandbox", "evict", "hook-bridge", "hooks",
+            "bandit", "brief", "graph-daemon", "nervous",
+            "telemetry", "replay", "auto-refine", "inkling-jobs", "inkling-triage",
+        )
+        self.assertEqual(len(expected_25), 25)
+
+        tools_resp = sb_mcp_server.handle_request({"jsonrpc": "2.0", "id": 25, "method": "tools/list"})
+        tools = tools_resp["result"]["tools"]
+        self.assertEqual(len(tools), 2)
+
+        cmd_desc = tools[1]["inputSchema"]["properties"]["cmd"]["description"]
+        for cmd in expected_25:
+            self.assertIn(cmd, sb_boost.DISPATCH, f"{cmd} missing from sb_boost.DISPATCH")
+            self.assertIn(cmd, cmd_desc, f"{cmd} missing from MCP cmd schema description")
+
+        compact_chars = len(json.dumps(tools, separators=(",", ":")))
+        pretty_chars = len(json.dumps(tools))
+        compact_tokens = math.ceil(compact_chars / 4)
+        pretty_tokens = math.ceil(pretty_chars / 4)
+        self.assertLess(compact_tokens, 350, f"Compact MCP schema exceeded 350 tokens: {compact_tokens}")
+        self.assertLess(pretty_tokens, 350, f"Pretty MCP schema exceeded 350 tokens: {pretty_tokens}")
+
 
 if __name__ == "__main__":
     unittest.main()
