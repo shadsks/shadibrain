@@ -1,0 +1,66 @@
+# ShadiBrain AEP 2.9 default capability lattice.
+#
+# Defines the base action hierarchy and agent permissions for the Agent Execution
+# Policy (AEP) admission controller. `aep-build-policy.js` validates this lattice,
+# checks for cycles, merges `tools.txt`, and compiles fast runtime JSON (`policy.json`)
+# alongside `lattice.yaml` and `caw-claude-code.gap`.
+aep_version: "2.9.0"
+dynaep_version: "1.0.0"
+lattice_revision: 1
+actions:
+  root:ping:
+    label: ping
+    category: system_event
+    wrap: kernel
+    parents: []
+    children:
+      - action:read
+      - action:write
+      - action:exec
+    constraints: []
+    agent_permission:
+      - data-dock
+      - caw-kernel-dock
+      - claude-code
+  action:read:
+    label: read
+    category: agent_action
+    wrap: kernel
+    parents:
+      - root:ping
+    children: []
+    constraints: []
+    agent_permission:
+      - data-dock
+      - claude-code
+  action:write:
+    label: write
+    category: agent_action
+    wrap: kernel
+    parents:
+      - root:ping
+    children: []
+    constraints: []
+    agent_permission:
+      - data-dock
+      - claude-code
+  action:exec:
+    label: exec
+    category: agent_action
+    wrap: kernel
+    parents:
+      - root:ping
+    children: []
+    constraints: []
+    agent_permission:
+      - data-dock
+      - claude-code
+  ucm:receipt:
+    label: UCM receipt record
+    category: system_event
+    wrap: kernel
+    parents: []
+    children: []
+    constraints: []
+    agent_permission:
+      - aep-ucm

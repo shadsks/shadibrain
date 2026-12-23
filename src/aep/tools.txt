@@ -1,0 +1,59 @@
+# ShadiBrain AEP tool allowlist for Claude Code and compatible agents.
+# One tool name per line, exactly as the host reports it in `tool_name`.
+# Lines starting with `#` are comments.
+# Any tool absent from this file is denied in `enforce` mode (fail-closed).
+
+# Built-in read and search tools
+Read
+Grep
+Glob
+ListMcpResourcesTool
+ReadMcpResourceTool
+ReadMcpResourceDirTool
+
+# Built-in edit tools
+Edit
+Write
+MultiEdit
+NotebookEdit
+
+# Built-in shell execution tools
+Bash
+PowerShell
+
+# Built-in agent, planning, and web tools
+Agent
+Task
+Skill
+ToolSearch
+WebFetch
+WebSearch
+TaskStop
+TaskOutput
+TaskCreate
+TaskGet
+TaskList
+TaskUpdate
+TodoWrite
+SendMessage
+AskUserQuestion
+EnterPlanMode
+ExitPlanMode
+EnterWorktree
+ExitWorktree
+Monitor
+ScheduleWakeup
+CronCreate
+CronList
+CronDelete
+Workflow
+SendUserFile
+Artifact
+ListAgents
+ReportFindings
+SubagentHandback
+SuggestSkills
+
+# ShadiBrain zero-token MCP tools
+mcp__shadibrain-boosters__shadibrain_list
+mcp__shadibrain-boosters__shadibrain_run
