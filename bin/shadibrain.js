@@ -66,6 +66,7 @@ function helpText() {
 		"  mcp             Launch the zero-token JSON-RPC 2.0 stdio MCP server",
 		"  route <class>   Resolve model tier & fallback chain (plan|audit|build|tests|search|small-edit)",
 		"  check-bash <c>  Test a shell command against the Bash/PowerShell Firewall [--powershell]",
+		"  aep <cmd>       Agent Execution Policy lattice firewall (build|admit|allow|switch|probe|tail)",
 		"  ledger <cmd>    Manage per-project task ledger (list|set|inject)",
 		"  --version, -v   Print version",
 		"  --help, -h      Show this help",
@@ -472,6 +473,32 @@ async function main() {
 	if (cmd === "ledger") {
 		const ledgerScript = path.join(REPO_ROOT, "src", "memory", "ledger.js");
 		const r = spawnSync(process.execPath, [ledgerScript, ...rest], {
+			stdio: "inherit",
+		});
+		process.exitCode = r.status ?? 0;
+		return;
+	}
+
+	if (cmd === "aep") {
+		const aepMap = {
+			build: "aep-build-policy.js",
+			admit: "aep-admit.js",
+			allow: "aep-allow.js",
+			switch: "aep-switch.js",
+			probe: "aep-probe.js",
+			tail: "aep-journal-tail.js",
+		};
+		const sub = rest[0];
+		const target = aepMap[sub];
+		if (!target) {
+			console.error(
+				"Usage: shadibrain aep <build|admit|allow|switch|probe|tail> [args...]",
+			);
+			process.exitCode = 2;
+			return;
+		}
+		const aepScript = path.join(REPO_ROOT, "src", "aep", target);
+		const r = spawnSync(process.execPath, [aepScript, ...rest.slice(1)], {
 			stdio: "inherit",
 		});
 		process.exitCode = r.status ?? 0;

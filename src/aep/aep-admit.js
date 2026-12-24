@@ -75,11 +75,25 @@ function resolveAepDir(customDir) {
 	return path.join(sbHome, "aep");
 }
 
-function resolveMode(explicitMode) {
-	const raw = String(explicitMode || process.env.SHADIBRAIN_AEP_MODE || "enforce")
-		.trim()
-		.toLowerCase();
-	return VALID_MODES.has(raw) ? raw : "enforce";
+function resolveMode(explicitMode, aepDir) {
+	if (explicitMode) {
+		const raw = String(explicitMode).trim().toLowerCase();
+		return VALID_MODES.has(raw) ? raw : "enforce";
+	}
+	const envRaw = String(process.env.SHADIBRAIN_AEP_MODE || "").trim().toLowerCase();
+	if (VALID_MODES.has(envRaw)) return envRaw;
+
+	const modeFile = path.join(resolveAepDir(aepDir), "mode.json");
+	if (fs.existsSync(modeFile)) {
+		try {
+			const data = JSON.parse(fs.readFileSync(modeFile, "utf8"));
+			const fileMode = String(data?.mode || "").trim().toLowerCase();
+			if (VALID_MODES.has(fileMode)) return fileMode;
+		} catch {
+			// Fall back to fail-closed enforce on corrupt mode.json
+		}
+	}
+	return "enforce";
 }
 
 function loadDefaultPolicy() {
@@ -156,7 +170,7 @@ function appendJournal(journalPath, record) {
 }
 
 function evaluateCall(input, opts = {}) {
-	const mode = resolveMode(opts.mode);
+	const mode = resolveMode(opts.mode, opts.aepDir);
 	if (mode === "off") {
 		return {
 			mode,
