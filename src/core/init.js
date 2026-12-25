@@ -52,6 +52,7 @@ function buildHooksForProfile(cfg, installRoot = REPO_ROOT) {
 	const guardsDir = path.join(installRoot, "src", "guards");
 	const coreDir = path.join(installRoot, "src", "core");
 	const memDir = path.join(installRoot, "src", "memory");
+	const aepDir = path.join(installRoot, "src", "aep");
 
 	const hooks = {
 		SessionStart: [],
@@ -135,6 +136,18 @@ function buildHooksForProfile(cfg, installRoot = REPO_ROOT) {
 				{
 					type: "command",
 					command: `${nodeBin} ${quotePath(path.join(guardsDir, "lifecycle-guards.js"))} spawn-guard`,
+				},
+			],
+		});
+	}
+
+	if (cfg.guards.aepLattice) {
+		hooks.PreToolUse.push({
+			matcher: ".*",
+			hooks: [
+				{
+					type: "command",
+					command: `${nodeBin} ${quotePath(path.join(aepDir, "aep-admit.js"))}`,
 				},
 			],
 		});

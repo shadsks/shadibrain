@@ -13,6 +13,7 @@ const PROFILES = {
 			loopBreaker: false,
 			goGate: false,
 			verificationGate: true,
+			aepLattice: false,
 		},
 		budgets: {
 			alwaysLoadedWarnChars: 12000,
@@ -48,6 +49,7 @@ const PROFILES = {
 			loopBreaker: true,
 			goGate: false,
 			verificationGate: true,
+			aepLattice: false,
 		},
 		budgets: {
 			alwaysLoadedWarnChars: 12000,
@@ -83,6 +85,7 @@ const PROFILES = {
 			loopBreaker: true,
 			goGate: true,
 			verificationGate: true,
+			aepLattice: true,
 		},
 		budgets: {
 			alwaysLoadedWarnChars: 12000,

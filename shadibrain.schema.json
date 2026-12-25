@@ -46,6 +46,11 @@
 					"type": "boolean",
 					"default": true,
 					"description": "Flag subagent completion reports that omit deterministic Verified: output."
+				},
+				"aepLattice": {
+					"type": "boolean",
+					"default": false,
+					"description": "Enable optional AEP capability-lattice PreToolUse admission controller (enabled by default in full profile)."
 				}
 			},
 			"additionalProperties": false
