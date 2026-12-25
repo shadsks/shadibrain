@@ -35,6 +35,7 @@ const pmManual = require("../src/core/pm-manual");
 const suggest = require("../src/core/suggest");
 const { formatStatusline } = require("../src/core/statusline");
 const precommit = require("../src/precommit/install");
+const aepAdmit = require("../src/aep/aep-admit");
 const { gradeDir } = require("./grade");
 const { PRICES } = require("./cost-estimate");
 
@@ -1537,6 +1538,40 @@ function generateEconomicsSvg(results) {
 `;
 }
 
+function benchAepAdmission() {
+	const cases = [
+		{ tool_name: "Read", tool_input: { file_path: "README.md" }, expect: "allow" },
+		{ tool_name: "Bash", tool_input: { command: "rm -rf /" }, expect: "deny" },
+		{ tool_name: "Bash", tool_input: { command: "git reset --hard HEAD~1" }, expect: "ask" },
+		{ tool_name: "UnknownEvilTool", tool_input: {}, expect: "deny" },
+	];
+	// Warmup
+	for (const c of cases) aepAdmit.evaluateCall(c, { mode: "enforce" });
+
+	const times = [];
+	let exact = 0;
+	const passes = 50;
+	for (let p = 0; p < passes; p += 1) {
+		for (const c of cases) {
+			const t0 = performance.now();
+			const res = aepAdmit.evaluateCall(c, { mode: "enforce" });
+			times.push(performance.now() - t0);
+			if (p === 0 && res.decision === c.expect) exact += 1;
+		}
+	}
+	times.sort((a, b) => a - b);
+	return {
+		cases: cases.length,
+		exactMatches: exact,
+		samples: times.length,
+		latencyMs: {
+			p50: percentile(times, 50),
+			p95: percentile(times, 95),
+			p99: percentile(times, 99),
+		},
+	};
+}
+
 function runAll() {
 	const contextBudget = benchContextBudget();
 	const promptCache = benchPromptCache(contextBudget);
@@ -1559,6 +1594,7 @@ function runAll() {
 			behavioral: benchBehavioral(),
 			concurrency: benchConcurrency(),
 			coreModules: benchCoreModules(),
+			aepAdmission: benchAepAdmission(),
 		},
 	};
 }
@@ -1573,6 +1609,7 @@ function formatSummary(r) {
 	const bh = r.tracks.behavioral;
 	const cc = r.tracks.concurrency;
 	const cm = r.tracks.coreModules;
+	const aep = r.tracks.aepAdmission;
 	return [
 		"shadibrain reproducible 9-track offline benchmark suite",
 		`Env: ${r.meta.platform}/${r.meta.arch}, Node ${r.meta.node}, ${r.meta.cpus} CPUs`,
@@ -1587,6 +1624,7 @@ function formatSummary(r) {
 		`7. Fixture Self-Test    : ${bh.goodWins}/${bh.cases} pairs matched, ${bh.badWins} mismatches, ${bh.ties} ties (hand-written fixtures)`,
 		`8. Atomic Ledger Stress : ${cc.ops} locked writes in ${cc.elapsedMs}ms (${cc.opsPerSec} ops/s) | leaks=${cc.secretLeaks} | withinCap=${cc.withinCap}`,
 		`9. Core Harness Modules : graphify ${cm.graphify.nodes}n/${cm.graphify.edges}e (build ${cm.graphify.buildMs}ms, incr ${cm.graphify.incrementalUpdateMs}ms, BFS ${cm.graphify.shortestPathMs}ms) | refine ${cm.refine.cycleMs}ms | pm-manual ${cm.pmManual.perOpMs}ms/op`,
+		`10. AEP Admission Gate  : ${aep.exactMatches}/${aep.cases} exact | p50=${aep.latencyMs.p50}ms p95=${aep.latencyMs.p95}ms p99=${aep.latencyMs.p99}ms (${aep.samples} calls)`,
 		"==============================================================================",
 	].join("\n");
 }
