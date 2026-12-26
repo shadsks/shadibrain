@@ -1,0 +1,4 @@
+# ShadiBrain ast-grep structural smell configuration.
+# Used by `lint-gate.js` when `sg` / `ast-grep` is available on PATH or SHADIBRAIN_BIN_DIR.
+ruleDirs:
+  - .

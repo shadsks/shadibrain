@@ -1,0 +1,39 @@
+id: js-empty-catch
+language: JavaScript
+severity: warning
+message: "Empty catch block swallows errors silently; log or handle the error explicitly."
+rule:
+  kind: catch_clause
+  has:
+    kind: statement_block
+    regex: "^\\{\\s*\\}$"
+---
+id: js-no-eval
+language: JavaScript
+severity: error
+message: "Avoid eval(); dynamic code execution creates injection risks."
+rule:
+  pattern: eval($$$ARGS)
+---
+id: js-no-new-function
+language: JavaScript
+severity: error
+message: "Avoid new Function(); dynamic code compilation is equivalent to eval()."
+rule:
+  pattern: new Function($$$ARGS)
+---
+id: js-child-process-shell-true
+language: JavaScript
+severity: warning
+message: "Avoid shell: true in child_process calls; pass argument arrays instead to prevent command injection."
+rule:
+  pattern:
+    context: "({ shell: true })"
+    selector: pair
+---
+id: js-debugger-statement
+language: JavaScript
+severity: warning
+message: "Leftover debugger statement found."
+rule:
+  pattern: debugger
