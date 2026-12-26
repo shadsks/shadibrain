@@ -1,0 +1,70 @@
+# ShadiBrain Semgrep Security Ruleset (portable, zero external registry required).
+# Run standalone: semgrep --config rules/semgrep/shadibrain-security.yml <target>
+rules:
+  - id: shadibrain.js.eval-injection
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Dynamic code execution via eval() or new Function() is vulnerable to code injection."
+    metadata:
+      category: security
+      cwe: "CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code"
+    pattern-either:
+      - pattern: eval($X)
+      - pattern: new Function(...)
+
+  - id: shadibrain.js.child-process-exec-concat
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Shell command built with dynamic input in child_process.exec(); use execFile/spawn with an argument array."
+    metadata:
+      category: security
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+    pattern-either:
+      - pattern: exec($CMD + $ARG, ...)
+      - pattern: execSync($CMD + $ARG, ...)
+      - pattern: child_process.exec($CMD + $ARG, ...)
+      - pattern: child_process.execSync($CMD + $ARG, ...)
+
+  - id: shadibrain.js.reject-unauthorized-false
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "TLS certificate validation disabled (rejectUnauthorized: false)."
+    metadata:
+      category: security
+      cwe: "CWE-295: Improper Certificate Validation"
+    pattern: "{ ..., rejectUnauthorized: false, ... }"
+
+  - id: shadibrain.py.subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: "subprocess call with shell=True risks OS command injection; pass an argument list with shell=False."
+    metadata:
+      category: security
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+    pattern-either:
+      - pattern: subprocess.run(..., shell=True, ...)
+      - pattern: subprocess.Popen(..., shell=True, ...)
+      - pattern: subprocess.call(..., shell=True, ...)
+      - pattern: subprocess.check_output(..., shell=True, ...)
+
+  - id: shadibrain.py.pickle-loads
+    languages: [python]
+    severity: WARNING
+    message: "Deserializing untrusted data with pickle.loads() allows arbitrary code execution."
+    metadata:
+      category: security
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+
+  - id: shadibrain.py.sql-string-format
+    languages: [python]
+    severity: ERROR
+    message: "SQL query constructed via string formatting; use parameterized queries instead."
+    metadata:
+      category: security
+      cwe: "CWE-89: SQL Injection"
+    pattern-either:
+      - pattern: $CUR.execute($SQL % $ARGS)
+      - pattern: $CUR.execute($SQL.format(...))
