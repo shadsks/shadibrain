@@ -17,6 +17,26 @@ const TOOL_TIMEOUT_MS = 4000;
 const TOTAL_TIMEOUT_MS = 10000;
 const MAX_BYTES = 1024 * 1024;
 const MAX_LINES = 20;
+const REPO_ROOT = path.resolve(__dirname, "..", "..");
+const ASTGREP_DIR = path.join(REPO_ROOT, "rules", "astgrep");
+const ASTGREP_RULES = {
+	".js": path.join(ASTGREP_DIR, "javascript-smells.yml"),
+	".mjs": path.join(ASTGREP_DIR, "javascript-smells.yml"),
+	".cjs": path.join(ASTGREP_DIR, "javascript-smells.yml"),
+	".ts": path.join(ASTGREP_DIR, "typescript-smells.yml"),
+	".mts": path.join(ASTGREP_DIR, "typescript-smells.yml"),
+	".cts": path.join(ASTGREP_DIR, "typescript-smells.yml"),
+	".tsx": path.join(ASTGREP_DIR, "tsx-smells.yml"),
+	".jsx": path.join(ASTGREP_DIR, "tsx-smells.yml"),
+	".py": path.join(ASTGREP_DIR, "python-smells.yml"),
+};
+const SEMGREP_RULES = path.join(
+	REPO_ROOT,
+	"rules",
+	"semgrep",
+	"shadibrain-security.yml",
+);
+const SEMGREP_EXT = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".py"]);
 const SKIP_RE =
 	/(?:^|\/)(?:node_modules|\.git|dist|build|\.next|coverage)(?:\/|$)/i;
 const BIOME_EXT = new Set([".js", ".jsx", ".ts", ".tsx", ".json", ".css"]);
@@ -109,6 +129,54 @@ function shouldRunBiome(startDir) {
 	return !sawEslint;
 }
 
+function runAstGrep(filePath, deadline) {
+	const ext = path.extname(filePath).toLowerCase();
+	const ruleFile = ASTGREP_RULES[ext];
+	if (!ruleFile || !fs.existsSync(ruleFile)) return [];
+	const base = path.basename(filePath);
+	const args = ["scan", "--rule", ruleFile, "--json=compact", filePath];
+	const r = execTool("sg", args, deadline) || execTool("ast-grep", args, deadline);
+	if (!r || !r.stdout) return [];
+	let matches;
+	try {
+		matches = JSON.parse(r.stdout);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(matches)) return [];
+	return matches.map((m) => {
+		const ln = (m?.range?.start?.line ?? 0) + 1;
+		const id = m?.ruleId || "ast-grep";
+		const msg = String(m?.message || "structural smell").trim();
+		return `[ast-grep] ${base}:${ln}: [${id}] ${msg}`;
+	});
+}
+
+function runSemgrep(filePath, deadline) {
+	const ext = path.extname(filePath).toLowerCase();
+	if (!SEMGREP_EXT.has(ext) || !fs.existsSync(SEMGREP_RULES)) return [];
+	const base = path.basename(filePath);
+	const r = execTool(
+		"semgrep",
+		["scan", "--config", SEMGREP_RULES, "--json", "--quiet", "--metrics=off", filePath],
+		deadline,
+	);
+	if (!r || !r.stdout) return [];
+	let parsed;
+	try {
+		parsed = JSON.parse(r.stdout);
+	} catch {
+		return [];
+	}
+	const results = Array.isArray(parsed?.results) ? parsed.results : [];
+	return results.map((item) => {
+		const ln = item?.start?.line ?? 1;
+		const id = item?.check_id || "semgrep";
+		const msg = String(item?.extra?.message || "security finding").trim();
+		return `[semgrep] ${base}:${ln}: [${id}] ${msg}`;
+	});
+}
+
 function checkFile(filePath, cfg) {
 	const findings = [];
 	const deadline = Date.now() + TOTAL_TIMEOUT_MS;
@@ -178,6 +246,13 @@ function checkFile(filePath, cfg) {
 		});
 	}
 
+	if (process.env.SHADIBRAIN_ASTGREP === "1" || cfg?.guards?.astGrep) {
+		findings.push(...runAstGrep(filePath, deadline));
+	}
+	if (process.env.SHADIBRAIN_SEMGREP === "1" || cfg?.guards?.semgrep) {
+		findings.push(...runSemgrep(filePath, deadline));
+	}
+
 	return findings;
 }
 
@@ -221,7 +296,15 @@ async function main() {
 	}
 }
 
-module.exports = { checkFile, hasRuffConfig, shouldRunBiome };
+module.exports = {
+	checkFile,
+	hasRuffConfig,
+	shouldRunBiome,
+	runAstGrep,
+	runSemgrep,
+	ASTGREP_RULES,
+	SEMGREP_RULES,
+};
 
 if (require.main === module) {
 	main().catch(() => process.exit(0));
