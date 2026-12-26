@@ -23,7 +23,11 @@ language: Python
 severity: error
 message: "Avoid shell=True in subprocess calls; pass an explicit argument list instead."
 rule:
-  pattern: subprocess.$FN($$$BEFORE, shell=True, $$$AFTER)
+  pattern: subprocess.$FN($$$ARGS)
+  has:
+    stopBy: end
+    kind: keyword_argument
+    regex: "^shell\\s*=\\s*True$"
 ---
 id: py-no-eval
 language: Python
