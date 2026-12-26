@@ -1,0 +1,40 @@
+id: py-bare-except-pass
+language: Python
+severity: warning
+message: "Bare except with pass swallows errors silently; catch specific exceptions and handle them."
+rule:
+  kind: except_clause
+  regex: "^except\\s*:"
+  has:
+    kind: pass_statement
+---
+id: py-except-exception-pass
+language: Python
+severity: warning
+message: "Broad 'except Exception: pass' swallows errors silently."
+rule:
+  kind: except_clause
+  regex: "^except\\s+Exception\\s*:"
+  has:
+    kind: pass_statement
+---
+id: py-subprocess-shell-true
+language: Python
+severity: error
+message: "Avoid shell=True in subprocess calls; pass an explicit argument list instead."
+rule:
+  pattern: subprocess.$FN($$$BEFORE, shell=True, $$$AFTER)
+---
+id: py-no-eval
+language: Python
+severity: error
+message: "Avoid eval(); use ast.literal_eval() or explicit parsing."
+rule:
+  pattern: eval($$$ARGS)
+---
+id: py-yaml-unsafe-load
+language: Python
+severity: error
+message: "Use yaml.safe_load() instead of yaml.load() without SafeLoader."
+rule:
+  pattern: yaml.load($DATA)
