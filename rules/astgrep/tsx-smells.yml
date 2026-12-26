@@ -1,0 +1,30 @@
+id: tsx-dangerously-set-inner-html
+language: Tsx
+severity: error
+message: "Avoid dangerouslySetInnerHTML without verified sanitization; XSS risk."
+rule:
+  pattern:
+    context: "<div dangerouslySetInnerHTML={$VAL} />"
+    selector: jsx_attribute
+---
+id: tsx-target-blank-noopener
+language: Tsx
+severity: warning
+message: "External links with target=\"_blank\" should include rel=\"noopener noreferrer\"."
+rule:
+  kind: jsx_opening_element
+  has:
+    pattern:
+      context: '<a target="_blank" />'
+      selector: jsx_attribute
+  not:
+    has:
+      kind: jsx_attribute
+      regex: "^rel="
+---
+id: tsx-no-eval
+language: Tsx
+severity: error
+message: "Avoid eval() in TSX components."
+rule:
+  pattern: eval($$$ARGS)

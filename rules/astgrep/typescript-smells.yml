@@ -1,0 +1,30 @@
+id: ts-empty-catch
+language: TypeScript
+severity: warning
+message: "Empty catch block swallows errors silently; log or handle the error explicitly."
+rule:
+  kind: catch_clause
+  has:
+    kind: statement_block
+    regex: "^\\{\\s*\\}$"
+---
+id: ts-no-eval
+language: TypeScript
+severity: error
+message: "Avoid eval(); dynamic code execution creates injection risks."
+rule:
+  pattern: eval($$$ARGS)
+---
+id: ts-no-as-any
+language: TypeScript
+severity: warning
+message: "Avoid 'as any' type assertions; narrow with unknown or a type guard."
+rule:
+  pattern: $EXPR as any
+---
+id: ts-no-debugger
+language: TypeScript
+severity: warning
+message: "Leftover debugger statement found."
+rule:
+  pattern: debugger
