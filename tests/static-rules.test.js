@@ -15,16 +15,21 @@ const {
 const REPO_ROOT = path.resolve(__dirname, "..");
 const ASTGREP_DIR = path.join(REPO_ROOT, "rules", "astgrep");
 
-function hasBinary(name) {
+function hasBinary(name, versionPattern) {
 	const r = spawnSync(name, ["--version"], {
 		encoding: "utf8",
 		timeout: 4000,
 		windowsHide: true,
 	});
-	return !r.error && r.status === 0;
+	if (r.error || r.status !== 0) return false;
+	if (versionPattern) {
+		return versionPattern.test(`${r.stdout || ""}${r.stderr || ""}`);
+	}
+	return true;
 }
 
-const HAS_SG = hasBinary("sg") || hasBinary("ast-grep");
+const HAS_SG =
+	hasBinary("ast-grep", /ast-grep/i) || hasBinary("sg", /ast-grep/i);
 const HAS_SEMGREP = hasBinary("semgrep");
 
 describe("ast-grep and semgrep static security/smell rule packs", () => {

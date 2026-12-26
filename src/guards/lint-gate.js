@@ -129,13 +129,30 @@ function shouldRunBiome(startDir) {
 	return !sawEslint;
 }
 
+let cachedAstGrepBin = undefined;
+
+function resolveAstGrepBin(deadline) {
+	if (cachedAstGrepBin !== undefined) return cachedAstGrepBin;
+	for (const bin of ["ast-grep", "sg"]) {
+		const r = execTool(bin, ["--version"], deadline);
+		if (r && r.status === 0 && /ast-grep/i.test(`${r.stdout || ""}${r.stderr || ""}`)) {
+			cachedAstGrepBin = bin;
+			return bin;
+		}
+	}
+	cachedAstGrepBin = null;
+	return null;
+}
+
 function runAstGrep(filePath, deadline) {
 	const ext = path.extname(filePath).toLowerCase();
 	const ruleFile = ASTGREP_RULES[ext];
 	if (!ruleFile || !fs.existsSync(ruleFile)) return [];
+	const bin = resolveAstGrepBin(deadline);
+	if (!bin) return [];
 	const base = path.basename(filePath);
 	const args = ["scan", "--rule", ruleFile, "--json=compact", filePath];
-	const r = execTool("sg", args, deadline) || execTool("ast-grep", args, deadline);
+	const r = execTool(bin, args, deadline);
 	if (!r || !r.stdout) return [];
 	let matches;
 	try {
