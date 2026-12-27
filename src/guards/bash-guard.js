@@ -847,6 +847,33 @@ function check(command, opts = {}) {
 	return v && v.decision === "deny" ? v.reason : null;
 }
 
+function formatHookDecision(decision, reason, source = "bash-guard") {
+	const norm = String(decision || "allow").toLowerCase();
+	if (norm !== "deny" && norm !== "ask") {
+		return {
+			decision: "allow",
+			source,
+			reason: reason || "allowed",
+			hookSpecificOutput: null,
+		};
+	}
+	const tail =
+		norm === "deny"
+			? "Ask the user if this is intended."
+			: "Approve only if this is intended.";
+	const fullReason = `shadibrain ${source}: ${reason}. ${tail}`;
+	return {
+		decision: norm,
+		source,
+		reason,
+		hookSpecificOutput: {
+			hookEventName: "PreToolUse",
+			permissionDecision: norm,
+			permissionDecisionReason: fullReason,
+		},
+	};
+}
+
 function decide(data, opts) {
 	if (!data || typeof data !== "object" || Array.isArray(data))
 		throw new Error("hook input is not a JSON object");
@@ -859,16 +886,9 @@ function decide(data, opts) {
 		powershell: data.tool_name === "PowerShell",
 	});
 	if (!v) return null;
-	const tail =
-		v.decision === "deny"
-			? "Ask the user if this is intended."
-			: "Approve only if this is intended.";
 	return {
-		hookSpecificOutput: {
-			hookEventName: "PreToolUse",
-			permissionDecision: v.decision,
-			permissionDecisionReason: `shadibrain bash-guard: ${v.reason}. ${tail}`,
-		},
+		hookSpecificOutput: formatHookDecision(v.decision, v.reason, "bash-guard")
+			.hookSpecificOutput,
 	};
 }
 
@@ -909,6 +929,6 @@ function main() {
 	});
 }
 
-module.exports = { check, classify, decide, scan };
+module.exports = { check, classify, decide, formatHookDecision, scan };
 
 if (require.main === module) main();

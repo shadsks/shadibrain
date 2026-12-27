@@ -18,7 +18,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const { classify: classifyBash } = require("../guards/bash-guard");
+const { classify: classifyBash, formatHookDecision } = require("../guards/bash-guard");
 const { detectSecrets, redact } = require("../core/lib");
 const { compilePolicy, TOOL_RE } = require("./aep-build-policy");
 
@@ -370,6 +370,49 @@ async function runHook() {
 	process.exit(0);
 }
 
+function toHookDecision(verdict) {
+	const decision = verdict?.enforcedDecision || verdict?.decision || "allow";
+	return formatHookDecision(decision, verdict?.reason || "admitted", "aep-admit");
+}
+
+/**
+ * Resolve cross-gate precedence:
+ *   hard-deny (bash-guard deny) > AEP deny > ask (bash-guard or AEP) > allow.
+ */
+function resolveGatePrecedence(bashVerdict, aepVerdict) {
+	const bDec = bashVerdict?.decision || "allow";
+	const aDec = aepVerdict?.enforcedDecision || aepVerdict?.decision || "allow";
+
+	if (bDec === "deny") {
+		return {
+			winner: "bash-guard",
+			...formatHookDecision("deny", bashVerdict.reason || "hard deny", "bash-guard"),
+		};
+	}
+	if (aDec === "deny") {
+		return {
+			winner: "aep-admit",
+			...formatHookDecision("deny", aepVerdict.reason || "AEP denied", "aep-admit"),
+		};
+	}
+	if (bDec === "ask") {
+		return {
+			winner: "bash-guard",
+			...formatHookDecision("ask", bashVerdict.reason || "confirmation required", "bash-guard"),
+		};
+	}
+	if (aDec === "ask") {
+		return {
+			winner: "aep-admit",
+			...formatHookDecision("ask", aepVerdict.reason || "confirmation required", "aep-admit"),
+		};
+	}
+	return {
+		winner: "allow",
+		...formatHookDecision("allow", "admitted by all gates", "aep-admit"),
+	};
+}
+
 module.exports = {
 	AGENT_ID,
 	DEFAULT_VERBATIM,
@@ -385,6 +428,8 @@ module.exports = {
 	appendJournal,
 	evaluateCall,
 	admit,
+	toHookDecision,
+	resolveGatePrecedence,
 };
 
 if (require.main === module) {
