@@ -49,3 +49,6 @@ jobs:
 
       - name: Smoke-test precommit install, check, and uninstall on isolated repo
         run: node scripts/ci-precommit-smoke.js
+
+      - name: Self-check shadibrain static security scan (DLP + taint + SARIF)
+        run: node bin/shadibrain.js scan src --no-astgrep --format sarif --out shadibrain-self-check.sarif
