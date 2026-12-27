@@ -66,6 +66,7 @@ function helpText() {
 		"  mcp             Launch the zero-token JSON-RPC 2.0 stdio MCP server",
 		"  route <class>   Resolve model tier & fallback chain (plan|audit|build|tests|search|small-edit)",
 		"  check-bash <c>  Test a shell command against the Bash/PowerShell Firewall [--powershell]",
+		"  scan [target]   Static security scan (DLP + taint + ast-grep + semgrep) [--format text|json|sarif] [--out FILE]",
 		"  aep <cmd>       Agent Execution Policy lattice firewall (build|admit|allow|switch|probe|tail)",
 		"  ledger <cmd>    Manage per-project task ledger (list|set|inject)",
 		"  --version, -v   Print version",
@@ -473,6 +474,15 @@ async function main() {
 	if (cmd === "ledger") {
 		const ledgerScript = path.join(REPO_ROOT, "src", "memory", "ledger.js");
 		const r = spawnSync(process.execPath, [ledgerScript, ...rest], {
+			stdio: "inherit",
+		});
+		process.exitCode = r.status ?? 0;
+		return;
+	}
+
+	if (cmd === "scan") {
+		const scanScript = path.join(REPO_ROOT, "src", "guards", "scan.js");
+		const r = spawnSync(process.execPath, [scanScript, ...rest], {
 			stdio: "inherit",
 		});
 		process.exitCode = r.status ?? 0;
