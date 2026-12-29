@@ -36,9 +36,10 @@ npx shadibrain init
 
 # 2. Verify hooks, prompt-cache determinism, and token budget
 npx shadibrain doctor
+npx shadibrain doctor --install   # optional: auto-provision rtk, ast-grep, semgrep, blood-browser
 npx shadibrain budget
 
-# 3. Optional: build and test the native Rust + Blood engine (21 tests in 0.06s)
+# 3. Optional: build and test the native Rust + Blood engine (26 tests in 0.04s)
 cd engine && cargo test && cargo build --release
 ```
 
