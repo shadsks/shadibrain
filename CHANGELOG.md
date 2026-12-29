@@ -2,6 +2,27 @@
 
 All notable changes to shadibrain are documented in this file.
 
+## [1.3.0] - 2026-12-29
+
+### Added
+- **Agent Execution Policy (AEP) Capability Lattice (`src/aep/`)**:
+  - Base capability lattice (`src/aep/lattice.base.yaml`) and default tool allowlist (`src/aep/tools.txt`).
+  - Zero-dep lattice compiler (`src/aep/aep-build-policy.js`) with schema validation, 3-color DFS cycle detection, and fast runtime `policy.json` + `lattice.yaml` + `caw-claude-code.gap` emission.
+  - Fail-closed `PreToolUse` admission controller (`src/aep/aep-admit.js`) supporting `enforce`, `audit`, and `off` modes, finite-TTL grants (`grants.json`), `100 KB` verbatim byte cap, Bash/PowerShell + 15-pattern DLP walls, and secret-redacted `aep-journal.jsonl` logging.
+  - Operator CLI toolkit (`aep-allow.js`, `aep-switch.js`, `aep-probe.js`, `aep-journal-tail.js`, `aep-apply-policy.sh`, `aep-apply-policy.ps1`, `aep.env.example`) exposed via `shadibrain aep <build|admit|allow|switch|probe|tail>`.
+  - Optional AEP lattice wiring in `shadibrain init --profile full` (`guards.aepLattice: true`) and `shadibrain.schema.json`, plus Track 10 AEP admission latency benchmarking (`0.058 ms` p95).
+- **Static Security Rule Packs, SARIF 2.1.0 Reporter & `shadibrain scan` (`rules/`, `src/guards/scan.js`, `src/guards/sarif-reporter.js`)**:
+  - Portable `ast-grep` structural smell packs (`rules/astgrep/{sgconfig,javascript-smells,typescript-smells,tsx-smells,python-smells}.yml`) and CWE-mapped Semgrep security ruleset (`rules/semgrep/shadibrain-security.yml`).
+  - Optional `ast-grep` and `semgrep` scan stage in `src/guards/lint-gate.js` with version-banner verification (preventing Linux `/usr/bin/sg` misidentification).
+  - `shadibrain scan` CLI combining line-by-line DLP secret scanning, source-to-sink taint heuristics, optional `ast-grep`/`semgrep`, and SARIF 2.1.0 export for GitHub Code Scanning, wired into CI self-checks.
+- **Unified Gate Schema & Cross-Gate Precedence**: Shared `formatHookDecision()` and `resolveGatePrecedence()` enforcing `hard-deny > AEP deny > ask > allow` across `bash-guard.js` and `aep-admit.js`.
+- **Guides**: Added `docs/guides/AEP_POLICY.md` and `docs/guides/STATIC_SECURITY.md`, and updated `SECURITY.md`.
+
+### Fixed
+- **Windows Path & Symlink Hardening (`src/aep/aep-admit.js`)**: Added `normalizeAndResolvePath()` blocking NUL bytes, Windows device prefixes (`\\?\`, `\\.\`), and workspace-root traversal/symlink escapes.
+- **PowerShell Encoded-Command & Subexpression Evasion (`src/guards/bash-guard.js`)**: Decodes `-EncodedCommand`/`-ec`/`-enc`/`-e` base64 UTF-16LE payloads, inspects `iex`/`Invoke-Expression`, and recursively scans PowerShell `$(...)` subexpressions, verified by 20 new adversarial test vectors.
+- **Cross-OS CI Matrix (`.github/workflows/ci.yml`)**: Switched macOS runner to `macos-15-intel` with `concurrency` and `timeout-minutes: 20` to eliminate `macOS arm64` runner-pool exhaustion cancellations.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added
