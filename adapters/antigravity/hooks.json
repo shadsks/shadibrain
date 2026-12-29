@@ -1,0 +1,15 @@
+{
+  "SessionStart": [
+    { "command": "node ./hooks/session_start.mjs" },
+    { "command": "node ./hooks/shadibrain_inject.mjs" }
+  ],
+  "PreToolUse": [
+    { "command": "node ./hooks/shadibrain_pretool.mjs" }
+  ],
+  "PostToolUse": [
+    { "command": "node ./hooks/shadibrain_posttool.mjs" }
+  ],
+  "Stop": [
+    { "command": "node ./hooks/shadibrain_stop.mjs" }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "shadibrain-boosters": {
+      "command": "python",
+      "args": ["${SHADIBRAIN_ROOT}/boosters/sb_mcp_server.py"]
+    }
+  }
+}

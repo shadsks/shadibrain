@@ -1,0 +1,8 @@
+{
+  "name": "shadibrain-antigravity",
+  "version": "1.4.0",
+  "description": "ShadiBrain deterministic safety hooks, AEP lattice, and 25 zero-token boosters for Google Antigravity.",
+  "hooks": "./hooks.json",
+  "rules": ["./rules/AGENTS.md"],
+  "mcpTemplate": "./mcp_config.template.json"
+}
