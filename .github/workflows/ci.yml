@@ -52,3 +52,7 @@ jobs:
 
       - name: Self-check shadibrain static security scan (DLP + taint + SARIF)
         run: node bin/shadibrain.js scan src --no-astgrep --format sarif --out shadibrain-self-check.sarif
+
+      - name: Run Rust + Blood native engine test suite
+        working-directory: engine
+        run: cargo test

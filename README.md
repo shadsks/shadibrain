@@ -12,6 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1A1716?style=flat-square" alt="MIT License"></a>
   <a href="https://github.com/shadsks/shadibrain/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/shadsks/shadibrain/ci.yml?style=flat-square&color=495D3E&label=CI" alt="Cross-OS CI"></a>
   <a href="https://www.npmjs.com/package/shadibrain"><img src="https://img.shields.io/npm/v/shadibrain?style=flat-square&color=9E4F46&label=npm" alt="npm version"></a>
+  <img src="https://img.shields.io/badge/rust%20engine-shadibrain--engine%202.0-1A1716?style=flat-square" alt="Rust + Blood Engine">
   <img src="https://img.shields.io/badge/runtime%20deps-0%20npm%20%7C%200%20pip-1A1716?style=flat-square" alt="Zero Dependencies">
   <a href="https://shadsks.github.io/shadibrain/"><img src="https://img.shields.io/badge/site-shadsks.github.io%2Fshadibrain-1A1716?style=flat-square" alt="GitHub Pages"></a>
 </p>
@@ -20,9 +21,23 @@
   <img src="docs/assets/telemetry-strip.svg" alt="shadibrain live benchmark telemetry" width="100%">
 </p>
 
-**shadibrain** blocks hardcoded secrets and destructive shell commands before an AI coding agent runs them.
-It runs locally in Node.js and Python standard library code with zero runtime dependencies and zero cloud tokens.
-Supporting features audit session context size, check prompt-cache stability, stop retry loops, and provide 25 local code-analysis tools over a 2-tool MCP server (Claude Code first, compatible with Antigravity, Cursor, Codex, and Windsurf).
+**shadibrain v2.0** is a deterministic safety firewall, Rust + Blood native execution engine, AEP capability lattice, and 25-tool zero-token booster stack for AI coding agents.
+It blocks hardcoded secrets and destructive shell commands before they run, compresses noisy CLI output, and cuts token burn across 7 coding agent hosts (Claude Code, Antigravity, Cursor, OpenCode, Hermes, Qoder, and generic `AGENTS.md`).
+
+---
+
+## Rust + Blood Native Engine (`engine/`)
+
+For sub-millisecond native execution without interpreter startup overhead, `shadibrain v2.0` ships **`shadibrain-engine`** (`engine/`, Rust 2021) fused with the **Blood** zero-token local toolchain (`blood-browser` + `bloodbag`):
+
+- **Single LTO-stripped binary (`cargo build --release`)**: Fuses `guards.rs` (DLP + Bash firewall), `policy.rs` (AEP capability lattice), `db.rs` (bundled SQLite WAL), `loop_breaker.rs`, `bandit.rs` (UCB1/Thompson model router), `router.rs` (health-aware failover), `ledger.rs`, `lifecycle.rs`, `statusline.rs`, `telemetry.rs`, and `mcp.rs` (native stdio JSON-RPC 2.0 MCP server).
+- **21 native Rust unit tests** passing in `0.06s` (`cd engine && cargo test`), running alongside the zero-dependency Node.js (`312` tests) and Python 3.11+ (`162` tests) runtimes.
+- **Blood Toolchain Ready**: Integrates natively with `blood-browser` (sole browser automation engine) and `bloodbag` (`bgrep`, `bfd`, `bjq`, `bawk`, `bcsv`, `btoml`, `bdiff`, `markitdown`, `bloodwall`) via the modular Skill Packs (`skills/registry.json`) and MCP One-Owner Router (`src/mcp/mcp-router.js`).
+
+```bash
+# Build and test the native Rust + Blood engine locally
+cd engine && cargo test && cargo build --release
+```
 
 ---
 
@@ -226,6 +241,10 @@ shadibrain ledger <list|set|inject>                # Manage per-project DLP-reda
 - [Agent Execution Policy (AEP) Lattice Firewall Guide](docs/guides/AEP_POLICY.md)
 - [Static Security & AST Rules (`shadibrain scan` + SARIF)](docs/guides/STATIC_SECURITY.md)
 - [Zero-Token Boosters, Local AST Graph & MCP Server Reference](docs/guides/BOOSTERS.md)
+- [Token-Saver Compression Engine & MCP One-Owner Router](docs/guides/TOKEN_SAVER.md)
+- [Modular Skill Packs & Blood Toolchain (`blood-browser` + `bloodbag`)](docs/guides/SKILL_PACKS.md)
+- [Antigravity Adapter Guide](docs/guides/ADAPTER_ANTIGRAVITY.md)
+- [Coordinator Mode & Worker Handoff Protocol](docs/guides/COORDINATOR_MODE.md)
 - [Optional Inkling Local Job Queue & Triage Guide](docs/guides/INKLING.md)
 - [Opt-In Presets Guide](docs/guides/PRESETS.md)
 - [Full 10-Track Benchmarks & Statistical Methodology](docs/guides/BENCHMARKS.md)
