@@ -18,6 +18,7 @@ const pkg = require("../package.json");
 const { loadConfig } = require("../src/core/config");
 const { measure, formatReport } = require("../src/core/budget");
 const { runDoctor, formatDoctor } = require("../src/core/doctor");
+const { installCompanions, formatBootstrap } = require("../src/core/bootstrap");
 const { runWizard } = require("../src/core/init");
 const { classify } = require("../src/guards/bash-guard");
 const { pickRoute } = require("../src/router/router");
@@ -51,7 +52,7 @@ function helpText() {
 		"                    --link            Point hooks at current repo instead of copying to ~/.claude/shadibrain/app",
 		"                    --yes             Non-interactive install with defaults/flags",
 		"                    --uninstall       Cleanly remove shadibrain hooks & MCP (with backup)",
-		"  doctor          Run health, hook, cache-stability, and budget diagnostics [--json]",
+		"  doctor          Run health, hook, cache-stability, and budget diagnostics [--install] [--dry-run] [--only LIST] [--json]",
 		"  budget          Audit unconditional session-start character & token injection [--json]",
 		"  statusline      Render live terminal statusline (git, budget, telemetry) [--compact] [--width N] [--json]",
 		"  suggest         Rank contextual next actions from repo state and action logs [--cwd DIR] [--mine] [--write] [--limit N] [--json]",
@@ -78,6 +79,7 @@ function helpText() {
 
 const BOOL_FLAGS = new Set([
 	"json",
+	"install",
 	"dry-run",
 	"link",
 	"yes",
@@ -177,6 +179,17 @@ async function main() {
 	}
 
 	if (cmd === "doctor") {
+		if (flags.install) {
+			const rep = installCompanions({
+				dryRun: Boolean(flags["dry-run"]),
+				only: typeof flags.only === "string" ? flags.only : undefined,
+			});
+			console.log(
+				flags.json ? JSON.stringify(rep, null, 2) : formatBootstrap(rep),
+			);
+			process.exitCode = rep.ok ? 0 : 1;
+			return;
+		}
 		const rep = runDoctor({
 			claudeDir:
 				typeof flags["claude-dir"] === "string"
