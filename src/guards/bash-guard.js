@@ -769,14 +769,55 @@ function checkAsk(name, args, lit) {
 	return ASK[key](p, args, sf, name, lit) || null;
 }
 
+function decodePsEncodedCommand(raw) {
+	const cleaned = String(raw || "").replace(/\s+/g, "");
+	if (!cleaned || !/^[A-Za-z0-9+/=]+$/.test(cleaned)) return null;
+	try {
+		const decoded = Buffer.from(cleaned, "base64").toString("utf16le");
+		return decoded.replace(/\0/g, "").trim() || null;
+	} catch {
+		return null;
+	}
+}
+
+function extractPsSubexpressions(script) {
+	const out = [];
+	const s = String(script || "");
+	for (let i = 0; i < s.length - 1; i += 1) {
+		if (s[i] === "$" && s[i + 1] === "(") {
+			let depth = 1;
+			let j = i + 2;
+			while (j < s.length && depth > 0) {
+				if (s[j] === "(") depth += 1;
+				else if (s[j] === ")") depth -= 1;
+				j += 1;
+			}
+			if (depth === 0) {
+				const inner = s.slice(i + 2, j - 1).trim();
+				if (inner) out.push(inner);
+				i = j - 1;
+			}
+		}
+	}
+	return out;
+}
+
 function inlineScript(name, args) {
 	let at = -1;
 	if (SHELLS.has(name)) {
 		at = args.findIndex((a) => /^-[a-z]*c[a-z]*$/.test(a));
 		if (at >= 0 && args[at + 1] === "--") at++;
-	} else if (PS_SHELLS.has(name))
+	} else if (PS_SHELLS.has(name)) {
+		const encAt = args.findIndex((a) =>
+			/^-(?:e|ec|enc|encoded|encodedcommand)$/i.test(a),
+		);
+		if (encAt >= 0 && encAt + 1 < args.length) {
+			return decodePsEncodedCommand(args[encAt + 1]);
+		}
 		at = args.findIndex((a) => /^-c(?:ommand)?$/i.test(a));
-	else if (name === "cmd") at = args.findIndex((a) => /^\/[ck]$/i.test(a));
+	} else if (name === "iex" || name === "invoke-expression") {
+		return args.join(" ") || null;
+	} else if (name === "cmd") at = args.findIndex((a) => /^\/[ck]$/i.test(a));
 	else if (name === "eval") return args.join(" ");
 	else if (SU_SHELLS.has(name)) return suScript(args);
 	return at < 0 || at + 1 >= args.length ? null : args.slice(at + 1).join(" ");
@@ -819,6 +860,14 @@ function analyze(words, depth, ctx) {
 }
 
 function inspect(command, depth, ctx) {
+	if (depth > MAX_DEPTH)
+		throw new TooDeep("command nesting is too deep to inspect");
+	if (ctx.lit) {
+		for (const sub of extractPsSubexpressions(command)) {
+			const subReason = inspect(sub, depth + 1, ctx);
+			if (subReason) return subReason;
+		}
+	}
 	for (const words of scan(command, 0, depth, false, ctx.lit).cmds) {
 		const reason = analyze(words, depth, ctx);
 		if (reason) return reason;
