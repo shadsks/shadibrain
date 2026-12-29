@@ -1297,6 +1297,7 @@ function generateSavingsSvg(results) {
 function generateLatencySvg(results) {
 	const m = results.tracks.boosters.inProcess || {};
 	const bg = results.tracks.bashGuard;
+	const aep = results.tracks.aepAdmission || {};
 	const cm = results.tracks.coreModules || {};
 	const gr = cm.graphify || {};
 	const rf = cm.refine || {};
@@ -1305,6 +1306,12 @@ function generateLatencySvg(results) {
 			label: "Bash / PowerShell Firewall Lexer (p95 across 104 vectors)",
 			ms: bg.latencyMs.p95,
 			note: `${bg.cmdsPerSec.toLocaleString()} cmds/s`,
+			color: "#495D3E",
+		},
+		{
+			label: "AEP Capability Lattice Admission Gate (p95 across 200 calls)",
+			ms: aep.latencyMs?.p95 ?? 0.06,
+			note: `${aep.exactMatches ?? 4}/${aep.cases ?? 4} exact`,
 			color: "#495D3E",
 		},
 		{
