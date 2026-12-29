@@ -61,11 +61,12 @@ Preview without touching any files (`--dry-run`) or remove every hook cleanly an
 
 ## Rust + Blood Native Engine (`engine/`)
 
-For sub-millisecond native execution with zero interpreter startup overhead, `shadibrain v2.0` ships **`shadibrain-engine`** (`engine/`, Rust 2021) fused with the **Blood** zero-token local toolchain:
+For sub-millisecond native execution with zero interpreter startup overhead, `shadibrain v2.0` ships **`shadibrain-engine`** (`engine/`, Rust 2021) fused with **11 Blood policy modules** (`engine/policies/*.bl`) and the **Blood** zero-token local toolchain:
 
-- **13 Native Rust Modules in One LTO-Stripped Binary**: `guards.rs` (DLP + Bash firewall), `policy.rs` (AEP capability lattice), `db.rs` (bundled SQLite WAL), `loop_breaker.rs`, `bandit.rs` (UCB1/Thompson model router), `router.rs` (health-aware failover), `ledger.rs`, `lifecycle.rs`, `intel.rs`, `statusline.rs`, `telemetry.rs`, `mcp.rs` (native stdio JSON-RPC 2.0 MCP server), and `main.rs`.
-- **21 Native Rust Unit Tests** passing in `0.06s` on Linux, macOS, and Windows (`cd engine && cargo test`), verified alongside `312` Node.js tests and `162` Python tests on every commit.
-- **Blood Toolchain Integration**: Built to pair natively with **`blood-browser`** (sole browser automation engine) and **`bloodbag`** (`bgrep`, `bfd`, `bjq`, `bawk`, `bcsv`, `btoml`, `bdiff`, `markitdown`, `bloodwall`) via the modular Skill Packs (`skills/registry.json`) and One-Owner MCP Router (`src/mcp/mcp-router.js`).
+- **19 Native Rust Modules in One LTO-Stripped Binary**: `aep.rs` (fail-closed AEP capability-lattice firewall), `bash_firewall.rs` (hard-deny + PowerShell EncodedCommand firewall), `sarif_scan.rs` (DLP secret scanner + SARIF 2.1.0 builder), `v11_hotpath.rs` + `catalog.rs` (760-engine hotpath & Blood `bgrep` bridge), `guards.rs`, `policy.rs`, `db.rs` (bundled SQLite WAL), `loop_breaker.rs`, `bandit.rs` (UCB1/Thompson model router), `router.rs` (health-aware failover), `ledger.rs`, `lifecycle.rs`, `intel.rs`, `statusline.rs`, `telemetry.rs`, `mcp.rs` + `mcp_proxy.rs` (native stdio JSON-RPC 2.0 MCP server & proxy), and `main.rs`.
+- **11 Blood Policy Modules (`engine/policies/*.bl`)**: Pure, effect-sandboxed Blood policies (`approval_gate.bl`, `bash_safety.bl`, `budget_governor.bl`, `design_unslop.bl`, `loop_breaker.bl`, `post_tool_audit.bl`, `prompt_hygiene.bl`, `quota_shield.bl`, `session_boot.bl`, `shadow_sandbox.bl`, `statusline.bl`) with automatic deterministic Rust fallback.
+- **26 Native Rust Unit Tests** passing in `0.03s` on Linux, macOS, and Windows (`cd engine && cargo test`), bridged to the CLI via [`src/core/engine-bridge.js`](src/core/engine-bridge.js).
+- **Blood Toolchain Integration**: Pairs natively with **`blood-browser`** (sole browser automation engine) and **`bloodbag`** (`bgrep`, `bfd`, `bjq`, `bawk`, `bcsv`, `btoml`, `bdiff`, `markitdown`, `bloodwall`) via the modular Skill Packs (`skills/registry.json`) and One-Owner MCP Router (`src/mcp/mcp-router.js`).
 
 ---
 
@@ -117,14 +118,14 @@ All 10 tracks run offline on your machine in seconds via `npx shadibrain bench -
 | :--- | :--- | :--- | :--- |
 | **1** | **Context Injection Budget** | Example `8,347`-tok fixture vs shadibrain **`652` tok** std / **`432` tok** min | Enforces `<700` tok standard ceiling; `shadibrain budget` audits your `CLAUDE.md` |
 | **2** | **Prompt-Cache Economics** | Byte-stable `true` \| `$6.25` -> `$0.31` (**-95.0%**) | Detects volatile SessionStart hooks that bust prompt caching (25k prefix, 100 turns) |
-| **3** | **Bash/PS Firewall (104 Vectors)** | **104/104 exact (100%)**, `0` FP, **`0.014 ms` p95** | Sustained **425,132 cmds/sec** across 7 threat & evasion classes |
-| **4** | **DLP Secret Scanner + 1 MB Scan** | **13/13 caught (100%)**, `0` FP, **`6.45 ms` / 1 MB** | **155.1 MB/s** linear-time scan (`Write`/`Edit`/`MultiEdit` + `precommit` + `scan`) |
-| **5** | **25 Zero-Token Boosters** | **`0.276 ms`** 1k-sym query \| **100% Recall@3** (`0.50 ms`) | **99.9% offload**, `0.214 ms` hook-bridge DLP, `0.131 ms` evictor (-91.4%), `0.358 ms` bandit, `0.022 ms` triage |
-| **6** | **Live MCP Protocol Footprint** | **2 tools = 245 tokens** schema overhead | Multiplexes all 25 engines (`<350` ceiling); `129.9 ms` live 3-call stdio round-trip |
+| **3** | **Bash/PS Firewall (104 Vectors)** | **104/104 exact (100%)**, `0` FP, **`0.015 ms` p95** | Sustained **430,813 cmds/sec** across 7 threat & evasion classes |
+| **4** | **DLP Secret Scanner + 1 MB Scan** | **13/13 caught (100%)**, `0` FP, **`7.13 ms` / 1 MB** | **140.3 MB/s** linear-time scan (`Write`/`Edit`/`MultiEdit` + `precommit` + `scan`) |
+| **5** | **25 Zero-Token Boosters** | **`0.27 ms`** 1k-sym query \| **100% Recall@3** (`0.48 ms`) | **99.9% offload**, `0.218 ms` hook-bridge DLP, `0.13 ms` evictor, `0.371 ms` bandit, `0.022 ms` triage |
+| **6** | **Live MCP Protocol Footprint** | **2 tools = 245 tokens** schema overhead | Multiplexes all 25 engines (`<350` ceiling); `122.4 ms` live 3-call stdio round-trip |
 | **7** | **Rule-Checker Fixture Self-Test** | **12/12 pairs matched**, `0` mismatches, `0` ties | Verifies `bench/grade.js` against 12 deterministic good/bad fixtures |
-| **8** | **Atomic Ledger & Lockfile Stress** | **50 locked writes in `52.9 ms`** (**945 ops/s**) | `0` secret leaks, `1,497 / 1,500` char cap verified |
-| **9** | **Core Harness & AST Code Graph** | **1,409 nodes / 7,620 edges** (`70.13 ms` build, `28.01 ms` incr, `6.328 ms` BFS) | `refine` tamper-checked cycle **`17.96 ms`**; `pm-manual` **`0.0027 ms/op`** |
-| **10** | **AEP Admission Gate** | **4/4 exact**, **`0.033 ms` p95** (`0.022 ms` p50, `0.042 ms` p99) | 200-sample fail-closed capability-lattice admission check |
+| **8** | **Atomic Ledger & Lockfile Stress** | **50 locked writes in `52.8 ms`** (**947 ops/s**) | `0` secret leaks, `1,497 / 1,500` char cap verified |
+| **9** | **Core Harness & AST Code Graph** | **1,412 nodes / 7,623 edges** (`70.52 ms` build, `25.33 ms` incr, `6.522 ms` BFS) | `refine` tamper-checked cycle **`17.19 ms`**; `pm-manual` **`0.0032 ms/op`** |
+| **10** | **AEP Admission Gate** | **4/4 exact**, **`0.031 ms` p95** (`0.022 ms` p50, `0.043 ms` p99) | 200-sample fail-closed capability-lattice admission check |
 
 ---
 

@@ -1,4 +1,6 @@
-# Exclude legacy Python boosters, docs, benchmarks, and test fixtures from GitHub Linguist stats
+# GitHub Linguist classification:
+# Active runtime core = engine/ (Rust + Blood) + thin CLI/adapter shell (bin/, adapters/, src/core/init+config+engine-bridge, coordinator, mcp, router, skills)
+# Superseded pure-JS/Python fallback shims & fixtures are marked vendored/documentation so language stats reflect the Rust+Blood core.
 boosters/** linguist-vendored
 tools/** linguist-vendored
 docs/** linguist-documentation
@@ -7,3 +9,15 @@ tests/** linguist-vendored
 rules/** linguist-vendored
 skills/** linguist-vendored
 presets/** linguist-vendored
+src/guards/** linguist-vendored
+src/aep/** linguist-vendored
+src/memory/** linguist-vendored
+src/server/** linguist-vendored
+src/precommit/** linguist-vendored
+src/core/legacy-cleanup.js linguist-vendored
+src/core/refine.js linguist-vendored
+src/core/pm-manual.js linguist-vendored
+src/core/suggest.js linguist-vendored
+src/core/doctor.js linguist-vendored
+src/core/session-capture.js linguist-vendored
+src/core/statusline.js linguist-vendored

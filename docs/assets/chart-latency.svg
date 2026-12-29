@@ -7,68 +7,68 @@
   <text x="36" y="102" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Bash / PowerShell Firewall Lexer (p95 across 104 vectors)</text>
   <rect x="36" y="110" width="440" height="15" rx="2" fill="#E2D6CC"/>
   <rect x="36" y="110" width="10" height="15" rx="2" fill="#495D3E"/>
-  <text x="494" y="122" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.014 ms</text>
-  <text x="588" y="122" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">425,132 cmds/s</text>
+  <text x="494" y="122" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.015 ms</text>
+  <text x="588" y="122" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">430,813 cmds/s</text>
   <text x="36" y="150" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">AEP Capability Lattice Admission Gate (p95 across 200 calls)</text>
   <rect x="36" y="158" width="440" height="15" rx="2" fill="#E2D6CC"/>
   <rect x="36" y="158" width="10" height="15" rx="2" fill="#495D3E"/>
-  <text x="494" y="170" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.033 ms</text>
+  <text x="494" y="170" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.031 ms</text>
   <text x="588" y="170" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">4/4 exact</text>
   <text x="36" y="198" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Contract Drift Diff (Python AST + TypeScript + JSON Schema)</text>
   <rect x="36" y="206" width="440" height="15" rx="2" fill="#E2D6CC"/>
   <rect x="36" y="206" width="10" height="15" rx="2" fill="#495D3E"/>
-  <text x="494" y="218" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.095 ms</text>
+  <text x="494" y="218" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.099 ms</text>
   <text x="588" y="218" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">breaking vs additive</text>
   <text x="36" y="246" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">SQLite FTS5 Symbol Query (1,000 indexed symbols / 100 files)</text>
   <rect x="36" y="254" width="440" height="15" rx="2" fill="#E2D6CC"/>
   <rect x="36" y="254" width="10" height="15" rx="2" fill="#495D3E"/>
-  <text x="494" y="266" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.276 ms</text>
+  <text x="494" y="266" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.27 ms</text>
   <text x="588" y="266" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">0 LLM tokens</text>
   <text x="36" y="294" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Hybrid BM25 + 128-Dim Vector RRF Memory Query</text>
   <rect x="36" y="302" width="440" height="15" rx="2" fill="#E2D6CC"/>
   <rect x="36" y="302" width="10" height="15" rx="2" fill="#1A1716"/>
-  <text x="494" y="314" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.5 ms</text>
+  <text x="494" y="314" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.48 ms</text>
   <text x="588" y="314" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">100% recall@3</text>
   <text x="36" y="342" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Staged Pre-Commit DLP + Slop + Taint Gate (diff scan)</text>
   <rect x="36" y="350" width="440" height="15" rx="2" fill="#E2D6CC"/>
-  <rect x="36" y="350" width="222" height="15" rx="2" fill="#495D3E"/>
-  <text x="494" y="362" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">107.639 ms</text>
+  <rect x="36" y="350" width="196" height="15" rx="2" fill="#495D3E"/>
+  <text x="494" y="362" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">108.145 ms</text>
   <text x="588" y="362" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">0 LLM tokens</text>
   <text x="36" y="390" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">AST Codemod Token-Safe Symbol Rename (dry-run + syntax check)</text>
   <rect x="36" y="398" width="440" height="15" rx="2" fill="#E2D6CC"/>
-  <rect x="36" y="398" width="15" height="15" rx="2" fill="#1A1716"/>
-  <text x="494" y="410" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">7.238 ms</text>
+  <rect x="36" y="398" width="11" height="15" rx="2" fill="#1A1716"/>
+  <text x="494" y="410" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">5.982 ms</text>
   <text x="588" y="410" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">atomic rollback</text>
   <text x="36" y="438" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Hook Bridge Pre-Bash Guard (secret DLP, timeout + fail-closed)</text>
   <rect x="36" y="446" width="440" height="15" rx="2" fill="#E2D6CC"/>
   <rect x="36" y="446" width="10" height="15" rx="2" fill="#495D3E"/>
-  <text x="494" y="458" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.214 ms</text>
+  <text x="494" y="458" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.218 ms</text>
   <text x="588" y="458" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">key blocked</text>
   <text x="36" y="486" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Context Evictor Prune (42 entries to a 400-token cap)</text>
   <rect x="36" y="494" width="440" height="15" rx="2" fill="#E2D6CC"/>
   <rect x="36" y="494" width="10" height="15" rx="2" fill="#1A1716"/>
-  <text x="494" y="506" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.131 ms</text>
+  <text x="494" y="506" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">0.13 ms</text>
   <text x="588" y="506" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">-91.4% packet</text>
   <text x="36" y="534" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Local AST Code Graph Incremental Update (mtime + SHA-256)</text>
   <rect x="36" y="542" width="440" height="15" rx="2" fill="#E2D6CC"/>
-  <rect x="36" y="542" width="58" height="15" rx="2" fill="#1A1716"/>
-  <text x="494" y="554" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">28.01 ms</text>
-  <text x="588" y="554" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">1409 nodes | 6.328ms BFS</text>
+  <rect x="36" y="542" width="46" height="15" rx="2" fill="#1A1716"/>
+  <text x="494" y="554" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">25.33 ms</text>
+  <text x="588" y="554" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">1412 nodes | 6.522ms BFS</text>
   <text x="36" y="582" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Refine Lesson Store Full Cycle (apply + promote + tamper check)</text>
   <rect x="36" y="590" width="440" height="15" rx="2" fill="#E2D6CC"/>
-  <rect x="36" y="590" width="37" height="15" rx="2" fill="#1A1716"/>
-  <text x="494" y="602" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">17.96 ms</text>
+  <rect x="36" y="590" width="31" height="15" rx="2" fill="#1A1716"/>
+  <text x="494" y="602" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">17.19 ms</text>
   <text x="588" y="602" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">sha256 + rollback</text>
   <text x="36" y="630" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">Pre-Spawn Context Packer (strictly capped at 1,200 chars)</text>
   <rect x="36" y="638" width="440" height="15" rx="2" fill="#E2D6CC"/>
-  <rect x="36" y="638" width="73" height="15" rx="2" fill="#9E4F46"/>
-  <text x="494" y="650" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">35.29 ms</text>
+  <rect x="36" y="638" width="75" height="15" rx="2" fill="#9E4F46"/>
+  <text x="494" y="650" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">41.34 ms</text>
   <text x="588" y="650" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">99.9% offload</text>
   <text x="36" y="678" font-family="'IBM Plex Sans', system-ui, sans-serif" font-size="13.5" font-weight="600" fill="#1A1716">AST Reverse-Dependency + Git Co-Change Blast Radius</text>
   <rect x="36" y="686" width="440" height="15" rx="2" fill="#E2D6CC"/>
   <rect x="36" y="686" width="440" height="15" rx="2" fill="#9E4F46"/>
-  <text x="494" y="698" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">213.8 ms</text>
+  <text x="494" y="698" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="12.5" font-weight="600" fill="#1A1716">242.23 ms</text>
   <text x="588" y="698" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">1-hop + 2-hop + tests</text>
   <line x1="36" y1="732" x2="824" y2="732" stroke="#C7B8AC" stroke-width="1"/>
-  <text x="36" y="754" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">1 MB DLP scan: 6.45 ms (155.1 MB/s) | 50 atomic ledger writes: 945 ops/s</text>
+  <text x="36" y="754" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" fill="#5C514B">1 MB DLP scan: 7.13 ms (140.3 MB/s) | 50 atomic ledger writes: 947 ops/s</text>
 </svg>
