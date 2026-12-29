@@ -68,6 +68,8 @@ function helpText() {
 		"  check-bash <c>  Test a shell command against the Bash/PowerShell Firewall [--powershell]",
 		"  scan [target]   Static security scan (DLP + taint + ast-grep + semgrep) [--format text|json|sarif] [--out FILE]",
 		"  aep <cmd>       Agent Execution Policy lattice firewall (build|admit|allow|switch|probe|tail)",
+		"  hosts [--json]  Auto-detect installed coding agent hosts (Claude, Antigravity, Cursor, OpenCode, Hermes, Qoder)",
+		"  coordinator     Coordinator mode status|reset|handoff-check <file>",
 		"  ledger <cmd>    Manage per-project task ledger (list|set|inject)",
 		"  --version, -v   Print version",
 		"  --help, -h      Show this help",
@@ -486,6 +488,40 @@ async function main() {
 			stdio: "inherit",
 		});
 		process.exitCode = r.status ?? 0;
+		return;
+	}
+
+	if (cmd === "hosts") {
+		const { detectHosts } = require("../src/core/host-detect");
+		const hosts = detectHosts();
+		if (flags.json) {
+			console.log(JSON.stringify(hosts, null, 2));
+		} else {
+			for (const h of hosts) {
+				console.log(`${h.installed ? "[installed]" : "[absent]   "} ${h.host} (${h.configDir})`);
+			}
+		}
+		return;
+	}
+
+	if (cmd === "coordinator") {
+		const { readState, reset } = require("../src/coordinator/coord-state");
+		const { validateHandoff } = require("../src/coordinator/handoff-validator");
+		const sub = rest[0] || "status";
+		if (sub === "reset") {
+			const s = reset();
+			console.log(flags.json ? JSON.stringify(s, null, 2) : `coordinator reset (mode=${s.mode})`);
+			return;
+		}
+		if (sub === "handoff-check" && rest[1]) {
+			const fsMod = require("fs");
+			const res = validateHandoff(fsMod.readFileSync(rest[1], "utf8"));
+			console.log(JSON.stringify(res, null, 2));
+			if (!res.valid) process.exitCode = 1;
+			return;
+		}
+		const s = readState();
+		console.log(flags.json ? JSON.stringify(s, null, 2) : `coordinator active=${s.active} mode=${s.mode}`);
 		return;
 	}
 
