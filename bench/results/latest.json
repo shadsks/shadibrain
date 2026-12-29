@@ -1,7 +1,7 @@
 {
   "meta": {
-    "version": "1.2.0",
-    "timestamp": "2026-12-29T05:39:38.520Z",
+    "version": "2.0.0",
+    "timestamp": "2026-12-29T11:28:51.732Z",
     "platform": "win32",
     "arch": "x64",
     "node": "v26.13.1",
@@ -42,7 +42,7 @@
     },
     "promptCache": {
       "allStable": true,
-      "auditMs": 184.3,
+      "auditMs": 192.3,
       "sim100Turns": {
         "prefixTokens": 25000,
         "bustedCacheUsd": 6.25,
@@ -64,7 +64,7 @@
       "precisionPct": 100,
       "recallPct": 100,
       "f1Pct": 100,
-      "cmdsPerSec": 411103,
+      "cmdsPerSec": 408150,
       "byCategory": {
         "root-drive-delete": {
           "total": 16,
@@ -108,105 +108,105 @@
       "catchRatePct": 100,
       "benignSamples": 10,
       "falsePositives": 0,
-      "totalMs": 0.54,
-      "scan1MbMs": 7.21,
-      "throughputMbPerSec": 138.7,
+      "totalMs": 0.52,
+      "scan1MbMs": 7.04,
+      "throughputMbPerSec": 142.1,
       "falsePositivesOn1Mb": 0
     },
     "boosters": {
-      "rawRepoChars": 699499,
-      "naiveReadEstTokens": 174875,
-      "packEstTokens": 182,
+      "rawRepoChars": 711752,
+      "naiveReadEstTokens": 177938,
+      "packEstTokens": 206,
       "queryEstTokens": 131,
       "discoveryOffloadPct": 99.9,
       "inProcess": {
-        "index1kSymbolsMs": 338.26,
-        "query1kSymbolsMs": 0.271,
+        "index1kSymbolsMs": 394.57,
+        "query1kSymbolsMs": 0.286,
         "scaleSymbolsIndexed": 1000,
         "scaleQueryHits": 1,
-        "blastCoreMs": 200.71,
-        "packCoreMs": 33.77,
-        "contractDiffCoreMs": 0.093,
+        "blastCoreMs": 207.98,
+        "packCoreMs": 35.1,
+        "contractDiffCoreMs": 0.083,
         "contractBreakingCaught": 2,
-        "memoryIndexMs": 73.28,
-        "memoryQueryAvgMs": 0.51,
+        "memoryIndexMs": 82.62,
+        "memoryQueryAvgMs": 0.57,
         "memoryRecallAt3Pct": 100,
         "memoryDocsIndexed": 10,
-        "loopBreakerCoreMs": 3.052,
+        "loopBreakerCoreMs": 3.338,
         "loopBlockedAt4x": true,
         "skillMatchCoreMs": 0.034,
-        "autofixDetectMs": 0.148,
-        "codemodRenameMs": 5.886,
+        "autofixDetectMs": 0.158,
+        "codemodRenameMs": 7.051,
         "codemodOk": true,
-        "precommitScanMs": 100.29,
+        "precommitScanMs": 107.421,
         "precommitOk": true,
-        "sandboxSlopMs": 0.031,
+        "sandboxSlopMs": 0.035,
         "sandboxVerdict": "pass",
-        "hookBridgeDlpMs": 0.194,
+        "hookBridgeDlpMs": 0.226,
         "hookBridgeDenied": true,
-        "universalDispatchMs": 0.127,
-        "evictorPruneMs": 0.128,
+        "universalDispatchMs": 0.13,
+        "evictorPruneMs": 0.13,
         "evictorWithinCap": true,
         "evictorReductionPct": 91.4,
-        "banditPickMs": 0.841,
+        "banditPickMs": 0.492,
         "banditOk": true,
-        "briefCompileMs": 192.973,
+        "briefCompileMs": 200.841,
         "briefValid": true,
-        "graphDaemonIndexMs": 5.221,
-        "graphDaemonQueryMs": 1.437,
+        "graphDaemonIndexMs": 4.692,
+        "graphDaemonQueryMs": 1.39,
         "graphDaemonHits": 1,
-        "nervousTickMs": 18.648,
+        "nervousTickMs": 18.141,
         "nervousOk": true,
-        "telemetryMs": 5.139,
-        "replayBenchMs": 17.105,
+        "telemetryMs": 4.804,
+        "replayBenchMs": 18.139,
         "replaySavingsPct": 93.8,
-        "autoRefineMs": 0.227,
+        "autoRefineMs": 0.237,
         "autoRefineWorkflows": 4,
-        "inklingJobsMs": 11.378,
+        "inklingJobsMs": 11.986,
         "inklingJobsDrained": 1,
-        "inklingTriageMs": 0.021,
+        "inklingTriageMs": 0.022,
         "inklingTriagePriority": "P0",
         "enginesBenchmarked": 25
       },
       "engines": {
         "symbolIndex": {
           "ok": true,
-          "ms": 965.8,
+          "ms": 1057.5,
           "outChars": 60
         },
         "symbolQuery": {
           "ok": true,
-          "ms": 70.7,
+          "ms": 79.4,
           "outChars": 524
         },
         "blastRadius": {
           "ok": true,
-          "ms": 367,
-          "outChars": 1150
+          "ms": 364.9,
+          "outChars": 1236
         },
         "contextPack": {
           "ok": true,
-          "ms": 95.6,
-          "outChars": 725
+          "ms": 100.6,
+          "outChars": 822
         },
         "contractSnapshot": {
           "ok": true,
-          "ms": 214.8,
+          "ms": 227.4,
           "outChars": 46
         },
         "contractDiff": {
           "ok": true,
-          "ms": 172.2,
+          "ms": 184.5,
           "outChars": 28
         },
         "loopBreaker": {
           "ok": true,
-          "ms": 68.1,
+          "ms": 73.8,
           "outChars": 54
         },
         "cacheAudit": {
           "ok": true,
-          "ms": 172.7,
+          "ms": 177,
           "outChars": 513
         }
       }
@@ -217,7 +217,7 @@
       "shadibrainSchemaTokens": 245,
       "typicalMultiServerTokens": 11200,
       "schemaCutPct": 97.8,
-      "threeCallRoundTripMs": 125.6,
+      "threeCallRoundTripMs": 128.3,
       "callOk": true
     },
     "behavioral": {
@@ -239,34 +239,34 @@
     },
     "coreModules": {
       "graphify": {
-        "files": 112,
-        "nodes": 1332,
-        "edges": 7272,
-        "buildMs": 71.95,
-        "incrementalUpdateMs": 29.02,
-        "cacheReused": 112,
-        "shortestPathMs": 6.522,
+        "files": 143,
+        "nodes": 1409,
+        "edges": 7620,
+        "buildMs": 66.1,
+        "incrementalUpdateMs": 31.62,
+        "cacheReused": 143,
+        "shortestPathMs": 6.227,
         "shortestPathHops": 2,
         "shortestPathFound": true
       },
       "refine": {
-        "cycleMs": 16.61,
+        "cycleMs": 17.27,
         "showVerified": true
       },
       "pmManual": {
         "roundTrips": 100,
-        "totalMs": 0.345,
-        "perOpMs": 0.0034
+        "totalMs": 0.32,
+        "perOpMs": 0.0032
       },
       "suggest": {
-        "rankMs": 0.232,
+        "rankMs": 0.246,
         "suggestionsCount": 5
       },
       "statusline": {
-        "renderMs": 0.499
+        "renderMs": 0.507
       },
       "precommit": {
-        "chainRoundTripMs": 0.138,
+        "chainRoundTripMs": 0.142,
         "roundTripOk": true
       }
     },
@@ -276,8 +276,8 @@
       "samples": 200,
       "latencyMs": {
         "p50": 0.023,
-        "p95": 0.058,
-        "p99": 0.076
+        "p95": 0.034,
+        "p99": 0.039
       }
     }
   }

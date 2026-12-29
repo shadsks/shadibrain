@@ -2,6 +2,13 @@
 
 All notable changes to shadibrain are documented in this file.
 
+## [2.0.0] - 2026-12-29
+
+### Added
+- **v2.0.0 GA Complete Superbrain v3.5 Parity (`tests/v2-release-gate.test.js`)**:
+  - Unifies all 8 open-source layers with zero runtime dependencies: Core CLI & Budget Auditor (`v1.1`), 25 Zero-Token Python Boosters & 245-tok 2-tool MCP Server (`v1.2`), AEP Capability Lattice + ast-grep/Semgrep/SARIF `shadibrain scan` (`v1.3`), 7-Host Native Adapters & Coordinator Runtime (`v1.4`), Token-Saver CLI Compression Engine & MCP One-Owner Router (`v1.5`), 10 Modular Skill Packs including Blood Browser & BloodBag (`v1.6`), and Secret-Free Provider Health Failover + Team Config Bundles + Cross-OS Hardening (`v1.7`).
+  - Verified release gate checking all 8 layers, zero broken internal documentation links, fresh benchmark snapshot + SVGs, and 3-OS CI (`ubuntu-latest`, `macos-15-intel`, `windows-latest`).
+
 ## [1.7.0] - 2026-12-29
 
 ### Added
