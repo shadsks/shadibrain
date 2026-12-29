@@ -123,6 +123,8 @@ Do not also run `npx shadibrain init` when using `--plugin-dir` or Claude Code's
 | PostToolUse **Bounded Lint & Secret Gate** (DLP + Ruff/Biome) | - | Yes | Yes |
 | PostToolUse **Runaway Loop Circuit Breaker** (warn @ 3x, block @ 4x) | - | Yes | Yes |
 | **25 Zero-Token Python Boosters + 2-Tool Stdio MCP Server** (includes `autofix`, `codemod`, `precommit`, `sandbox`, `evict`, `hooks`, `hook-bridge`, `bandit`, `brief`, `graph-daemon`, `nervous`, `telemetry`, `replay`, `auto-refine`, `inkling-jobs`, `inkling-triage`) | - | Yes | Yes |
+| **AEP Capability-Lattice Policy Firewall** (`shadibrain aep build\|admit\|allow\|switch\|probe\|tail`, fail-closed + redacted journal) | Opt-in | Opt-in | Yes |
+| **Static Security Scanner & Rule Packs** (`shadibrain scan`, SARIF 2.1.0, `rules/astgrep/`, `rules/semgrep/`) | Yes | Yes | Yes |
 | Autonomous Build-Worker **Go-Gate** (blocks edits until explicit go-word) | - | - | Yes |
 | **Dynamic Subagent Skill Matcher** + **Bounded Cross-Session Ledger** | - | - | Yes |
 
@@ -204,6 +206,8 @@ shadibrain precommit <install|uninstall|check> [repoPath] [--cmd CMD] [--chain] 
 shadibrain migrate [--vault DIR] [--db-dir DIR] [--dry-run] [--manifest-out FILE] [--final]  # Legacy memory importer
 shadibrain bench [--json] [--svg] [--assert-budget] # Run all 9 offline tracks, assert <700 tok ceiling & regenerate SVGs
 shadibrain check-bash "<cmd>" [--powershell]       # Test any shell command against the Bash/PowerShell Firewall
+shadibrain scan [target] [--format text|json|sarif] [--out FILE] [--no-astgrep] [--semgrep]  # Static security + SARIF scan
+shadibrain aep <build|admit|allow|switch|probe|tail> [args...]  # AEP capability-lattice firewall & audit journal
 shadibrain boost <index|query|blast|pack|contracts|memory|loop|cache-audit|skills|autofix|codemod|precommit|sandbox|evict|hook-bridge|hooks|bandit|brief|graph-daemon|nervous|telemetry|replay|auto-refine|inkling-jobs|inkling-triage> [args...]
 shadibrain mcp                                     # Launch the 245-token JSON-RPC 2.0 stdio MCP server
 shadibrain route <plan|audit|build|tests|search|small-edit>
@@ -219,6 +223,8 @@ shadibrain ledger <list|set|inject>                # Manage per-project DLP-reda
 - [Architecture & Prompt-Cache Deep Dive](docs/guides/ARCHITECTURE.md)
 - [CLI Workflows: `suggest` & `pm-manual`](docs/guides/CLI_WORKFLOWS.md)
 - [Bash & PowerShell Firewall Specification](docs/guides/BASH_GUARD.md)
+- [Agent Execution Policy (AEP) Lattice Firewall Guide](docs/guides/AEP_POLICY.md)
+- [Static Security & AST Rules (`shadibrain scan` + SARIF)](docs/guides/STATIC_SECURITY.md)
 - [Zero-Token Boosters, Local AST Graph & MCP Server Reference](docs/guides/BOOSTERS.md)
 - [Optional Inkling Local Job Queue & Triage Guide](docs/guides/INKLING.md)
 - [Opt-In Presets Guide](docs/guides/PRESETS.md)
