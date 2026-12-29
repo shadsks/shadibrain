@@ -1,0 +1,7 @@
+# Exclude docs, benchmarks, and test fixtures from GitHub Linguist language stats
+docs/** linguist-documentation
+bench/** linguist-vendored
+tests/** linguist-vendored
+rules/** linguist-vendored
+skills/** linguist-vendored
+presets/** linguist-vendored
