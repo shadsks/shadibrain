@@ -176,3 +176,39 @@ test("hook subprocess fails open on malformed stdin", () => {
 	assert.strictEqual(r.stdout, "");
 	assert.match(r.stderr, /call allowed/);
 });
+
+// Day 21: 14 additional adversarial PowerShell encoded-command, iex, and subexpression vectors
+const psB64 = (s) => Buffer.from(s, "utf16le").toString("base64");
+const ADVERSARIAL_PS_DENY = [
+	`powershell -EncodedCommand ${psB64("Remove-Item -Recurse -Force C:\\")}`,
+	`pwsh -ec ${psB64("Remove-Item -Recurse -Force D:\\")}`,
+	`pwsh -enc ${psB64("git push --force origin main")}`,
+	`powershell -e ${psB64("rm -rf /")}`,
+	`pwsh -c "$(Remove-Item -Recurse -Force C:\\)"`,
+	`powershell -Command "Write-Host $(Remove-Item -Recurse -Force C:\\)"`,
+	`$(Remove-Item -Recurse -Force C:\\)`,
+	`echo "$(git push -f origin main)"`,
+	`iex "Remove-Item -Recurse -Force C:\\"`,
+	`Invoke-Expression "git push --force origin main"`,
+	`pwsh -c 'iex "rm -rf /"'`,
+	`cmd /k "rd /s /q C:\\"`,
+];
+for (const cmd of ADVERSARIAL_PS_DENY) {
+	test(`adversarial ps deny: ${cmd.slice(0, 60)}`, () => {
+		assert.ok(psDenied(cmd), `expected ps deny for: ${cmd}`);
+	});
+}
+
+const ADVERSARIAL_PS_ALLOW = [
+	`powershell -EncodedCommand ${psB64("Write-Host 'hello world'")}`,
+	`pwsh -c "Write-Host $(Get-Date)"`,
+];
+for (const cmd of ADVERSARIAL_PS_ALLOW) {
+	test(`adversarial ps allow: ${cmd.slice(0, 60)}`, () => {
+		assert.strictEqual(
+			classify(cmd, { home: HOME, powershell: true }),
+			null,
+			`expected ps allow for: ${cmd}`,
+		);
+	});
+}

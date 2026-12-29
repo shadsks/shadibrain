@@ -187,4 +187,42 @@ describe("aep-admit PreToolUse admission controller and fixture matrix", () => {
 			fs.rmSync(tmp, { recursive: true, force: true });
 		}
 	});
+
+	it("blocks 6 adversarial Windows path-prefix, NUL-byte, and workspace traversal vectors", () => {
+		const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sb-aep-path-"));
+		const ws = path.join(tmp, "workspace");
+		const outside = path.join(tmp, "outside");
+		fs.mkdirSync(ws, { recursive: true });
+		fs.mkdirSync(outside, { recursive: true });
+		try {
+			const badPaths = [
+				"src/app.js\0.txt",
+				"\\\\?\\C:\\Windows\\System32\\cmd.exe",
+				"\\\\.\\PhysicalDrive0",
+				"//?/C:/Windows/win.ini",
+				"../outside/evil.js",
+				path.join(outside, "escape.js"),
+			];
+			for (const p of badPaths) {
+				const res = evaluateCall(
+					{ tool_name: "Write", tool_input: { file_path: p, content: "x = 1" } },
+					{ mode: "enforce", workspaceRoot: ws },
+				);
+				assert.equal(res.decision, "deny", `expected deny for path: ${p}`);
+				assert.ok(
+					res.walls.some((w) => w.id === "PathTraversal"),
+					`expected PathTraversal wall for ${p}, got ${JSON.stringify(res.walls)}`,
+				);
+			}
+
+			// Benign in-workspace path is admitted
+			const ok = evaluateCall(
+				{ tool_name: "Write", tool_input: { file_path: "src/ok.js", content: "const x = 1;" } },
+				{ mode: "enforce", workspaceRoot: ws },
+			);
+			assert.equal(ok.decision, "allow");
+		} finally {
+			fs.rmSync(tmp, { recursive: true, force: true });
+		}
+	});
 });
