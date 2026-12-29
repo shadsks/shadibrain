@@ -39,6 +39,60 @@ const DEFAULT_VERBATIM = {
 
 const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
 const SHELL_TOOLS = new Set(["Bash", "PowerShell"]);
+const WIN_DEVICE_PREFIX_RE = /^(?:\\\\[?.]\\|\/\/[?.]\/)/;
+
+function normalizeAndResolvePath(rawPath, opts = {}) {
+	if (typeof rawPath !== "string" || !rawPath.trim()) {
+		return { ok: true, normalized: "" };
+	}
+	if (rawPath.includes("\0")) {
+		return { ok: false, reason: "path contains NUL byte" };
+	}
+	if (WIN_DEVICE_PREFIX_RE.test(rawPath.trim())) {
+		return { ok: false, reason: "Windows device/extended path prefix is not permitted" };
+	}
+	const baseDir = opts.workspaceRoot ? path.resolve(opts.workspaceRoot) : process.cwd();
+	const abs = path.resolve(baseDir, rawPath);
+
+	// Resolve symlinks on existing file or nearest existing ancestor directory
+	let resolved = abs;
+	try {
+		if (fs.existsSync(abs)) {
+			resolved = fs.realpathSync(abs);
+		} else {
+			let cur = path.dirname(abs);
+			const tail = [path.basename(abs)];
+			while (cur && cur !== path.dirname(cur) && !fs.existsSync(cur)) {
+				tail.unshift(path.basename(cur));
+				cur = path.dirname(cur);
+			}
+			if (cur && fs.existsSync(cur)) {
+				resolved = path.join(fs.realpathSync(cur), ...tail);
+			}
+		}
+	} catch {
+		resolved = abs;
+	}
+
+	const normalized = resolved.replace(/\\/g, "/");
+	if (opts.workspaceRoot) {
+		let rootReal = path.resolve(opts.workspaceRoot);
+		try {
+			if (fs.existsSync(rootReal)) rootReal = fs.realpathSync(rootReal);
+		} catch {
+			// keep resolved root
+		}
+		const rel = path.relative(rootReal, resolved);
+		if (rel.startsWith("..") || path.isAbsolute(rel)) {
+			return {
+				ok: false,
+				normalized,
+				reason: `path escapes workspace root via traversal or symlink (${rawPath})`,
+			};
+		}
+	}
+	return { ok: true, normalized };
+}
 
 const DASH_CODES = [0x2013, 0x2014, 0x2015, 0x2212, 0x2500, 0x2501, 0x2e3a, 0x2e3b];
 const DASH_LOOKALIKES = new RegExp(`[${String.fromCharCode(...DASH_CODES)}]`, "g");
@@ -276,8 +330,20 @@ function evaluateCall(input, opts = {}) {
 		}
 	}
 
-	// 4. Secret DLP admission wall on file-write tools
+	// 4. Secret DLP + Windows path/symlink traversal admission wall on file-write tools
 	if (WRITE_TOOLS.has(tool)) {
+		const targetFile = toolInput.file_path || toolInput.notebook_path;
+		if (typeof targetFile === "string" && targetFile.length > 0) {
+			const pathCheck = normalizeAndResolvePath(targetFile, {
+				workspaceRoot: opts.workspaceRoot,
+			});
+			if (!pathCheck.ok) {
+				walls.push({
+					id: "PathTraversal",
+					reason: pathCheck.reason,
+				});
+			}
+		}
 		const secrets = detectSecrets(serialized);
 		if (secrets.length > 0) {
 			const names = [...new Set(secrets.map((s) => s.name || s.rule || "secret"))];
@@ -422,6 +488,7 @@ module.exports = {
 	normalizeForWriting,
 	resolveAepDir,
 	resolveMode,
+	normalizeAndResolvePath,
 	loadPolicy,
 	loadActiveGrants,
 	sanitizeJournalText,
