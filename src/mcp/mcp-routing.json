@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "owners": {
+    "exec_web": "context-mode",
+    "reasoning": "sequential-thinking",
+    "batch_search_edit": "agy-fast",
+    "outline_symbols": "jcodemunch",
+    "lsp_refs_rename": "serena",
+    "structural_ast": "ast-grep",
+    "library_docs": "context7",
+    "blob_compression": "headroom",
+    "file_read": "lean-ctx",
+    "browser": "blood-browser",
+    "zero_token_boosters": "shadibrain-boosters"
+  },
+  "bundles": {
+    "core-minimal": ["shadibrain-boosters"],
+    "code-intelligence": ["shadibrain-boosters", "ast-grep", "serena", "jcodemunch"],
+    "blood-browser": ["shadibrain-boosters", "blood-browser"],
+    "full": ["shadibrain-boosters", "context-mode", "lean-ctx", "ast-grep", "serena", "jcodemunch", "headroom", "context7", "blood-browser"]
+  }
+}
