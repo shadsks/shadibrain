@@ -2,6 +2,12 @@
 
 All notable changes to shadibrain are documented in this file.
 
+## [1.5.0] - 2026-12-29
+
+### Added
+- **Token-Saver Compression Engine (`compress/core.py`, `tests/test_compress_core.py`)**: Zero-dep CLI output compressor preserving 100% of test failure lines and stack traces, scrubbing secrets before output, and passing binary streams through safely.
+- **MCP One-Owner Router (`src/mcp/mcp-routing.json`, `src/mcp/mcp-router.js`, `tests/mcp-router.test.js`)**: Superbrain v3.5 one-owner capability manifest (`blood-browser`, `context-mode`, `lean-ctx`, `ast-grep`, `serena`, `jcodemunch`, `headroom`, `context7`, `shadibrain-boosters`), preset bundles, and duplicate-server bloat auditor.
+
 ## [1.4.0] - 2026-12-29
 
 ### Added
