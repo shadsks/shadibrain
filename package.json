@@ -1,6 +1,6 @@
 {
 	"name": "shadibrain",
-	"version": "1.3.0",
+	"version": "1.4.0",
 	"description": "The deterministic harness, shell firewall, token-budget auditor, and zero-token local booster stack for Claude Code and AI coding agents.",
 	"homepage": "https://shadsks.github.io/shadibrain/",
 	"repository": {
@@ -43,6 +43,7 @@
 	"files": [
 		"bin/",
 		"src/",
+		"adapters/",
 		"boosters/",
 		"presets/",
 		"rules/",

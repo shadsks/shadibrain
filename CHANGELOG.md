@@ -2,6 +2,12 @@
 
 All notable changes to shadibrain are documented in this file.
 
+## [1.4.0] - 2026-12-29
+
+### Added
+- **7-Host Native Adapters (`adapters/`)**: Shared ESM hook runtime (`adapters/shared/common.mjs`, `ts_exec.py`, `normalize-event.js`), full Antigravity plugin & 5 lifecycle hooks (`adapters/antigravity/`), Cursor (`.cursor/rules` + MCP), OpenCode, Hermes, Qoder, and generic `AGENTS.md` adapters, plus `shadibrain hosts` auto-detection.
+- **Coordinator Mode Runtime (`src/coordinator/`)**: State machine (`coord-state.js`), direct-edit guard (`coordinator-guard.js`), deterministic `<8k`-char handoff validator (`handoff-validator.js`), DLP-redacted relay journal (`relay.js`), `shadibrain coordinator status|reset|handoff-check`, and `docs/guides/COORDINATOR_MODE.md`.
+
 ## [1.3.0] - 2026-12-29
 
 ### Added
