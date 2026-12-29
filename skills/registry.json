@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "maxRouterChars": 9500,
+  "packs": {
+    "engineering": {
+      "description": "Core software engineering discipline, TDD, bug diagnosis, and verification.",
+      "skills": ["karpathy-guidelines", "tdd", "diagnosing-bugs", "lint-and-validate", "prove-it"],
+      "estTokens": 180
+    },
+    "security": {
+      "description": "Multi-axis code review, API contract design, CVE scanning, and security audits.",
+      "skills": ["code-review-deep", "api-and-interface-design", "osv-security-audit", "security-audit"],
+      "estTokens": 150
+    },
+    "planning": {
+      "description": "Spec-driven development, disk plans, and adversarial design interviews.",
+      "skills": ["spec-workflow", "planning-with-files", "grill-me", "grill-with-docs"],
+      "estTokens": 140
+    },
+    "execution": {
+      "description": "Tracer-bullet ticket synthesis, spec implementation, and wayfinder roadmaps.",
+      "skills": ["to-spec", "to-tickets", "implement", "implement-spec", "wayfinder"],
+      "estTokens": 160
+    },
+    "context": {
+      "description": "Context hygiene, Graphify AST + Obsidian Vault knowledge, caveman & TOON compression.",
+      "skills": ["context-engineering", "graphify-vault-knowledge", "caveman-compress", "toon-format", "sepia", "refine"],
+      "estTokens": 190
+    },
+    "blood-browser": {
+      "description": "Blood Browser one-shot CLI, WSL MCP interactive browsing, and bloodwright automation.",
+      "skills": ["blood-browser"],
+      "prerequisites": ["blood-browser"],
+      "estTokens": 90
+    },
+    "bloodbag": {
+      "description": "Zero-token native CLI toolchain (bgrep, bfd, bjq, bawk, bcsv, btoml, bdiff, markitdown, bloodwall).",
+      "skills": ["bloodbag"],
+      "prerequisites": ["bgrep", "bfd", "bjq"],
+      "estTokens": 95
+    },
+    "ai-gemini": {
+      "description": "Gemini API, Live API, Omni Flash video, Python GenAI SDK, Cookbook, and LangExtract.",
+      "skills": ["gemini-api-dev", "gemini-live-api-dev", "gemini-omni-flash-api", "gemini-api-cli", "python-genai-sdk", "gemini-cookbook", "langextract-usage"],
+      "estTokens": 210
+    },
+    "ai-adk": {
+      "description": "Google ADK agent builder, architecture, debugging, and snippet verification.",
+      "skills": ["adk-agent-builder", "adk-architecture", "adk-debug", "adk-verify-snippets"],
+      "estTokens": 145
+    },
+    "orchestration": {
+      "description": "Dual-Hemisphere Cognitive Mesh (agx), Gemini Web relay, Antigravity SDK, and delegation fleet.",
+      "skills": ["agx-dual-brain", "gemini-web", "google-antigravity-sdk", "agy-delegate", "delegate-setup", "mcp-servers-toolkit"],
+      "estTokens": 195
+    }
+  }
+}
