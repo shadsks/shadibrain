@@ -2,6 +2,13 @@
 
 All notable changes to shadibrain are documented in this file.
 
+## [1.7.0] - 2026-12-29
+
+### Added
+- **Secret-Free Provider Health & Failover (`src/router/provider-health.js`)**: Jittered exponential backoff and cooldown tracking for 429/5xx failover without credentials on disk.
+- **Portable Team Config Bundles (`src/core/bundle-io.js`)**: DLP-redacted team config export/import.
+- **Cross-OS Python 3.11+ Discovery (`src/core/python-bin.js`)**: Automatic `python3`/`python`/`py -3` fallback across Windows, macOS, and Linux.
+
 ## [1.6.0] - 2026-12-29
 
 ### Added
