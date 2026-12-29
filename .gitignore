@@ -13,3 +13,4 @@ logs/
 backups/
 .DS_Store
 Thumbs.db
+engine/target/
