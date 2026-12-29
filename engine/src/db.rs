@@ -4,24 +4,22 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-fn default_shadibrain_home() -> PathBuf {
-    if let Ok(sb) = env::var("SHADIBRAIN_HOME") {
-        if !sb.trim().is_empty() {
-            return PathBuf::from(sb);
-        }
-    }
-    let home = env::var("HOME")
+fn default_home() -> PathBuf {
+    env::var("SHADIBRAIN_HOME")
+        .or_else(|_| env::var("HOME"))
         .or_else(|_| env::var("USERPROFILE"))
-        .unwrap_or_else(|_| ".".to_string());
-    PathBuf::from(home).join(".claude").join("shadibrain")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join(".shadibrain")
 }
 
 fn resolve_db_path() -> PathBuf {
-    env::var("SB_DB_PATH")
+    env::var("SHADIBRAIN_DB_PATH")
+        .or_else(|_| env::var("SB_DB_PATH"))
         .ok()
         .filter(|s| !s.trim().is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| default_shadibrain_home().join("runtime").join("shadibrain.db"))
+        .unwrap_or_else(|| default_home().join("runtime").join("shadibrain.db"))
 }
 
 fn configure_pragmas(conn: &Connection) -> Result<()> {

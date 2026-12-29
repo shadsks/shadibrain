@@ -1,0 +1,15 @@
+// Blood Policy Module: statusline.bl
+// Pure, zero-network statusline health badge formatter.
+// Compile target (when `blood` CLI is installed): policies/build/statusline.wasm
+
+effect Pure {}
+
+pub fn format_health_badge(healthy_accounts: i32, error_count: i32) -> String / Pure {
+    if healthy_accounts <= 0 || error_count >= 5 {
+        return "CRIT";
+    }
+    if error_count > 0 {
+        return "WARN";
+    }
+    return "OK";
+}

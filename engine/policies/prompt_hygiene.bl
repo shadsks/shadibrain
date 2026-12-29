@@ -1,0 +1,21 @@
+// Blood Policy Module: prompt_hygiene.bl
+// Pure, zero-network DLP prompt hygiene check for accidental raw secret pastes.
+// Compile target (when `blood` CLI is installed): policies/build/prompt_hygiene.wasm
+
+effect Pure {}
+
+pub fn check_prompt(prompt: String) -> String / Pure {
+    if contains(prompt, "BEGIN PRIVATE KEY") {
+        return "block:secret_private_key";
+    }
+    if contains(prompt, "ghp_") {
+        return "block:secret_github_pat";
+    }
+    if contains(prompt, "sk-ant-") {
+        return "block:secret_anthropic_key";
+    }
+    if contains(prompt, "AIzaSy") {
+        return "block:secret_google_api_key";
+    }
+    return "allow";
+}

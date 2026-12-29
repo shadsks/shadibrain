@@ -1,0 +1,15 @@
+// Blood Policy Module: quota_shield.bl
+// Pure, zero-network Quota Shield advisory policy.
+// Compile target (when `blood` CLI is installed): policies/build/quota_shield.wasm
+
+effect Pure {}
+
+pub fn check_quota_shield(burn_pct: i32, web_pool_ready: bool) -> String / Pure {
+    if burn_pct >= 85 && web_pool_ready {
+        return "advisory:activate_quota_shield";
+    }
+    if burn_pct >= 95 && !web_pool_ready {
+        return "block:quota_exhausted";
+    }
+    return "allow";
+}

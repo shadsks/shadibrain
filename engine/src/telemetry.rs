@@ -4,19 +4,12 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub fn db_path() -> PathBuf {
-    if let Ok(sb) = std::env::var("SHADIBRAIN_HOME") {
-        if !sb.trim().is_empty() {
-            return PathBuf::from(sb).join("runtime").join("shadibrain-telemetry.db");
-        }
-    }
-    let home = std::env::var("HOME")
-        .or_else(|_| std::env::var("USERPROFILE"))
-        .unwrap_or_else(|_| ".".to_string());
+    let home = std::env::var("USERPROFILE").unwrap_or_else(|_| ".".to_string());
     PathBuf::from(home)
         .join(".claude")
-        .join("shadibrain")
+        .join("superbrain")
         .join("runtime")
-        .join("shadibrain-telemetry.db")
+        .join("sb-engine-telemetry.db")
 }
 
 fn open_db() -> rusqlite::Result<Connection> {

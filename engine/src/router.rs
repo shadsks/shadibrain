@@ -5,24 +5,24 @@ use std::fs;
 
 use std::path::PathBuf;
 
-fn default_shadibrain_home() -> PathBuf {
-    if let Ok(sb) = env::var("SHADIBRAIN_HOME") {
-        if !sb.trim().is_empty() {
-            return PathBuf::from(sb);
-        }
-    }
-    let home = env::var("HOME")
+fn default_home() -> PathBuf {
+    env::var("SHADIBRAIN_HOME")
+        .or_else(|_| env::var("HOME"))
         .or_else(|_| env::var("USERPROFILE"))
-        .unwrap_or_else(|_| ".".to_string());
-    PathBuf::from(home).join(".claude").join("shadibrain")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."))
+        .join(".shadibrain")
 }
 
-fn read_json_env(env_key: &str, default_path: PathBuf) -> Option<Value> {
+const DEFAULT_ROUTE_MATRIX: &str = "route-matrix.json";
+const DEFAULT_ACCT_HEALTH: &str = "runtime/account-health.json";
+
+fn read_json_env(env_key: &str, default_rel: &str) -> Option<Value> {
     let path = env::var(env_key)
         .ok()
         .filter(|v| !v.trim().is_empty())
         .map(PathBuf::from)
-        .unwrap_or(default_path);
+        .unwrap_or_else(|| default_home().join(default_rel));
     let raw = fs::read_to_string(path).ok()?;
     serde_json::from_str(&raw).ok()
 }
@@ -89,8 +89,8 @@ fn quota_action_for_burn(burn_pct: u32) -> &'static str {
 }
 
 pub fn resolve_route(route: &str, burn_pct: u32) -> Value {
-    let matrix = read_json_env("SB_ROUTE_MATRIX", default_shadibrain_home().join("route-matrix.json"));
-    let health = read_json_env("SB_ACCT_HEALTH", default_shadibrain_home().join("runtime").join("account-health.json"));
+    let matrix = read_json_env("SB_ROUTE_MATRIX", DEFAULT_ROUTE_MATRIX);
+    let health = read_json_env("SB_ACCT_HEALTH", DEFAULT_ACCT_HEALTH);
 
     let chain: Vec<Value> = matrix
         .as_ref()
@@ -143,7 +143,7 @@ pub fn resolve_route(route: &str, burn_pct: u32) -> Value {
 }
 
 pub fn health_summary() -> Value {
-    let Some(health) = read_json_env("SB_ACCT_HEALTH", default_shadibrain_home().join("runtime").join("account-health.json")) else {
+    let Some(health) = read_json_env("SB_ACCT_HEALTH", DEFAULT_ACCT_HEALTH) else {
         return json!({
             "available": false,
             "total": 0,

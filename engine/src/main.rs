@@ -1,4 +1,5 @@
 mod bandit;
+mod catalog;
 mod db;
 mod guards;
 mod intel;
@@ -6,10 +7,12 @@ mod ledger;
 mod lifecycle;
 mod loop_breaker;
 mod mcp;
+mod mcp_proxy;
 mod policy;
 mod router;
 mod statusline;
 mod telemetry;
+mod v11_hotpath;
 
 use serde::{Deserialize, Serialize};
 use std::env;
@@ -287,8 +290,25 @@ fn main() {
             }
         }
         "statusline" => println!("{}", statusline::render_statusline()),
+        "catalog" => {
+            let show_all = args.iter().any(|a| a == "--all");
+            println!("{}", v11_hotpath::render_catalog_summary(show_all));
+        }
+        "run" => {
+            let Some(tok) = args.get(2) else {
+                eprintln!("Usage: sb-engine run <id|slug> [arg]");
+                std::process::exit(2);
+            };
+            let arg = args.get(3).map(|s| s.as_str()).unwrap_or("");
+            let res = v11_hotpath::run_engine(tok, arg);
+            println!("{}", serde_json::to_string_pretty(&res).unwrap());
+        }
         "mcp" => {
             mcp::serve_stdio();
+        }
+        "mcp-proxy" => {
+            let code = mcp_proxy::serve_proxy(&args[2..]);
+            std::process::exit(code);
         }
         _ => {
             eprintln!("Usage: sb-engine <status|statusline|hook <event>|loop ...|bandit ...|db-stats|index <path>|query <sym>|blast <sym>|dedup <path> <turn>|route <route> [burn_pct]|health|ledger <next|list|set>|mcp>");

@@ -1,0 +1,34 @@
+// Blood Policy Module: design_unslop.bl
+// Pure, zero-network Design Anti-Slop Gate for UI files (.tsx/.jsx/.css/.html/.svg).
+// Compile target (when `blood` CLI is installed): policies/build/design_unslop.wasm
+
+effect Pure {}
+
+pub fn check_design_unslop(content: String) -> String / Pure {
+    if content.contains("Inter")
+        || content.contains("Geist")
+        || content.contains("Roboto")
+        || content.contains("Space Grotesk")
+        || content.contains("JetBrains Mono")
+    {
+        return "block:design_unslop_banned_font";
+    }
+    if content.contains("bg-clip-text")
+        || content.contains("-webkit-background-clip: text")
+        || content.contains("background-clip: text")
+    {
+        return "block:design_unslop_gradient_text";
+    }
+    if content.contains("liquid-glass") || content.contains("liquid glass") {
+        return "block:design_unslop_liquid_glass";
+    }
+    if content.contains("Sparkles")
+        || content.contains("\u{2728}")
+        || content.contains("\u{1F680}")
+        || content.contains("\u{1F525}")
+        || content.contains("\u{1F4A1}")
+    {
+        return "block:design_unslop_sparkle_or_emoji_icon";
+    }
+    return "allow";
+}

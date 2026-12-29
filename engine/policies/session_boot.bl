@@ -1,0 +1,19 @@
+// Blood Policy Module: session_boot.bl
+// Pure, zero-network session boot mode and scale gate classifier.
+// Compile target (when `blood` CLI is installed): policies/build/session_boot.wasm
+
+effect Pure {}
+
+pub fn decide_boot_mode(open_ledger_count: i32, dirty_file_count: i32) -> String / Pure {
+    if open_ledger_count >= 5 || dirty_file_count >= 10 {
+        return "full";
+    }
+    return "compact";
+}
+
+pub fn decide_scale_gate(open_ledger_count: i32, dirty_file_count: i32) -> String / Pure {
+    if open_ledger_count >= 3 || dirty_file_count >= 8 {
+        return "LARGE";
+    }
+    return "SMALL";
+}

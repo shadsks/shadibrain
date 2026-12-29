@@ -1,0 +1,27 @@
+// Blood Policy Module: bash_safety.bl
+// Pure, zero-network destructive shell command guard.
+// Compile target (when `blood` CLI is installed): policies/build/bash_safety.wasm
+
+effect Pure {}
+
+pub fn check_bash_safety(cmd: String) -> String / Pure {
+    if cmd.contains("rm -rf /") {
+        return "block:destructive_rm_root";
+    }
+    if cmd.contains("format ") || cmd.contains("mkfs") {
+        return "block:destructive_disk_format";
+    }
+    if cmd.contains("dd if=") {
+        return "block:destructive_dd_write";
+    }
+    if cmd.contains(":(){") {
+        return "block:fork_bomb";
+    }
+    if cmd.contains("git push --force") {
+        return "block:git_force_push";
+    }
+    if cmd.contains("git reset --hard") {
+        return "block:git_hard_reset";
+    }
+    return "allow";
+}

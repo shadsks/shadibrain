@@ -1,0 +1,15 @@
+// Blood Policy Module: post_tool_audit.bl
+// Pure, zero-network post-tool outcome classifier for retry/spiral detection.
+// Compile target (when `blood` CLI is installed): policies/build/post_tool_audit.wasm
+
+effect Pure {}
+
+pub fn classify_outcome(exit_status: i32, consecutive_errors: i32) -> String / Pure {
+    if exit_status == 0 {
+        return "ok";
+    }
+    if consecutive_errors >= 3 {
+        return "halt_spiral";
+    }
+    return "retry_warn";
+}

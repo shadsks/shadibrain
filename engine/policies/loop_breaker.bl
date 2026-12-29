@@ -1,0 +1,12 @@
+// Blood Policy Module: loop_breaker.bl
+// Model-checked retry/stall state machine (zero deadlocks).
+// Compile target (when `blood` CLI is installed): policies/build/loop_breaker.wasm
+
+effect Pure {}
+
+pub fn next_action(consecutive_failures: i32, max_retries: i32) -> String / Pure {
+    if consecutive_failures >= max_retries {
+        return "halt:loop_breaker_tripped";
+    }
+    return "continue";
+}

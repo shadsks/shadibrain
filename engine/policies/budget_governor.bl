@@ -1,0 +1,15 @@
+// Blood Policy Module: budget_governor.bl
+// Pure, zero-network token and quota velocity governor.
+// Compile target (when `blood` CLI is installed): policies/build/budget_governor.wasm
+
+effect Pure {}
+
+pub fn check_budget(burn_pct: i32, pool_ready: bool) -> String / Pure {
+    if burn_pct >= 95 && !pool_ready {
+        return "block:quota_exhausted";
+    }
+    if burn_pct >= 80 && pool_ready {
+        return "warn:shift_to_agx";
+    }
+    return "allow";
+}

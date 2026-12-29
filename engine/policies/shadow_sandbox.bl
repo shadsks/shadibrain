@@ -1,0 +1,16 @@
+// Blood Policy Module: shadow_sandbox.bl
+// Pure, zero-network, read-only DLP + slop gate.
+// Compile target (when `blood` CLI is installed): policies/build/shadow_sandbox.wasm
+
+effect Pure {}
+
+pub fn check_dlp(payload: String) -> String / Pure {
+    if payload.contains("BEGIN PRIVATE KEY")
+        || payload.contains("ghp_")
+        || payload.contains("sk-ant-")
+        || payload.contains("AIzaSy")
+    {
+        return "block:dlp_secret_marker";
+    }
+    return "allow";
+}

@@ -1,0 +1,36 @@
+// Blood Policy Module: approval_gate.bl
+// Pure, zero-network approval gate for high-impact operations.
+// Compile target (when `blood` CLI is installed): policies/build/approval_gate.wasm
+
+effect Pure {}
+
+pub fn check_approval_gate(payload: String) -> String / Pure {
+    if payload.contains("DROP TABLE")
+        || payload.contains("ALTER TABLE")
+        || payload.contains("prisma migrate deploy")
+        || payload.contains("alembic upgrade")
+        || payload.contains("diesel migration run")
+        || payload.contains("sqlx migrate run")
+    {
+        return "block:approval_required_schema_migration";
+    }
+    if payload.contains("git push --force") || payload.contains("git push -f") {
+        return "block:approval_required_force_push";
+    }
+    if payload.contains("deploy --prod")
+        || payload.contains("vercel --prod")
+        || payload.contains("terraform apply")
+        || payload.contains("kubectl apply")
+        || payload.contains("helm upgrade")
+    {
+        return "block:approval_required_prod_deploy";
+    }
+    if payload.contains("chmod 777")
+        || payload.contains("GRANT ALL")
+        || payload.contains("sudoers")
+        || payload.contains("iam policy")
+    {
+        return "block:approval_required_auth_permission_change";
+    }
+    return "allow";
+}

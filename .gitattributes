@@ -1,4 +1,6 @@
-# Exclude docs, benchmarks, and test fixtures from GitHub Linguist language stats
+# Exclude legacy Python boosters, docs, benchmarks, and test fixtures from GitHub Linguist stats
+boosters/** linguist-vendored
+tools/** linguist-vendored
 docs/** linguist-documentation
 bench/** linguist-vendored
 tests/** linguist-vendored
