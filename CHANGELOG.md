@@ -2,6 +2,12 @@
 
 All notable changes to shadibrain are documented in this file.
 
+## [1.6.0] - 2026-12-29
+
+### Added
+- **Curated Modular Skill Packs (`skills/registry.json`, `src/skills/pack-loader.js`)**: 10 progressive-disclosure skill packs aligned to Superbrain v3.5 (`engineering`, `security`, `planning`, `execution`, `context`, `blood-browser`, `bloodbag`, `ai-gemini`, `ai-adk`, `orchestration`) with hard `9,500`-char router cap enforcement.
+- **Obsidian Vault Scaffold (`presets/obsidian-vault/scaffold.js`)**: Zero-hardcoded-path vault folder scaffolder with `--dry-run` support.
+
 ## [1.5.0] - 2026-12-29
 
 ### Added
