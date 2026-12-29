@@ -1,6 +1,6 @@
 # Optional Inkling Local Job Queue, Triage & HTTP API
 
-ShadiBrain's Inkling modules are **100% optional** and run entirely offline with zero external dependencies. They let you queue background housekeeping tasks, classify incoming issues/tasks into `P0`-`P3` priorities, run deterministic diff pre-reviews and fuzz matrices, and inspect or manage the local queue over a loopback-only HTTP API.
+shadibrain's Inkling modules are **100% optional** and run entirely offline with zero external dependencies. They let you queue background housekeeping tasks, classify incoming issues/tasks into `P0`-`P3` priorities, run deterministic diff pre-reviews and fuzz matrices, and inspect or manage the local queue over a loopback-only HTTP API.
 
 ## Components
 

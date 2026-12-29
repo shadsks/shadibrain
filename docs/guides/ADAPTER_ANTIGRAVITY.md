@@ -1,6 +1,6 @@
 # Antigravity IDE & CLI Adapter (`adapters/antigravity/`)
 
-Wire ShadiBrain's deterministic safety hooks, AEP capability lattice, and 25 zero-token boosters into Google Antigravity in one command:
+Wire shadibrain's deterministic safety hooks, AEP capability lattice, and 25 zero-token boosters into Google Antigravity in one command:
 
 ```bash
 shadibrain init --host antigravity --profile standard --yes

@@ -180,7 +180,7 @@ In plain words: one set of safety checks, plugged into every AI tool you use, th
 
 ## Local AST Code Graph (`shadibrain graph`) vs Symbol Index (`shadibrain boost query|blast`)
 
-ShadiBrain includes two complementary zero-token code intelligence engines. Choosing the right one avoids redundant scans and gives faster, tighter context:
+shadibrain includes two complementary zero-token code intelligence engines. Choosing the right one avoids redundant scans and gives faster, tighter context:
 
 | Dimension | `shadibrain graph` (`src/memory/graphify-local.js`) | `shadibrain boost query\|blast` (`boosters/sb_boost.py`) |
 | :--- | :--- | :--- |

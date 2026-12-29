@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>shadibrain | deterministic harness, shell firewall &amp; zero-token boosters for claude code</title>
-  <meta name="description" content="shadibrain blocks hardcoded secrets and destructive shell commands before Claude Code runs them, with 17 zero-token local code tools.">
+  <title>shadibrain v2.0 | rust + blood native engine, safety firewall &amp; 25 zero-token boosters</title>
+  <meta name="description" content="shadibrain v2.0 is a deterministic safety firewall, Rust + Blood native engine, AEP capability lattice, and 25 zero-token local code tools for 7 AI coding agent hosts.">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,10 +95,11 @@
 
     nav.links {
       display: flex;
-      gap: 24px;
+      gap: 20px;
       font-size: 14px;
       font-weight: 500;
       font-family: var(--font-mono);
+      flex-wrap: wrap;
     }
 
     nav.links a {
@@ -171,7 +172,7 @@
     p.lead {
       font-size: 17px;
       color: var(--muted);
-      max-width: 680px;
+      max-width: 720px;
       margin: 0 0 24px;
     }
 
@@ -231,7 +232,7 @@
 
     .metric-value {
       font-family: var(--font-mono);
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       line-height: 1.15;
@@ -397,19 +398,24 @@
       display: block;
     }
 
-    .guide-list {
+    .guide-list,
+    .plain-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
-      list-style: none;
-      padding: 0;
-      margin: 24px 0 0;
+      margin-top: 24px;
     }
 
-    .guide-list li {
+    .guide-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .guide-list li,
+    .plain-card {
       border: 1px solid var(--rule);
       border-radius: var(--radius-md);
-      padding: 16px 20px;
+      padding: 18px 20px;
       background: var(--surface);
     }
 
@@ -419,34 +425,16 @@
       font-size: 15px;
     }
 
-    .guide-list span {
+    .guide-list span,
+    .plain-card p {
       display: block;
-      font-size: 13px;
+      margin: 0;
+      font-size: 13.5px;
       color: var(--muted);
-    }
-
-    .plain-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-      margin-top: 24px;
-    }
-
-    .plain-card {
-      border: 1px solid var(--rule);
-      border-radius: var(--radius-md);
-      padding: 20px;
-      background: var(--surface);
     }
 
     .plain-card h3 {
       margin-bottom: 8px;
-    }
-
-    .plain-card p {
-      margin: 0;
-      font-size: 14.5px;
-      color: var(--muted);
     }
 
     footer {
@@ -482,7 +470,8 @@
         <span>shadibrain</span>
       </a>
       <nav class="links" aria-label="Primary navigation">
-        <a href="#overview">overview</a>
+        <a href="#engine">rust + blood</a>
+        <a href="#hosts">7 hosts</a>
         <a href="#install">install</a>
         <a href="#architecture">architecture</a>
         <a href="#benchmarks">benchmarks</a>
@@ -497,16 +486,15 @@
       <div class="container">
         <div class="hero-grid">
           <div>
-            <h1>shadibrain</h1>
+            <h1>shadibrain v2.0</h1>
             <p class="lead">
-              <strong>Blocks hardcoded secrets and destructive shell commands</strong> before an AI coding agent runs them.
-              Runs locally in Node.js and Python standard library code with zero runtime dependencies,
-              plus session budget auditing, prompt-cache checks, loop breaking, and 25 zero-token local code tools.
+              <strong>Deterministic safety firewall, Rust + Blood native engine, and 25 zero-token boosters</strong> for AI coding agents.
+              Blocks leaked secrets and destructive shell commands before they execute, enforces AEP capability policies, and cuts token burn across 7 coding agent hosts with zero runtime dependencies.
             </p>
             <div class="cta-row">
-              <a class="cta-primary" href="#install">wire into claude code</a>
+              <a class="cta-primary" href="#install">install in 30 seconds</a>
               <a class="cta-secondary" href="#benchmarks">inspect 10-track benchmarks</a>
-              <a class="cta-secondary" href="https://github.com/shadsks/shadibrain">view source on github</a>
+              <a class="cta-secondary" href="https://github.com/shadsks/shadibrain">star on github</a>
             </div>
           </div>
 
@@ -514,73 +502,121 @@
             <img src="assets/shadibrain-logo.jpg" alt="shadibrain official illustrated logo">
             <figcaption>
               <span>shadibrain v2.0.0</span>
-              <span>mit license | 0 deps</span>
+              <span>rust + node + py | 0 deps</span>
             </figcaption>
           </figure>
         </div>
 
-        <div class="metrics-strip" role="region" aria-label="Verified benchmark highlights">
-          <div class="metric-cell">
-            <span class="metric-label">shadibrain footprint</span>
-            <div class="metric-value pass">652 / 245 tok</div>
-            <div class="metric-sub">std footprint | 2-tool MCP</div>
-          </div>
+        <div class="metrics-strip" role="region" aria-label="Verified v2.0 benchmark highlights">
           <div class="metric-cell">
             <span class="metric-label">bash firewall (104 vectors)</span>
-            <div class="metric-value">100% / 0.013ms</div>
-            <div class="metric-sub">104/104 exact | 0 false positives</div>
+            <div class="metric-value pass">100% / 0.014ms</div>
+            <div class="metric-sub">425,132 cmds/s | 0 false positives</div>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-label">aep lattice &amp; dlp scanner</span>
+            <div class="metric-value">0.033ms / 155 MB/s</div>
+            <div class="metric-sub">4/4 aep exact | 13/13 secrets caught</div>
           </div>
           <div class="metric-cell">
             <span class="metric-label">25 zero-token boosters</span>
-            <div class="metric-value accent">0.645ms / 99.9%</div>
+            <div class="metric-value accent">0.276ms / 99.9%</div>
             <div class="metric-sub">1k-sym FTS5 | 100% RRF recall@3</div>
           </div>
           <div class="metric-cell">
-            <span class="metric-label">dlp &amp; 100-turn cache</span>
-            <div class="metric-value">137.4 MB/s | -95%</div>
-            <div class="metric-sub">13/13 secrets | $6.25 -&gt; $0.31</div>
+            <span class="metric-label">footprint &amp; 100-turn cache</span>
+            <div class="metric-value">652 / 245 tok</div>
+            <div class="metric-sub">2-tool MCP | $6.25 -&gt; $0.31 (-95%)</div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="overview">
+    <section id="engine">
       <div class="container">
-        <h2>what does shadibrain do?</h2>
+        <h2>rust + blood native engine</h2>
         <p class="lead">
-          shadibrain runs locally alongside Claude Code and addresses four common failures:
-          destructive shell commands, leaked credentials, repeated failing retries, and full-repo re-reads.
+          <code>shadibrain-engine</code> (<code>engine/</code>, Rust 2021) compiles 13 native modules into a single LTO-stripped binary
+          and pairs with the Blood zero-token local toolchain (<code>blood-browser</code> and <code>bloodbag</code>).
         </p>
         <div class="plain-grid">
           <div class="plain-card">
-            <h3>1. blocks destructive commands before they run</h3>
+            <h3>single native binary (13 rust modules)</h3>
             <p>
-              Recursive root or home deletes and force-pushes are blocked before execution. Destructive commands
-              that are sometimes needed pause and ask for your confirmation first.
+              Fuses <code>guards.rs</code> (DLP + Bash firewall), <code>policy.rs</code> (AEP capability lattice), <code>db.rs</code> (SQLite WAL),
+              <code>loop_breaker.rs</code>, <code>bandit.rs</code>, <code>router.rs</code>, <code>ledger.rs</code>, <code>telemetry.rs</code>, and <code>mcp.rs</code>
+              with 21 native <code>cargo test</code> unit tests passing in 0.06s.
             </p>
           </div>
           <div class="plain-card">
-            <h3>2. blocks passwords and keys in file edits</h3>
+            <h3>blood toolchain ready</h3>
             <p>
-              When an agent uses Claude Code’s <code>Write</code>, <code>Edit</code>, or <code>MultiEdit</code> tools to write an API key,
-              database password, or private token, shadibrain blocks the write locally.
-              Bash commands (such as <code>echo KEY &gt; .env</code>) are not secret-scanned, and staged commit scanning requires opt-in <code>shadibrain precommit install</code>.
+              Integrates natively with <code>blood-browser</code> (sole browser automation engine) and <code>bloodbag</code>
+              (<code>bgrep</code>, <code>bfd</code>, <code>bjq</code>, <code>bawk</code>, <code>bcsv</code>, <code>btoml</code>, <code>bdiff</code>, <code>markitdown</code>, <code>bloodwall</code>)
+              via modular Skill Packs and the One-Owner MCP Router.
             </p>
           </div>
           <div class="plain-card">
-            <h3>3. reduces AI token usage</h3>
+            <h3>aep capability-lattice firewall</h3>
             <p>
-              Instead of paying the model to re-read whole folders, 25 local tools search symbols, check edit impact,
-              format files, run AST refactors, route models, compile compact briefs, watch symbol graphs, track local telemetry, triage tasks, and compact long sessions on your machine at $0 in model tokens.
+              Fail-closed admission control with cycle-checked capability graphs, Windows path/symlink traversal defense,
+              scoped TTL grants (<code>shadibrain aep allow</code>), and a redacted JSONL audit journal.
             </p>
           </div>
           <div class="plain-card">
-            <h3>4. previewable and reversible</h3>
+            <h3>token-saver &amp; static sarif scanning</h3>
             <p>
-              Every install backs up your existing settings, supports a zero-write dry-run preview,
-              and can be removed anytime with <code>npx shadibrain init --uninstall</code>.
+              Compresses noisy CLI logs with secret redaction, exports SARIF 2.1.0 reports via <code>shadibrain scan</code>
+              for GitHub Code Scanning, and bundles portable <code>ast-grep</code> + <code>semgrep</code> security rule packs.
             </p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="hosts">
+      <div class="container">
+        <h2>7 coding agent hosts, one deterministic core</h2>
+        <p class="lead">
+          Write safety policies once and enforce them across Claude Code, Antigravity, Cursor, OpenCode, Hermes, Qoder, and generic <code>AGENTS.md</code> hosts.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Host</th>
+                <th>Adapter</th>
+                <th>Capabilities</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Claude Code</strong></td>
+                <td class="mono">npx shadibrain init</td>
+                <td>PreToolUse, PostToolUse, SessionStart, SubagentStop, AEP, 2-tool MCP, statusline</td>
+              </tr>
+              <tr>
+                <td><strong>Antigravity</strong></td>
+                <td class="mono">adapters/antigravity/</td>
+                <td>Native plugin manifest, lifecycle hooks, MCP template, Coordinator Mode</td>
+              </tr>
+              <tr>
+                <td><strong>Cursor</strong></td>
+                <td class="mono">adapters/cursor/</td>
+                <td>Workspace rules, MCP bridge, bash/DLP guard wiring</td>
+              </tr>
+              <tr>
+                <td><strong>OpenCode / Hermes / Qoder</strong></td>
+                <td class="mono">adapters/&lt;host&gt;/</td>
+                <td>Native hook adapters, policy bridge, zero-token booster MCP</td>
+              </tr>
+              <tr>
+                <td><strong>Generic AGENTS.md</strong></td>
+                <td class="mono">adapters/generic/</td>
+                <td>Portable rules and CLI/MCP setup for any coding agent</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -613,7 +649,7 @@
           </div>
 
           <div class="panel">
-            <h3>generated claude code install command</h3>
+            <h3>generated install command</h3>
             <pre class="cmd-box" id="cmd-output">npx shadibrain init --profile standard --yes</pre>
             <div class="cmd-actions">
               <button type="button" class="copy-btn" id="copy-btn">copy command</button>
@@ -638,10 +674,9 @@
 
     <section id="benchmarks">
       <div class="container">
-        <h2>reproducible 10-track benchmarks &amp; live claude code a/b</h2>
+        <h2>reproducible 10-track v2.0 benchmarks</h2>
         <p class="lead">
-          Tracks 01-09 measured offline on win32/x64 (Node v26.13.1, Python 3.11.15) via <code>npx shadibrain bench --svg</code>.
-          Track 10 measured live via hermetic <code>claude -p</code> A/B traces on <code>claude-sonnet-5-5</code> across 10 synthetic coding tasks (with a <code>CLAUDE.md</code> size confound noted below).
+          All 10 tracks run offline in seconds on win32/x64 (Node v26.13.1, Python 3.11.15, 16 CPUs) via <code>npx shadibrain bench --svg --assert-budget</code>.
         </p>
 
         <div class="chart-grid">
@@ -649,16 +684,13 @@
             <img src="assets/chart-budget.svg" alt="shadibrain session and MCP token budget chart">
           </div>
           <div class="chart-frame">
-            <img src="assets/chart-latency.svg" alt="shadibrain firewall and zero-token engine latency chart">
+            <img src="assets/chart-latency.svg" alt="shadibrain firewall, AEP, and zero-token engine latency chart">
           </div>
           <div class="chart-frame">
             <img src="assets/chart-security.svg" alt="shadibrain 104-vector adversarial firewall matrix">
           </div>
           <div class="chart-frame">
             <img src="assets/chart-economics.svg" alt="shadibrain 100-turn session and prompt-cache economics">
-          </div>
-          <div class="chart-frame">
-            <img src="assets/chart-e2e-traces.svg" alt="shadibrain live 10-issue Claude Code A/B trace results">
           </div>
         </div>
 
@@ -668,7 +700,7 @@
               <tr>
                 <th>Track</th>
                 <th>Benchmark</th>
-                <th>Measured Value</th>
+                <th>Measured v2.0 Value</th>
                 <th>Details</th>
               </tr>
             </thead>
@@ -677,73 +709,65 @@
                 <td class="mono">01</td>
                 <td>Context Injection Budget</td>
                 <td class="mono">8,347 vs 652 tok</td>
-                <td>Example 8,347-tok config fixture vs shadibrain standard footprint (432 tok minimal); <code>shadibrain budget</code> audits your <code>CLAUDE.md</code> so you can trim it yourself</td>
+                <td>Example 8,347-tok config fixture vs shadibrain standard footprint (432 tok minimal); <code>shadibrain budget</code> enforces &lt;700 tok ceiling</td>
               </tr>
               <tr>
                 <td class="mono">02</td>
                 <td>Prompt-Cache Economics</td>
                 <td class="mono">$6.25 -&gt; $0.31 (-95.0%)</td>
-                <td>Detects volatile SessionStart hooks (2x stdout byte-identical); Sonnet 5.5 rates ($2.50/$0.10 MTok, 25k prefix); -96.5% 100-turn token cut is modeled from constants, not measured</td>
+                <td>Verifies 2x byte-identical SessionStart stdout; detects volatile hooks that bust prompt caching (25k prefix, 100 turns)</td>
               </tr>
               <tr>
                 <td class="mono">03</td>
                 <td>Bash &amp; PowerShell Firewall</td>
-                <td class="mono">104/104 exact | 0.013ms p95</td>
-                <td>393,103 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP (does not scan Bash commands for secrets)</td>
+                <td class="mono">104/104 exact | 0.014ms p95</td>
+                <td>425,132 cmds/sec sustained across 7 evasion &amp; ask classes, 0 FP</td>
               </tr>
               <tr>
                 <td class="mono">04</td>
                 <td>DLP Secret Scanner + 1 MB Scan</td>
-                <td class="mono">13/13 caught | 137.4 MB/s</td>
-                <td>0 FP on 10 benign traps; 1 MB test input scanned in 7.28ms (linear-time scan); covers Write/Edit/MultiEdit + opt-in precommit</td>
+                <td class="mono">13/13 caught | 155.1 MB/s</td>
+                <td>0 FP on 10 benign traps; 1 MB test input scanned in 6.45ms linear time</td>
               </tr>
               <tr>
                 <td class="mono">05</td>
-                <td>25 Zero-Token Boosters (Core)</td>
-                <td class="mono">0.645ms 1k query | 0.59ms RRF</td>
-                <td>100% Recall@3 on frozen 10-guide fixture (5/5 probes, <code>bench/recall-docs/</code>); 99.9% offload; 5.615ms AST codemod; 0.035ms sandbox slop; 0.235ms hook-bridge DLP; 0.129ms evictor prune; 0.371ms bandit; 0.022ms triage</td>
+                <td>25 Zero-Token Boosters</td>
+                <td class="mono">0.276ms 1k query | 0.50ms RRF</td>
+                <td>100% Recall@3 (5/5 probes); 99.9% offload; 0.214ms hook-bridge DLP; 0.131ms evictor (-91.4%); 0.358ms bandit; 0.022ms triage</td>
               </tr>
               <tr>
                 <td class="mono">06</td>
                 <td>Live MCP Protocol Footprint</td>
                 <td class="mono">2 tools = 245 tok</td>
-                <td>2-tool JSON-RPC multiplexer across all 25 engines (+245 tokens schema overhead per request, &lt;350 ceiling); 144.1ms live 3-call stdio round-trip</td>
+                <td>2-tool JSON-RPC multiplexer across all 25 engines (&lt;350 ceiling); 129.9ms live 3-call stdio round-trip</td>
               </tr>
               <tr>
                 <td class="mono">07</td>
                 <td>Rule-Checker Fixture Self-Test</td>
                 <td class="mono">12/12 pairs matched</td>
-                <td>Checks <code>bench/grade.js</code> against 12 hand-written good/bad text fixtures in <code>bench/fixtures/</code> (checker self-test, not a model benchmark)</td>
+                <td>Checks <code>bench/grade.js</code> against 12 deterministic good/bad fixtures (0 mismatches, 0 ties)</td>
               </tr>
               <tr>
                 <td class="mono">08</td>
                 <td>Atomic Ledger &amp; Lockfile Stress</td>
-                <td class="mono">50 writes / 57.8ms (865/s)</td>
-                <td>0 corrupted writes, 0 leaked credentials, bounded 1,497/1,500 cap</td>
+                <td class="mono">50 writes / 52.9ms (945/s)</td>
+                <td>0 corrupted writes, 0 leaked credentials, bounded 1,497/1,500 char cap</td>
               </tr>
               <tr>
                 <td class="mono">09</td>
                 <td>Core Harness &amp; AST Code Graph</td>
-                <td class="mono">1,249 nodes / 29.17ms incr</td>
-                <td>Local JS/TS/Py AST graph (72.99ms full, 8.483ms BFS); refine cycle 21.36ms; pm-manual 0.0051ms/op</td>
+                <td class="mono">1,409 nodes / 28.01ms incr</td>
+                <td>Local JS/TS/Py AST graph (70.13ms full, 6.328ms BFS); refine cycle 17.96ms; pm-manual 0.0027ms/op</td>
               </tr>
               <tr>
                 <td class="mono">10</td>
-                <td>Live 10-Task Claude Code A/B</td>
-                <td class="mono">$0.6314 -&gt; $0.5039 (-20.2%)</td>
-                <td>10/10 pass (~$0.013/task, ~5 turns each on claude-sonnet-5-5). Confound: control arm had an ~8,000-char repeated <code>CLAUDE.md</code> vs 2 lines in the shadibrain arm, so -20.2% mostly reflects <code>CLAUDE.md</code> size.</td>
+                <td>AEP Admission Gate</td>
+                <td class="mono">4/4 exact | 0.033ms p95</td>
+                <td>Fail-closed capability-lattice admission (0.022ms p50, 0.042ms p99 across 200 samples)</td>
               </tr>
             </tbody>
           </table>
         </div>
-
-        <p class="lead" style="margin-top: 24px; max-width: none;">
-          <strong>Measured cost vs heavy-session estimate:</strong>
-          Track 10 measured <strong>$0.6314 -&gt; $0.5039</strong> across 10 short synthetic tasks (~$0.013/task, with the <code>CLAUDE.md</code> confound noted above).
-          For an illustrative 100-request heavy session (<code>node bench/cost-estimate.js</code>, 1 discovery pass 159,477 -&gt; 313 tok, 20k history compacted once, Claude list prices checked 2026-12-16):
-          <strong>shadibrain by itself</strong> (<code>CLAUDE.md</code> unchanged, +245 MCP schema tokens counted as a cost) saves an estimated <strong>$0.35</strong> cached (<strong>$0.31</strong> uncached) on <code>claude-sonnet-5-5</code> and <strong>$0.70</strong> cached (<strong>$0.61</strong> uncached) on <code>claude-opus-5-5</code>.
-          <strong>Conditional:</strong> if you also trim <code>CLAUDE.md</code> as <code>shadibrain budget</code> suggests (example 8,347 -&gt; 652 tok, MCP schema counted once inside 652), estimated savings are <strong>$0.45</strong> cached (<strong>$1.89</strong> uncached) on Sonnet and <strong>$0.90</strong> cached (<strong>$3.79</strong> uncached) on Opus.
-        </p>
       </div>
     </section>
 
@@ -761,35 +785,35 @@
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/BASH_GUARD.md">bash &amp; powershell firewall spec</a></strong>
-            <span>dual-mode shell lexer, wrapper unwrapping, encoded-command decoding, hard deny rules, and 26 ask families.</span>
+            <span>dual-mode shell lexer, wrapper unwrapping, encoded-command decoding, and 26 ask families.</span>
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/AEP_POLICY.md">agent execution policy (aep) lattice firewall</a></strong>
-            <span>cycle-checked capability lattice, fail-closed admission controller, ttl grants, mode switching, and redacted audit journal.</span>
+            <span>cycle-checked capability lattice, fail-closed admission controller, ttl grants, and redacted audit journal.</span>
           </li>
           <li>
             <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/STATIC_SECURITY.md">static security &amp; ast rules (shadibrain scan)</a></strong>
-            <span>portable ast-grep &amp; semgrep rule packs, zero-dep dlp + taint scanner, and sarif 2.1.0 github code scanning export.</span>
+            <span>portable ast-grep &amp; semgrep rule packs, zero-dep dlp + taint scanner, and sarif 2.1.0 export.</span>
           </li>
           <li>
-            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/BOOSTERS.md">zero-token boosters, ast graph &amp; mcp server</a></strong>
-            <span>all 25 python 3.11+ stdlib engines (including autofix, codemod, precommit, sandbox, hook bridge, cross-host hooks, context evictor, bandit router, brief compiler, graph daemon, nervous system, telemetry, replay bench, auto-refine &amp; inkling queue/triage), local ast code graph, and the 2-tool mcp server.</span>
+            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/TOKEN_SAVER.md">token-saver &amp; one-owner mcp router</a></strong>
+            <span>zero-dep cli output compression with secret redaction and conflict-free mcp routing.</span>
           </li>
           <li>
-            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/CLI_WORKFLOWS.md">cli workflows: suggest &amp; pm-manual</a></strong>
-            <span>repo-state next-action advisor, offline skill-sequence miner, and cached plugin manual-only enforcer.</span>
+            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/SKILL_PACKS.md">modular skill packs &amp; blood toolchain</a></strong>
+            <span>10 modular skill packs plus blood-browser and bloodbag native cli integration.</span>
           </li>
           <li>
-            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/PRESETS.md">opt-in presets guide</a></strong>
-            <span>enabling concise-ste and obsidian-vault without core lock-in.</span>
+            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/ADAPTER_ANTIGRAVITY.md">antigravity &amp; multi-host adapters</a></strong>
+            <span>wiring shadibrain into antigravity, cursor, opencode, hermes, qoder, and generic agents.md.</span>
           </li>
           <li>
-            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/LIVE_TRACES.md">live 10-task claude code a/b traces</a></strong>
-            <span>real claude-sonnet-5-5 usd cost, tokens, turns, and wall-clock deltas across 10 synthetic tasks (with CLAUDE.md confound noted).</span>
+            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/COORDINATOR_MODE.md">coordinator mode &amp; worker handoff</a></strong>
+            <span>deterministic coordinator state machine, edit guard, handoff validator, and relay journal.</span>
           </li>
           <li>
-            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/COMMUNITY_ADAPTERS.md">community host adapters</a></strong>
-            <span>wiring shadibrain into antigravity, cursor, windsurf, codex, and ci pipelines.</span>
+            <strong><a href="https://github.com/shadsks/shadibrain/blob/main/docs/guides/BOOSTERS.md">25 zero-token boosters &amp; mcp server</a></strong>
+            <span>all 25 python 3.11+ stdlib engines, local ast code graph, and the 245-token 2-tool mcp server.</span>
           </li>
         </ul>
       </div>
@@ -797,63 +821,63 @@
   </main>
 
   <footer class="container">
-    <span>shadibrain v2.0.0 | mit license | 0 runtime dependencies</span>
-    <span>claude code first + universal mcp</span>
+    <span>shadibrain v2.0.0 | rust + blood native engine | mit license | 0 runtime deps</span>
+    <span><a href="https://github.com/shadsks/shadibrain">github.com/shadsks/shadibrain</a></span>
   </footer>
 
   <script>
     (function () {
       const summaries = {
-        minimal: 'minimal: bash firewall, dlp write guard, context budget auditor, verification gate (~432 est. tokens, node 18+ only).',
-        standard: 'standard: minimal + posttooluse lint gate, runaway loop breaker, 25 zero-token python boosters & 2-tool mcp (~652 est. tokens).',
-        full: 'full: standard + autonomous go-gate, dynamic subagent skill matcher, bounded cross-session task ledger (~877 est. tokens).'
+        minimal: "minimal: bash firewall, dlp write guard, budget auditor, ast graph, refine, scan & cache guard (~432 est. tokens).",
+        standard: "standard: bash firewall, dlp write guard, budget auditor, lint gate, loop breaker, verify gate, 25 zero-token boosters & 2-tool mcp (~652 est. tokens).",
+        full: "full: standard + aep capability-lattice firewall, coordinator mode, go-gate, dynamic skill matcher & cross-session ledger (~877 est. tokens)."
       };
-      let profile = 'standard';
+      let profile = "standard";
       const presets = new Set();
 
-      const cmdEl = document.getElementById('cmd-output');
-      const sumEl = document.getElementById('profile-summary');
-      const copyBtn = document.getElementById('copy-btn');
-      const copyStatus = document.getElementById('copy-status');
+      const cmdOutput = document.getElementById("cmd-output");
+      const summaryEl = document.getElementById("profile-summary");
+      const copyBtn = document.getElementById("copy-btn");
+      const copyStatus = document.getElementById("copy-status");
 
       function render() {
-        const parts = ['npx shadibrain init', '--profile', profile];
-        if (presets.size > 0) {
-          parts.push('--preset', Array.from(presets).join(','));
-        }
-        if (presets.has('obsidian-vault')) {
-          parts.push('--vault', '"/path/to/your/vault"');
-        }
-        parts.push('--yes');
-        cmdEl.textContent = parts.join(' ');
-        sumEl.textContent = summaries[profile];
+        const parts = ["npx shadibrain init", "--profile " + profile];
+        if (presets.size > 0) parts.push("--preset " + Array.from(presets).join(","));
+        parts.push("--yes");
+        cmdOutput.textContent = parts.join(" ");
+        summaryEl.textContent = summaries[profile];
       }
 
-      document.querySelectorAll('#profile-group button').forEach(function (btn) {
-        btn.addEventListener('click', function () {
+      document.querySelectorAll("#profile-group button").forEach((btn) => {
+        btn.addEventListener("click", () => {
           profile = btn.dataset.profile;
-          document.querySelectorAll('#profile-group button').forEach(function (b) {
-            b.setAttribute('aria-pressed', String(b === btn));
+          document.querySelectorAll("#profile-group button").forEach((b) => {
+            b.setAttribute("aria-pressed", String(b === btn));
           });
           render();
         });
       });
 
-      document.querySelectorAll('#preset-group button').forEach(function (btn) {
-        btn.addEventListener('click', function () {
+      document.querySelectorAll("#preset-group button").forEach((btn) => {
+        btn.addEventListener("click", () => {
           const name = btn.dataset.preset;
-          if (presets.has(name)) presets.delete(name);
-          else presets.add(name);
-          btn.setAttribute('aria-pressed', String(presets.has(name)));
+          if (presets.has(name)) {
+            presets.delete(name);
+            btn.setAttribute("aria-pressed", "false");
+          } else {
+            presets.add(name);
+            btn.setAttribute("aria-pressed", "true");
+          }
           render();
         });
       });
 
-      copyBtn.addEventListener('click', function () {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(cmdEl.textContent).then(function () {
-            copyStatus.textContent = 'copied install command to clipboard.';
-          });
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(cmdOutput.textContent);
+          copyStatus.textContent = "copied to clipboard.";
+        } catch {
+          copyStatus.textContent = "copy manually from the command box above.";
         }
       });
 

@@ -1,4 +1,4 @@
-# ShadiBrain CLI Workflows: `suggest` and `pm-manual`
+# shadibrain CLI Workflows: `suggest` and `pm-manual`
 
 Two zero-dependency, zero-token CLI utilities help keep day-to-day agent sessions focused and under budget:
 

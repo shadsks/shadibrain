@@ -1,6 +1,6 @@
-# Migration Guide: Legacy `~/.claude` Setups to ShadiBrain
+# Migration Guide: Legacy `~/.claude` Setups to shadibrain
 
-This guide covers moving an existing Claude Code environment (monolithic `CLAUDE.md`, `claude-mem` SQLite stores, `mem0` memory records, or hand-wired `settings.json` hooks) onto **ShadiBrain** safely, with zero data loss and full rollback.
+This guide covers moving an existing Claude Code environment (monolithic `CLAUDE.md`, `claude-mem` SQLite stores, `mem0` memory records, or hand-wired `settings.json` hooks) onto **shadibrain** safely, with zero data loss and full rollback.
 
 ---
 
@@ -71,7 +71,7 @@ Re-running the importer is **idempotent**: unchanged notes are skipped byte-for-
 
 ---
 
-## 4. Wire ShadiBrain Into `~/.claude/settings.json`
+## 4. Wire shadibrain Into `~/.claude/settings.json`
 
 1. Preview exact hook & MCP edits without touching disk:
 
@@ -105,7 +105,7 @@ npx shadibrain migrate --verify-live --db-dir ~/.claude-mem --archive ~/.claude/
 ```
 
 3. Remove legacy `~/.claude-mem`, `plugins/cache/thedotmack`, and uninstall `mem0` if no longer needed.
-4. Re-index your migrated vault into ShadiBrain's zero-token hybrid BM25 + vector RRF engine:
+4. Re-index your migrated vault into shadibrain's zero-token hybrid BM25 + vector RRF engine:
 
 ```bash
 npx shadibrain boost memory index
@@ -116,6 +116,6 @@ npx shadibrain doctor
 
 ## Rollback
 
-- **ShadiBrain hooks & MCP**: `npx shadibrain init --uninstall` cleanly removes only ShadiBrain entries while preserving your other hooks.
+- **shadibrain hooks & MCP**: `npx shadibrain init --uninstall` cleanly removes only shadibrain entries while preserving your other hooks.
 - **Standalone Bash Guard**: `node src/guards/bash-guard-register.js ~/.claude/settings.json --undo` restores your settings (and writes `<file>.bak-bashguard` before changing anything).
 - **Legacy `claude-mem` database**: Unzip `raw-archive-final.zip` and copy `claude-mem.db` plus `claude-mem-files/*` back into `~/.claude-mem/`.

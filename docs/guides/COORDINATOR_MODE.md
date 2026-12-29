@@ -1,6 +1,6 @@
 # Coordinator Mode & Worker Handoff Protocol
 
-ShadiBrain's optional Coordinator Mode (`src/coordinator/`) separates planning/orchestration from code-editing workers:
+shadibrain's optional Coordinator Mode (`src/coordinator/`) separates planning/orchestration from code-editing workers:
 
 - **`coord-state.js`**: Tracks active coordinator state (`coordinator-state.json`).
 - **`coordinator-guard.js`**: Blocks direct source edits in coordinator mode while permitting docs/plans.

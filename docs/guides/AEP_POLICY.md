@@ -1,6 +1,6 @@
 # Agent Execution Policy (AEP) Lattice Firewall
 
-ShadiBrain includes a zero-dependency local **Agent Execution Policy (AEP)** admission controller (`src/aep/`) that enforces a compiled capability lattice on every `PreToolUse` call.
+shadibrain includes a zero-dependency local **Agent Execution Policy (AEP)** admission controller (`src/aep/`) that enforces a compiled capability lattice on every `PreToolUse` call.
 
 AEP is **opt-in** in `minimal` and `standard` profiles and enabled by default in `--profile full` (`guards.aepLattice: true`).
 

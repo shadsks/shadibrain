@@ -1,6 +1,6 @@
 # Static Security & AST Rules (`shadibrain scan`)
 
-ShadiBrain pairs its runtime hooks (`bash-guard`, `aep-admit`, `lint-gate`) with an offline static security scanner (`shadibrain scan`) and portable rule packs (`rules/astgrep/`, `rules/semgrep/`) that export **SARIF 2.1.0** for GitHub Code Scanning.
+shadibrain pairs its runtime hooks (`bash-guard`, `aep-admit`, `lint-gate`) with an offline static security scanner (`shadibrain scan`) and portable rule packs (`rules/astgrep/`, `rules/semgrep/`) that export **SARIF 2.1.0** for GitHub Code Scanning.
 
 ---
 
