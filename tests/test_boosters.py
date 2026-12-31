@@ -71,6 +71,21 @@ class TestShadibrainBoosters(unittest.TestCase):
         self.assertIn("test_service.py", res["hop2"])
         self.assertIn("test_service.py", res["impactedTests"])
 
+        # Second call hits incremental cache and returns identical graph
+        res_cached = sb_blast_radius.compute_blast(repo, ["core.py"])
+        self.assertEqual(res_cached["hop1"], res["hop1"])
+        self.assertEqual(res_cached["hop2"], res["hop2"])
+
+        # Editing a file invalidates only that file's cached imports
+        (repo / "extra.py").write_text("from core import calc\n", encoding="utf-8")
+        res_updated = sb_blast_radius.compute_blast(repo, ["core.py"])
+        self.assertIn("extra.py", res_updated["hop1"])
+
+        # Deleting a file prunes stale cache entries
+        (repo / "extra.py").unlink()
+        res_pruned = sb_blast_radius.compute_blast(repo, ["core.py"])
+        self.assertNotIn("extra.py", res_pruned["hop1"])
+
     def test_context_pack_respects_cap(self) -> None:
         packed = sb_context_pack.pack_context("Edit src/core/lib.js and src/guards/bash-guard.js", REPO_ROOT, max_chars=900)
         self.assertTrue(packed.startswith("<auto-context>"))
