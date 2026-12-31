@@ -188,7 +188,7 @@ def query_memory(q: str, con: sqlite3.Connection, limit: int = 8) -> list[dict[s
     bm25_ranks: dict[str, int] = {}
     try:
         rows = con.execute(
-            "SELECT path FROM docs_fts WHERE docs_fts MATCH ? ORDER BY bm25(docs_fts) LIMIT 40",
+            "SELECT path FROM docs_fts WHERE docs_fts MATCH ? ORDER BY bm25(docs_fts), path LIMIT 40",
             (fts_q,),
         ).fetchall()
         bm25_ranks = {r[0]: i + 1 for i, r in enumerate(rows)}
@@ -222,7 +222,7 @@ def query_memory(q: str, con: sqlite3.Connection, limit: int = 8) -> list[dict[s
         elif sc > top_heap[0][0]:
             heapq.heapreplace(top_heap, (sc, p))
 
-    top_vec = sorted(top_heap, key=lambda x: -x[0])
+    top_vec = sorted(top_heap, key=lambda x: (-x[0], x[1]))
     vec_ranks = {p: i + 1 for i, (_, p) in enumerate(top_vec)}
 
     candidates = list(set(bm25_ranks) | set(vec_ranks))
@@ -260,7 +260,7 @@ def query_memory(q: str, con: sqlite3.Connection, limit: int = 8) -> list[dict[s
             "score": round(score * recency, 5),
             "snippet": snippet,
         })
-    scored.sort(key=lambda x: -x["score"])
+    scored.sort(key=lambda x: (-x["score"], x["path"]))
     return scored[:limit]
 
 
