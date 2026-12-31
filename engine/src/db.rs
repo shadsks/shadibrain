@@ -26,7 +26,8 @@ fn configure_pragmas(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "PRAGMA journal_mode=WAL;
          PRAGMA synchronous=NORMAL;
-         PRAGMA busy_timeout=5000;",
+         PRAGMA busy_timeout=5000;
+         PRAGMA temp_store=MEMORY;",
     )
 }
 
@@ -42,6 +43,7 @@ pub fn init_schema(conn: &Connection) -> Result<()> {
             PRIMARY KEY(path, name, line)
         );
         CREATE INDEX IF NOT EXISTS idx_symbols_name ON symbols(name);
+        CREATE INDEX IF NOT EXISTS idx_symbols_name_nocase ON symbols(name COLLATE NOCASE);
 
         CREATE TABLE IF NOT EXISTS read_hashes (
             path TEXT PRIMARY KEY,
