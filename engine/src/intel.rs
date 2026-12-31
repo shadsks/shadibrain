@@ -149,6 +149,11 @@ fn ascii_prefix_upper_bound(prefix: &str) -> Option<String> {
     let lower = prefix.to_ascii_lowercase();
     let mut bytes = lower.into_bytes();
     while let Some(last) = bytes.pop() {
+        if last == b'@' {
+            // '@' + 1 == 'A', which folds to 'a' under SQLite COLLATE NOCASE and would
+            // falsely include ASCII 0x5B..=0x60 (e.g. '_'). Fall back to LIKE instead.
+            return None;
+        }
         if last < 0x7f {
             bytes.push(last + 1);
             return String::from_utf8(bytes).ok();
@@ -350,5 +355,14 @@ mod tests {
         let arr = hits.as_array().unwrap();
         assert_eq!(arr.len(), 10);
         assert_eq!(arr[0]["name"], "sym_0420");
+    }
+
+    #[test]
+    fn test_query_symbol_at_sign_does_not_match_underscore() {
+        let conn = test_conn();
+        index_file_symbols(&conn, "src/priv.rs", "pub fn _private_helper() {}\n").unwrap();
+        let hits = query_symbol(&conn, "@");
+        let arr = hits.as_array().unwrap();
+        assert!(arr.is_empty(), "expected no hits for '@', got: {arr:?}");
     }
 }
