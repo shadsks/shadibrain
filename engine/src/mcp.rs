@@ -1,10 +1,12 @@
 use crate::{bandit, db, guards, intel, ledger, loop_breaker, policy, router, telemetry};
+use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
 
 pub fn serve_stdio() {
     let stdin = io::stdin();
     let mut stdout = io::stdout();
+    let mut cached_db: Option<Connection> = None;
 
     for line in stdin.lock().lines().map_while(Result::ok) {
         let trimmed = line.trim();
@@ -147,7 +149,9 @@ pub fn serve_stdio() {
                     }
                 ]
             }),
-            "tools/call" => handle_tool_call(req.get("params").unwrap_or(&Value::Null)),
+            "tools/call" => {
+                handle_tool_call_with_db(req.get("params").unwrap_or(&Value::Null), &mut cached_db)
+            }
             _ => json!({ "error": format!("unknown method: {method}") }),
         };
 
@@ -157,7 +161,20 @@ pub fn serve_stdio() {
     }
 }
 
+fn get_or_open_db(slot: &mut Option<Connection>) -> Result<&Connection, rusqlite::Error> {
+    if slot.is_none() {
+        *slot = Some(db::open_db()?);
+    }
+    Ok(slot.as_ref().expect("db connection initialized"))
+}
+
+#[allow(dead_code)]
 fn handle_tool_call(params: &Value) -> Value {
+    let mut slot = None;
+    handle_tool_call_with_db(params, &mut slot)
+}
+
+fn handle_tool_call_with_db(params: &Value, db_slot: &mut Option<Connection>) -> Value {
     let name = params.get("name").and_then(Value::as_str).unwrap_or("");
     let args = params.get("arguments").unwrap_or(&Value::Null);
     let data = match name {
@@ -217,15 +234,15 @@ fn handle_tool_call(params: &Value) -> Value {
         }
         "sb_engine_query" => {
             let symbol = args.get("symbol").and_then(Value::as_str).unwrap_or("");
-            match db::open_db() {
-                Ok(conn) => intel::query_symbol(&conn, symbol),
+            match get_or_open_db(db_slot) {
+                Ok(conn) => intel::query_symbol(conn, symbol),
                 Err(e) => json!({ "error": e.to_string() }),
             }
         }
         "sb_engine_blast" => {
             let symbol = args.get("symbol").and_then(Value::as_str).unwrap_or("");
-            match db::open_db() {
-                Ok(conn) => intel::blast_radius(&conn, symbol),
+            match get_or_open_db(db_slot) {
+                Ok(conn) => intel::blast_radius(conn, symbol),
                 Err(e) => json!({ "error": e.to_string() }),
             }
         }
@@ -236,15 +253,15 @@ fn handle_tool_call(params: &Value) -> Value {
         }
         "sb_engine_ledger" => {
             let action = args.get("action").and_then(Value::as_str).unwrap_or("list");
-            match db::open_db() {
+            match get_or_open_db(db_slot) {
                 Ok(conn) => match action {
-                    "next" => match ledger::next_id(&conn) {
+                    "next" => match ledger::next_id(conn) {
                         Ok(id) => json!({ "next_id": id }),
                         Err(e) => json!({ "error": e.to_string() }),
                     },
                     "list" => {
                         let status = args.get("status").and_then(Value::as_str);
-                        ledger::list_tasks(&conn, status)
+                        ledger::list_tasks(conn, status)
                             .unwrap_or_else(|e| json!({ "error": e.to_string() }))
                     }
                     "set" => {
@@ -252,7 +269,7 @@ fn handle_tool_call(params: &Value) -> Value {
                         let title = args.get("title").and_then(Value::as_str).unwrap_or("");
                         let status = args.get("status").and_then(Value::as_str).unwrap_or("open");
                         let route = args.get("route").and_then(Value::as_str).unwrap_or("");
-                        ledger::set_task(&conn, id, title, status, route)
+                        ledger::set_task(conn, id, title, status, route)
                             .unwrap_or_else(|e| json!({ "error": e.to_string() }))
                     }
                     _ => json!({ "error": format!("unknown ledger action: {action}") }),
@@ -260,8 +277,8 @@ fn handle_tool_call(params: &Value) -> Value {
                 Err(e) => json!({ "error": e.to_string() }),
             }
         }
-        "sb_engine_db_stats" => match db::open_db() {
-            Ok(conn) => db::db_stats(&conn),
+        "sb_engine_db_stats" => match get_or_open_db(db_slot) {
+            Ok(conn) => db::db_stats(conn),
             Err(e) => json!({ "error": e.to_string() }),
         },
         _ => json!({ "error": format!("unknown tool: {name}") }),
@@ -269,4 +286,31 @@ fn handle_tool_call(params: &Value) -> Value {
     json!({
         "content": [{ "type": "text", "text": data.to_string() }]
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_mcp_reuses_persistent_db_connection() {
+        let conn = db::open_in_memory().expect("in-memory db");
+        intel::index_file_symbols(&conn, "src/lib.rs", "pub fn cached_lookup() {}\n").unwrap();
+        let mut slot = Some(conn);
+
+        let r1 = handle_tool_call_with_db(
+            &json!({ "name": "sb_engine_query", "arguments": { "symbol": "cached_lookup" } }),
+            &mut slot,
+        );
+        let text1 = r1["content"][0]["text"].as_str().unwrap_or("");
+        assert!(text1.contains("cached_lookup"), "expected symbol hit, got: {text1}");
+
+        let r2 = handle_tool_call_with_db(
+            &json!({ "name": "sb_engine_db_stats", "arguments": {} }),
+            &mut slot,
+        );
+        let text2 = r2["content"][0]["text"].as_str().unwrap_or("");
+        assert!(text2.contains("\"symbols\":1"), "expected stats count 1, got: {text2}");
+        assert!(slot.is_some());
+    }
 }
