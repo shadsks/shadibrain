@@ -10,9 +10,10 @@ const fs = require("fs");
 const net = require("net");
 const os = require("os");
 const path = require("path");
-const { spawnSync } = require("child_process");
+const { execFile, spawnSync } = require("child_process");
 const { claudeDir, defaultConfigPath, loadConfig } = require("./config");
 const { measure } = require("./budget");
+const { hookOutput, loadRouterText } = require("./skill-router");
 const pmManual = require("./pm-manual");
 
 const SKILL_DESC_MAX_CHARS = 1536;
@@ -29,6 +30,7 @@ const SUMMED_HOOK_KEYS = [
 const isAbsent = (e) => e && (e.code === "ENOENT" || e.code === "ENOTDIR");
 
 function checkCmd(bin, args = ["--version"]) {
+	if (!onPath(bin) && !path.isAbsolute(bin)) return { ok: false, version: null };
 	const r = spawnSync(bin, args, {
 		encoding: "utf8",
 		timeout: 2500,
@@ -37,6 +39,24 @@ function checkCmd(bin, args = ["--version"]) {
 	if (r.error || r.status !== 0) return { ok: false, version: null };
 	const line = (r.stdout || r.stderr || "").trim().split(/\r?\n/)[0] || "ok";
 	return { ok: true, version: line };
+}
+
+function checkCmdAsync(bin, args = ["--version"]) {
+	if (!onPath(bin) && !path.isAbsolute(bin)) {
+		return Promise.resolve({ ok: false, version: null });
+	}
+	return new Promise((resolve) => {
+		execFile(
+			bin,
+			args,
+			{ encoding: "utf8", timeout: 2500, windowsHide: true },
+			(err, stdout, stderr) => {
+				if (err) return resolve({ ok: false, version: null });
+				const line = (stdout || stderr || "").trim().split(/\r?\n/)[0] || "ok";
+				resolve({ ok: true, version: line });
+			},
+		);
+	});
 }
 
 function onPath(name, envPath = process.env.PATH || "") {
@@ -315,19 +335,26 @@ function auditLegacyLeftovers(opts = {}) {
 	return { issues, ok };
 }
 
-function checkCacheStability() {
-	const script = path.join(__dirname, "skill-router.js");
-	const run = () =>
-		spawnSync(process.execPath, [script, "SessionStart"], {
-			input: "{}",
-			encoding: "utf8",
-			timeout: 2500,
-			windowsHide: true,
-		});
-	const r1 = run();
-	const r2 = run();
-	const stable = r1.status === 0 && r2.status === 0 && r1.stdout === r2.stdout;
-	return { stable, chars: (r1.stdout || "").length };
+function checkCacheStability(cfg) {
+	if (process.env.SHADIBRAIN_DOCTOR_SUBPROCESS === "1") {
+		const script = path.join(__dirname, "skill-router.js");
+		const run = () =>
+			spawnSync(process.execPath, [script, "SessionStart"], {
+				input: "{}",
+				encoding: "utf8",
+				timeout: 2500,
+				windowsHide: true,
+			});
+		const r1 = run();
+		const r2 = run();
+		const stable =
+			r1.status === 0 && r2.status === 0 && r1.stdout === r2.stdout;
+		return { stable, chars: (r1.stdout || "").length };
+	}
+	const resolvedCfg = cfg || loadConfig();
+	const out1 = hookOutput("SessionStart", loadRouterText(resolvedCfg));
+	const out2 = hookOutput("SessionStart", loadRouterText(resolvedCfg));
+	return { stable: out1 === out2, chars: out1.length };
 }
 
 function inspectClaudeSettings(baseDir) {
@@ -371,18 +398,13 @@ function inspectClaudeSettings(baseDir) {
 	}
 }
 
-function runDoctor(opts = {}) {
+function buildDoctorReport(opts, toolVersions) {
 	const baseDir = opts.claudeDir ? path.resolve(opts.claudeDir) : claudeDir();
 	const cfg = opts.config || loadConfig();
 	const configFile = defaultConfigPath();
 
 	const nodeInfo = { ok: true, version: process.version };
-	const pythonInfo = checkCmd(cfg.boosters.pythonBin || "python", [
-		"--version",
-	]);
-	const gitInfo = checkCmd("git", ["--version"]);
-	const ruffInfo = checkCmd("ruff", ["--version"]);
-	const biomeInfo = checkCmd("biome", ["--version"]);
+	const { pythonInfo, gitInfo, ruffInfo, biomeInfo } = toolVersions;
 
 	const settings = inspectClaudeSettings(baseDir);
 	const budget = measure({
@@ -390,7 +412,7 @@ function runDoctor(opts = {}) {
 		config: cfg,
 		skipHooks: opts.skipHooks,
 	});
-	const cache = checkCacheStability();
+	const cache = checkCacheStability(cfg);
 	const routeCheck = routeMatrixCheck(opts.routeMatrixFile);
 	const skillWarns = skillDescWarnings(path.join(baseDir, "skills"));
 	const legacy = auditLegacyLeftovers({
@@ -535,12 +557,29 @@ function runDoctor(opts = {}) {
 	};
 }
 
+function runDoctor(opts = {}) {
+	const cfg = opts.config || loadConfig();
+	const toolVersions = {
+		pythonInfo: checkCmd(cfg.boosters.pythonBin || "python", ["--version"]),
+		gitInfo: checkCmd("git", ["--version"]),
+		ruffInfo: checkCmd("ruff", ["--version"]),
+		biomeInfo: checkCmd("biome", ["--version"]),
+	};
+	return buildDoctorReport({ ...opts, config: cfg }, toolVersions);
+}
+
 async function runDoctorAsync(opts = {}) {
-	const report = runDoctor(opts);
-	const portRes = await legacyPortCheck(
-		opts.legacyPort,
-		opts.probeTimeoutMs,
-		opts.connect,
+	const cfg = opts.config || loadConfig();
+	const [pythonInfo, gitInfo, ruffInfo, biomeInfo, portRes] = await Promise.all([
+		checkCmdAsync(cfg.boosters.pythonBin || "python", ["--version"]),
+		checkCmdAsync("git", ["--version"]),
+		checkCmdAsync("ruff", ["--version"]),
+		checkCmdAsync("biome", ["--version"]),
+		legacyPortCheck(opts.legacyPort, opts.probeTimeoutMs, opts.connect),
+	]);
+	const report = buildDoctorReport(
+		{ ...opts, config: cfg },
+		{ pythonInfo, gitInfo, ruffInfo, biomeInfo },
 	);
 	report.legacyPort = portRes;
 	if (portRes.issue) {
