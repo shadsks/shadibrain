@@ -13,6 +13,8 @@ const os = require("os");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { claudeDir, loadConfig } = require("./config");
+const { hookOutput, loadRouterText } = require("./skill-router");
+const { formatInject } = require("../memory/ledger");
 
 function chars(file) {
 	try {
@@ -97,6 +99,25 @@ function measureHook(scriptPath, args = []) {
 	}
 }
 
+function measureRouterInProcess(cfg) {
+	try {
+		const cap = cfg.budgets.hookOutputCapChars || 9500;
+		const out = hookOutput("SessionStart", loadRouterText(cfg));
+		return out.length <= cap ? out.length : 0;
+	} catch {
+		return 0;
+	}
+}
+
+function measureLedgerInProcess(cfg) {
+	try {
+		const out = formatInject(process.cwd(), cfg);
+		return typeof out === "string" ? out.length : 0;
+	} catch {
+		return 0;
+	}
+}
+
 const isMd = (p) => p.endsWith(".md");
 const sum = (arr) => arr.reduce((a, b) => a + b, 0);
 
@@ -119,14 +140,21 @@ function measure(opts = {}) {
 			}).length
 		: 0;
 
+	const useSubprocess =
+		Boolean(opts.subprocessHooks) ||
+		process.env.SHADIBRAIN_BUDGET_SUBPROCESS === "1";
 	const routerScript = path.join(__dirname, "skill-router.js");
 	const ledgerScript = path.join(__dirname, "..", "memory", "ledger.js");
 	const hookRouterChars = opts.skipHooks
 		? 0
-		: measureHook(routerScript, ["SessionStart"]);
+		: useSubprocess
+			? measureHook(routerScript, ["SessionStart"])
+			: measureRouterInProcess(cfg);
 	const hookLedgerChars = opts.skipHooks
 		? 0
-		: measureHook(ledgerScript, ["inject"]);
+		: useSubprocess
+			? measureHook(ledgerScript, ["inject"])
+			: measureLedgerInProcess(cfg);
 
 	const claudeMdChainTotal = sum(chain.map((c) => c.chars));
 	const rulesAllChars = sum(ruleFiles.map(chars));
