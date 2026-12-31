@@ -362,6 +362,29 @@ class TestShadibrainBoosters(unittest.TestCase):
         self.assertLess(compact_tokens, 350, f"Compact MCP schema exceeded 350 tokens: {compact_tokens}")
         self.assertLess(pretty_tokens, 350, f"Pretty MCP schema exceeded 350 tokens: {pretty_tokens}")
 
+    def test_mcp_inprocess_dispatch_isolates_cwd_and_errors(self) -> None:
+        orig_cwd = os.getcwd()
+        # Unknown booster returns isError=True cleanly without crashing or spawning
+        bad = sb_mcp_server.handle_request({
+            "jsonrpc": "2.0",
+            "id": 91,
+            "method": "tools/call",
+            "params": {"name": "shadibrain_run", "arguments": {"cmd": "nonexistent_booster_xyz", "cwd": str(self.tmp_path)}},
+        })
+        self.assertTrue(bad["result"]["isError"])
+        self.assertIn("Unknown booster command", bad["result"]["content"][0]["text"])
+        self.assertEqual(os.getcwd(), orig_cwd)
+
+        # Argparse SystemExit(2) on bad flags is caught cleanly and restores cwd
+        bad_args = sb_mcp_server.handle_request({
+            "jsonrpc": "2.0",
+            "id": 92,
+            "method": "tools/call",
+            "params": {"name": "shadibrain_run", "arguments": {"cmd": "skills", "args": ["--not-a-real-flag"], "cwd": str(self.tmp_path)}},
+        })
+        self.assertTrue(bad_args["result"]["isError"])
+        self.assertEqual(os.getcwd(), orig_cwd)
+
 
 if __name__ == "__main__":
     unittest.main()
