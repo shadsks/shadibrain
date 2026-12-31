@@ -2,7 +2,8 @@
 """shadibrain Booster: Local Hybrid BM25 + Semantic RRF + Temporal-Decay Memory Engine (0 tokens).
 
 Indexes Markdown knowledge directories (project docs/, ADRs, optional Obsidian vault) into
-runtime/memory.sqlite using SQLite FTS5 BM25 + deterministic 128-dim blake2b subword vectors.
+runtime/memory.sqlite using SQLite FTS5 BM25 + deterministic 128-dim blake2b subword vectors
+stored as packed float32 BLOBs (`vec_blob`, with backwards-compatible `vec` JSON column).
 Queries fuse BM25 rank + cosine similarity via Reciprocal Rank Fusion (RRF) with exponential
 recency decay. Zero external dependencies, <25ms query latency, 0 LLM tokens.
 """
@@ -11,13 +12,17 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import heapq
 import json
 import math
+import operator
 import os
 import re
 import sqlite3
+import struct
 import time
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +35,8 @@ STOPWORDS = {
     "was", "were", "but", "they", "them", "then", "than", "also", "just",
 }
 VECTOR_DIM = 128
+_VEC_STRUCT = struct.Struct(f"<{VECTOR_DIM}f")
+_SUMPROD = getattr(math, "sumprod", None)
 # Only a non-positive cosine is treated as no vector signal. A small positive cosine (long docs) still earns a rank.
 MIN_COSINE = 0.0
 
@@ -42,6 +49,10 @@ def open_db(path: Path | None = None) -> sqlite3.Connection:
     p = path or memory_db_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(str(p))
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA synchronous=NORMAL")
+    con.execute("PRAGMA temp_store=MEMORY")
+    con.execute("PRAGMA cache_size=-16000")
     con.execute("""
         CREATE TABLE IF NOT EXISTS docs (
             path TEXT PRIMARY KEY,
@@ -50,9 +61,15 @@ def open_db(path: Path | None = None) -> sqlite3.Connection:
             mtime REAL NOT NULL,
             size INTEGER NOT NULL,
             vec TEXT NOT NULL,
-            snippet TEXT NOT NULL
+            snippet TEXT NOT NULL,
+            vec_blob BLOB
         )
     """)
+    # Idempotent upgrade for existing memory.sqlite databases created before vec_blob
+    try:
+        con.execute("ALTER TABLE docs ADD COLUMN vec_blob BLOB")
+    except sqlite3.OperationalError as exc:
+        _ = exc
     con.execute("""
         CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
             path UNINDEXED, title, body, tokenize='porter unicode61'
@@ -61,64 +78,104 @@ def open_db(path: Path | None = None) -> sqlite3.Connection:
     return con
 
 
+def pack_vector(vec: Sequence[float]) -> bytes:
+    return _VEC_STRUCT.pack(*vec)
+
+
+def unpack_vector(blob: bytes) -> tuple[float, ...]:
+    return _VEC_STRUCT.unpack(blob)
+
+
 def embed_text(text: str) -> list[float]:
     vec = [0.0] * VECTOR_DIM
     tokens = [w.lower() for w in WORD_RE.findall(text) if w.lower() not in STOPWORDS]
     counts = Counter(tokens)
     for tok, cnt in counts.items():
         w = 1.0 + math.log(cnt)
-        h = int(hashlib.blake2b(tok.encode("utf-8"), digest_size=4).hexdigest(), 16)
+        h = int.from_bytes(hashlib.blake2b(tok.encode("utf-8"), digest_size=4).digest(), "big")
         vec[h % VECTOR_DIM] += (1.0 if (h >> 8) & 1 else -1.0) * w * 1.4
         if len(tok) >= 4:
             padded = f"<{tok}>"
             for i in range(len(padded) - 2):
                 tri = padded[i : i + 3]
-                th = int(hashlib.blake2b(tri.encode("utf-8"), digest_size=4).hexdigest(), 16)
+                th = int.from_bytes(hashlib.blake2b(tri.encode("utf-8"), digest_size=4).digest(), "big")
                 vec[th % VECTOR_DIM] += (1.0 if (th >> 8) & 1 else -1.0) * (w * 0.35)
     norm = math.sqrt(sum(v * v for v in vec)) or 1.0
-    return [round(v / norm, 4) for v in vec]
+    inv = 1.0 / norm
+    return [round(v * inv, 4) for v in vec]
 
 
-def cosine(a: list[float], b: list[float]) -> float:
-    return sum(x * y for x, y in zip(a, b))
+def cosine(a: Sequence[float], b: Sequence[float]) -> float:
+    if _SUMPROD is not None:
+        return _SUMPROD(a, b)
+    return sum(map(operator.mul, a, b))
 
 
 def index_dirs(dirs: list[tuple[str, Path]], con: sqlite3.Connection) -> dict[str, Any]:
+    # Preload existing (path -> mtime) in one query instead of N+1 queries per file
+    existing: dict[str, float] = dict(con.execute("SELECT path, mtime FROM docs").fetchall())
     indexed = 0
     skipped = 0
+    doc_batch: list[tuple[str, str, str, float, int, str, str, bytes]] = []
+    fts_del_batch: list[tuple[str]] = []
+    fts_ins_batch: list[tuple[str, str, str]] = []
+
     for source, root in dirs:
         if not root.is_dir():
             continue
-        for dirpath, dirnames, filenames in os.walk(root):
-            dirnames[:] = [d for d in dirnames if not d.startswith(".") and d not in {"node_modules", "backups"}]
-            for fn in filenames:
-                if not fn.lower().endswith(".md"):
-                    continue
-                fp = Path(dirpath) / fn
+        resolved_root = root.resolve()
+        stack = [str(resolved_root)]
+        while stack:
+            cur_dir = stack.pop()
+            try:
+                with os.scandir(cur_dir) as it:
+                    entries = list(it)
+            except OSError:
+                continue
+            for ent in entries:
+                name = ent.name
                 try:
-                    st = fp.stat()
+                    if ent.is_dir(follow_symlinks=False):
+                        if not name.startswith(".") and name not in {"node_modules", "backups"}:
+                            stack.append(ent.path)
+                        continue
+                    if not name.lower().endswith(".md") or not ent.is_file(follow_symlinks=False):
+                        continue
+                    st = ent.stat(follow_symlinks=False)
                     if st.st_size > 256_000:
                         continue
-                    key = str(fp.resolve())
-                    row = con.execute("SELECT mtime FROM docs WHERE path = ?", (key,)).fetchone()
-                    if row and row[0] == st.st_mtime:
+                    key = ent.path
+                    if existing.get(key) == st.st_mtime:
                         skipped += 1
                         continue
-                    body = fp.read_text(encoding="utf-8", errors="ignore")
+                    body = Path(key).read_text(encoding="utf-8", errors="ignore")
                 except OSError:
                     continue
                 first_h = re.search(r"^#\s+(.+)$", body, re.MULTILINE)
-                title = first_h.group(1).strip() if first_h else fp.stem
-                vec = json.dumps(embed_text(f"{title}\n{body[:16000]}"))
+                title = first_h.group(1).strip() if first_h else Path(name).stem
+                vec_list = embed_text(f"{title}\n{body[:16000]}")
+                vec_json = json.dumps(vec_list)
+                vec_blob = pack_vector(vec_list)
                 snippet = re.sub(r"\s+", " ", body[:240]).strip()
-                con.execute(
-                    "INSERT OR REPLACE INTO docs(path, source, title, mtime, size, vec, snippet) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (key, source, title, st.st_mtime, st.st_size, vec, snippet),
-                )
-                con.execute("DELETE FROM docs_fts WHERE path = ?", (key,))
-                con.execute("INSERT INTO docs_fts(path, title, body) VALUES (?, ?, ?)", (key, title, body[:32000]))
+                doc_batch.append((key, source, title, st.st_mtime, st.st_size, vec_json, snippet, vec_blob))
+                if key in existing:
+                    fts_del_batch.append((key,))
+                fts_ins_batch.append((key, title, body[:32000]))
+                existing[key] = st.st_mtime
                 indexed += 1
-    con.commit()
+
+    if doc_batch:
+        con.executemany(
+            "INSERT OR REPLACE INTO docs(path, source, title, mtime, size, vec, snippet, vec_blob) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            doc_batch,
+        )
+    if fts_del_batch:
+        con.executemany("DELETE FROM docs_fts WHERE path = ?", fts_del_batch)
+    if fts_ins_batch:
+        con.executemany("INSERT INTO docs_fts(path, title, body) VALUES (?, ?, ?)", fts_ins_batch)
+    if doc_batch or fts_del_batch:
+        con.commit()
+
     total = con.execute("SELECT COUNT(*) FROM docs").fetchone()[0]
     return {"indexed": indexed, "skipped": skipped, "total": total}
 
@@ -138,23 +195,57 @@ def query_memory(q: str, con: sqlite3.Connection, limit: int = 8) -> list[dict[s
     except sqlite3.OperationalError:
         bm25_ranks = {}
 
-    qvec = embed_text(q)
-    all_docs = con.execute("SELECT path, source, title, mtime, vec, snippet FROM docs").fetchall()
-    cos_scores: list[tuple[str, float]] = []
+    qvec = tuple(embed_text(q))
+    unpack = _VEC_STRUCT.unpack
+    dot = _SUMPROD if _SUMPROD is not None else (lambda a, b: sum(map(operator.mul, a, b)))
+
+    # Stage 1: stream only (path, vec_blob) to avoid loading large JSON `vec` or metadata columns,
+    # keeping top-40 via bounded min-heap. Legacy rows with vec_blob IS NULL fall back to JSON `vec`.
+    top_heap: list[tuple[float, str]] = []
+    for p, blob in con.execute("SELECT path, vec_blob FROM docs WHERE vec_blob IS NOT NULL"):
+        if len(blob) != _VEC_STRUCT.size:
+            continue
+        sc = dot(qvec, unpack(blob))
+        if sc <= MIN_COSINE:
+            continue
+        if len(top_heap) < 40:
+            heapq.heappush(top_heap, (sc, p))
+        elif sc > top_heap[0][0]:
+            heapq.heapreplace(top_heap, (sc, p))
+
+    for p, vec_s in con.execute("SELECT path, vec FROM docs WHERE vec_blob IS NULL"):
+        sc = dot(qvec, json.loads(vec_s))
+        if sc <= MIN_COSINE:
+            continue
+        if len(top_heap) < 40:
+            heapq.heappush(top_heap, (sc, p))
+        elif sc > top_heap[0][0]:
+            heapq.heapreplace(top_heap, (sc, p))
+
+    top_vec = sorted(top_heap, key=lambda x: -x[0])
+    vec_ranks = {p: i + 1 for i, (_, p) in enumerate(top_vec)}
+
+    candidates = list(set(bm25_ranks) | set(vec_ranks))
+    if not candidates:
+        return []
+
+    # Stage 2: fetch metadata ONLY for the <=80 RRF candidate documents
+    placeholders = ",".join("?" for _ in candidates)
     meta: dict[str, tuple[str, str, float, str]] = {}
-    for p, src, title, mtime, vec_s, snippet in all_docs:
+    for p, src, title, mtime, snippet in con.execute(
+        f"SELECT path, source, title, mtime, snippet FROM docs WHERE path IN ({placeholders})",
+        candidates,
+    ).fetchall():
         meta[p] = (src, title, mtime, snippet)
-        cos_scores.append((p, cosine(qvec, json.loads(vec_s))))
-    cos_scores.sort(key=lambda x: -x[1])
-    vec_ranks = {p: i + 1 for i, (p, sc) in enumerate(cos_scores[:40]) if sc > MIN_COSINE}
 
     now = time.time()
     rrf_k = 60.0
     scored: list[dict[str, Any]] = []
-    for p in set(bm25_ranks) | set(vec_ranks):
-        if p not in meta:
+    for p in candidates:
+        info = meta.get(p)
+        if info is None:
             continue
-        src, title, mtime, snippet = meta[p]
+        src, title, mtime, snippet = info
         age_days = max(0.0, (now - mtime) / 86400.0)
         recency = 0.85 + 0.15 * math.exp(-age_days / 45.0)
         score = 0.0

@@ -98,6 +98,20 @@ class TestShadibrainBoosters(unittest.TestCase):
             hits = sb_hybrid_memory.query_memory("PostgreSQL billing ACID locking", con)
             self.assertGreaterEqual(len(hits), 1)
             self.assertIn("PostgreSQL", hits[0]["title"])
+
+            # Verify binary vec_blob is populated and re-indexing unchanged files skips all docs
+            blob_count = con.execute("SELECT COUNT(*) FROM docs WHERE vec_blob IS NOT NULL").fetchone()[0]
+            self.assertEqual(blob_count, 2)
+            idx2 = sb_hybrid_memory.index_dirs([("notes", notes)], con)
+            self.assertEqual(idx2["indexed"], 0)
+            self.assertEqual(idx2["skipped"], 2)
+
+            # Verify legacy rows with vec_blob IS NULL still score via JSON fallback
+            con.execute("UPDATE docs SET vec_blob = NULL")
+            con.commit()
+            legacy_hits = sb_hybrid_memory.query_memory("PostgreSQL billing ACID locking", con)
+            self.assertGreaterEqual(len(legacy_hits), 1)
+            self.assertIn("PostgreSQL", legacy_hits[0]["title"])
         finally:
             con.close()
 
