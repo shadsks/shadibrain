@@ -122,23 +122,53 @@ pub fn handle_session_start(provider: &str) -> Value {
     })
 }
 
-/// PostToolUse lifecycle hook: records telemetry, updates loop_breaker on error,
-/// and refreshes symbol index on write/edit tools when path + content are present.
-pub fn handle_post_tool(provider: &str, tool_name: &str, payload: &Value) -> Value {
-    let failed = payload_indicates_error(payload);
-    let session_key = extract_str(payload, &["session_key", "session_id"]).unwrap_or(provider);
+fn classify_post_tool(
+    failed: bool,
+    loop_state: &Value,
+) -> (
+    &'static str,
+    &'static str,
+    loop_breaker::LoopBreakerObservation,
+) {
+    let observation = loop_breaker::observe_response(loop_state);
+    if let Some(err) = observation.error {
+        loop_breaker::record_observed_error(err);
+    }
 
-    let loop_state = loop_breaker::check_and_update(session_key, tool_name, failed, 3);
-    let consecutive = loop_state["consecutive_failures"].as_i64().unwrap_or(0);
-
-    // Mirrors policies/post_tool_audit.bl
+    // Mirrors policies/post_tool_audit.bl while treating error-zero as unavailable.
     let audit_outcome = if !failed {
         "ok"
-    } else if consecutive >= 3 {
+    } else if observation.reached_threshold(3) {
         "halt_spiral"
     } else {
         "retry_warn"
     };
+
+    let decision = if audit_outcome == "halt_spiral" {
+        "warn"
+    } else {
+        "allow"
+    };
+    (audit_outcome, decision, observation)
+}
+
+/// PostToolUse lifecycle hook: records telemetry, updates loop_breaker on error,
+/// and refreshes symbol index on write/edit tools when path + content are present.
+#[allow(dead_code)]
+pub fn handle_post_tool(provider: &str, tool_name: &str, payload: &Value) -> Value {
+    handle_post_tool_observed(provider, tool_name, payload).0
+}
+
+pub(crate) fn handle_post_tool_observed(
+    provider: &str,
+    tool_name: &str,
+    payload: &Value,
+) -> (Value, loop_breaker::LoopBreakerObservation) {
+    let failed = payload_indicates_error(payload);
+    let session_key = extract_str(payload, &["session_key", "session_id"]).unwrap_or(provider);
+
+    let loop_state = loop_breaker::check_and_update(session_key, tool_name, failed, 3);
+    let (audit_outcome, decision, observation) = classify_post_tool(failed, &loop_state);
 
     let mut symbols_indexed: Option<usize> = None;
     if !failed && is_write_or_edit_tool(tool_name) {
@@ -157,23 +187,21 @@ pub fn handle_post_tool(provider: &str, tool_name: &str, payload: &Value) -> Val
         }
     }
 
-    let decision = if audit_outcome == "halt_spiral" {
-        "warn"
-    } else {
-        "allow"
-    };
     telemetry::record_event("PostToolUse", tool_name, decision, "lifecycle:post_tool", 0);
 
-    json!({
-        "engine": "sb-engine",
-        "event": "PostToolUse",
-        "provider": provider,
-        "tool_name": tool_name,
-        "decision": decision,
-        "audit_outcome": audit_outcome,
-        "loop_breaker": loop_state,
-        "symbols_indexed": symbols_indexed
-    })
+    (
+        json!({
+            "engine": "sb-engine",
+            "event": "PostToolUse",
+            "provider": provider,
+            "tool_name": tool_name,
+            "decision": decision,
+            "audit_outcome": audit_outcome,
+            "loop_breaker": loop_state,
+            "symbols_indexed": symbols_indexed
+        }),
+        observation,
+    )
 }
 
 /// PreInvocation lifecycle hook: runs guards::check_budget + router::health_summary
@@ -340,6 +368,59 @@ mod tests {
 
         let blocked_goog = handle_user_prompt(&json!({ "prompt": "key AIzaSyDummy123" }));
         assert_eq!(blocked_goog["decision"], "block");
+    }
+
+    #[test]
+    fn test_classify_post_tool_separates_unavailable_zero_from_healthy_zero() {
+        use crate::activation::LoopBreakerError;
+        use crate::loop_breaker::{error_counts, LoopCount};
+
+        let before = error_counts();
+
+        let (audit_ok, dec_ok, obs_ok) = classify_post_tool(
+            false,
+            &json!({"consecutive_failures": 0, "action": "continue"}),
+        );
+        assert_eq!((audit_ok, dec_ok), ("ok", "allow"));
+        assert_eq!(obs_ok.count, LoopCount::Available(0));
+        assert_eq!(obs_ok.error, None);
+
+        let (audit_write, dec_write, obs_write) = classify_post_tool(
+            true,
+            &json!({"action": "continue", "consecutive_failures": 0, "error": "db_write_failed"}),
+        );
+        assert_eq!((audit_write, dec_write), ("retry_warn", "allow"));
+        assert_eq!(obs_write.count, LoopCount::Unavailable);
+        assert_eq!(obs_write.error, Some(LoopBreakerError::DbWriteFailed));
+
+        let (audit_open, dec_open, obs_open) = classify_post_tool(
+            true,
+            &json!({"action": "continue", "consecutive_failures": 0, "error": "db_open_failed"}),
+        );
+        assert_eq!((audit_open, dec_open), ("retry_warn", "allow"));
+        assert_eq!(obs_open.count, LoopCount::Unavailable);
+        assert_eq!(obs_open.error, Some(LoopBreakerError::DbOpenFailed));
+
+        let (audit_other, dec_other, obs_other) = classify_post_tool(
+            true,
+            &json!({"action": "continue", "consecutive_failures": 0, "error": "unexpected_raw_secret"}),
+        );
+        assert_eq!((audit_other, dec_other), ("retry_warn", "allow"));
+        assert_eq!(obs_other.count, LoopCount::Unavailable);
+        assert_eq!(obs_other.error, Some(LoopBreakerError::Other));
+
+        let (audit_halt, dec_halt, obs_halt) = classify_post_tool(
+            true,
+            &json!({"consecutive_failures": 3, "action": "halt:loop_breaker_tripped"}),
+        );
+        assert_eq!((audit_halt, dec_halt), ("halt_spiral", "warn"));
+        assert_eq!(obs_halt.count, LoopCount::Available(3));
+        assert_eq!(obs_halt.error, None);
+
+        let after = error_counts();
+        assert_eq!(after.db_write_failed - before.db_write_failed, 1);
+        assert_eq!(after.db_open_failed - before.db_open_failed, 1);
+        assert_eq!(after.other - before.other, 1);
     }
 
     #[test]

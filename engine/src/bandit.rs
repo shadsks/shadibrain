@@ -1,11 +1,23 @@
 use crate::telemetry;
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-fn open_bandit_db() -> rusqlite::Result<Connection> {
+const RECORD_BUDGET: Duration = Duration::from_secs(3);
+
+// SQLite resets its busy timer per operation. Charge each wait to one record deadline.
+fn limit_wait(conn: &Connection, deadline: Option<Instant>) -> rusqlite::Result<()> {
+    if let Some(end) = deadline {
+        conn.busy_timeout(end.saturating_duration_since(Instant::now()))?;
+    }
+    Ok(())
+}
+
+fn open_bandit_db(deadline: Option<Instant>) -> rusqlite::Result<Connection> {
     let conn = Connection::open(telemetry::db_path())?;
+    limit_wait(&conn, deadline)?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
+    limit_wait(&conn, deadline)?;
     conn.execute(
         "CREATE TABLE IF NOT EXISTS bandit_arms (
             route TEXT NOT NULL,
@@ -22,7 +34,8 @@ fn open_bandit_db() -> rusqlite::Result<Connection> {
 }
 
 pub fn record_outcome(route: &str, provider: &str, reward: f64, latency_ms: f64) -> Value {
-    let Ok(conn) = open_bandit_db() else {
+    let deadline = Some(Instant::now() + RECORD_BUDGET);
+    let Ok(mut conn) = open_bandit_db(deadline) else {
         return json!({"ok": false, "error": "db_open_failed"});
     };
     let ts = SystemTime::now()
@@ -30,28 +43,31 @@ pub fn record_outcome(route: &str, provider: &str, reward: f64, latency_ms: f64)
         .map(|d| d.as_secs_f64())
         .unwrap_or(0.0);
 
-    let (pulls, rsum, lat): (i64, f64, f64) = conn
-        .query_row(
-            "SELECT pulls, reward_sum, avg_latency_ms FROM bandit_arms WHERE route = ?1 AND provider = ?2",
-            params![route, provider],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .unwrap_or((0, 0.0, 0.0));
-
-    let next_pulls = pulls + 1;
-    let next_rsum = rsum + reward;
-    let next_lat = ((lat * pulls as f64) + latency_ms) / next_pulls as f64;
-
-    let _ = conn.execute(
+    if limit_wait(&conn, deadline).is_err() {
+        return json!({"ok": false, "error": "db_write_failed"});
+    }
+    let Ok(tx) = conn.transaction() else {
+        return json!({"ok": false, "error": "db_write_failed"});
+    };
+    let result: rusqlite::Result<(i64, f64, f64)> = tx.query_row(
         "INSERT INTO bandit_arms (route, provider, pulls, reward_sum, avg_latency_ms, updated_ts)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         VALUES (?1, ?2, 1, ?3, ?4, ?5)
          ON CONFLICT(route, provider) DO UPDATE SET
-           pulls = excluded.pulls,
-           reward_sum = excluded.reward_sum,
-           avg_latency_ms = excluded.avg_latency_ms,
-           updated_ts = excluded.updated_ts",
-        params![route, provider, next_pulls, next_rsum, next_lat, ts],
+           pulls = pulls + 1,
+           reward_sum = reward_sum + excluded.reward_sum,
+           avg_latency_ms = (avg_latency_ms * pulls + excluded.avg_latency_ms) / (pulls + 1),
+           updated_ts = excluded.updated_ts
+         RETURNING pulls, reward_sum, avg_latency_ms",
+        params![route, provider, reward, latency_ms, ts],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     );
+    let Ok((next_pulls, next_rsum, next_lat)) = result else {
+        return json!({"ok": false, "error": "db_write_failed"});
+    };
+
+    if limit_wait(&tx, deadline).is_err() || tx.commit().is_err() {
+        return json!({"ok": false, "error": "db_write_failed"});
+    }
 
     json!({
         "ok": true,
@@ -65,7 +81,7 @@ pub fn record_outcome(route: &str, provider: &str, reward: f64, latency_ms: f64)
 
 /// Rank providers for a route using UCB1 (zero LLM tokens).
 pub fn rank_route(route: &str) -> Value {
-    let Ok(conn) = open_bandit_db() else {
+    let Ok(conn) = open_bandit_db(None) else {
         return json!({"route": route, "arms": [], "error": "db_open_failed"});
     };
     let total_pulls: i64 = conn

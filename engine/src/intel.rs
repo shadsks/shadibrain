@@ -213,14 +213,17 @@ pub fn query_symbol(conn: &Connection, query: &str) -> Value {
          ORDER BY CASE WHEN name = ?2 THEN 0 ELSE 1 END, path, line
          LIMIT ?3",
     ) {
-        if let Ok(rows) = stmt.query_map(params![pattern, query, remaining + items.len() as i64], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, i64>(3)?,
-            ))
-        }) {
+        if let Ok(rows) = stmt.query_map(
+            params![pattern, query, remaining + items.len() as i64],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)?,
+                ))
+            },
+        ) {
             for (path, name, kind, line) in rows.flatten() {
                 if items.len() >= LIMIT {
                     break;

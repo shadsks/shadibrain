@@ -40,7 +40,7 @@ function toRelativeUri(filePath, rootDir) {
  */
 function parseFindingString(text, defaultFile = "unknown") {
 	const raw = String(text || "").trim();
-	const mAst = /^\[(ast-grep|semgrep|biome|ruff)\]\s+([^:\s]+):(\d+):\s+\[([^\]]+)\]\s+(.*)$/.exec(
+	const mAst = /^\[(ast-grep|semgrep|biome|ruff)\]\s+(.+?):(\d+):\s+\[([^\]]+)\]\s+(.*)$/s.exec(
 		raw,
 	);
 	if (mAst) {

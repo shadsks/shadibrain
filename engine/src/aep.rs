@@ -29,7 +29,10 @@ pub struct AepVerdict {
 }
 
 /// Normalize a path and reject NUL bytes, Windows device prefixes, and workspace escapes.
-pub fn normalize_and_check_path(raw: &str, workspace_root: Option<&Path>) -> Result<PathBuf, &'static str> {
+pub fn normalize_and_check_path(
+    raw: &str,
+    workspace_root: Option<&Path>,
+) -> Result<PathBuf, &'static str> {
     if raw.contains('\0') {
         return Err("NUL byte in path");
     }
@@ -69,7 +72,12 @@ pub fn normalize_and_check_path(raw: &str, workspace_root: Option<&Path>) -> Res
 }
 
 /// Evaluate AEP capability-lattice admission for a tool invocation.
-pub fn admit_tool(tool: &str, target_path: Option<&str>, workspace_root: Option<&Path>, mode: &str) -> AepVerdict {
+pub fn admit_tool(
+    tool: &str,
+    target_path: Option<&str>,
+    workspace_root: Option<&Path>,
+    mode: &str,
+) -> AepVerdict {
     if mode.eq_ignore_ascii_case("off") {
         return AepVerdict {
             decision: Decision::Allow,
@@ -138,6 +146,7 @@ pub fn admit_tool(tool: &str, target_path: Option<&str>, workspace_root: Option<
 }
 
 /// Resolve cross-gate precedence: hard-deny > AEP deny > ask > allow.
+#[cfg(test)]
 pub fn resolve_precedence(bash_decision: Decision, aep_decision: Decision) -> Decision {
     if bash_decision == Decision::Deny || aep_decision == Decision::Deny {
         Decision::Deny
@@ -176,7 +185,13 @@ mod tests {
         let v = admit_tool("read_file", Some(".env"), None, "enforce");
         assert_eq!(v.decision, Decision::Deny);
         assert_eq!(v.wall, "SecretBoundary");
-        assert_eq!(resolve_precedence(Decision::Allow, Decision::Deny), Decision::Deny);
-        assert_eq!(resolve_precedence(Decision::Ask, Decision::Allow), Decision::Ask);
+        assert_eq!(
+            resolve_precedence(Decision::Allow, Decision::Deny),
+            Decision::Deny
+        );
+        assert_eq!(
+            resolve_precedence(Decision::Ask, Decision::Allow),
+            Decision::Ask
+        );
     }
 }

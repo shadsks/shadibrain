@@ -61,60 +61,60 @@ const ESLINT_CFG = [
 ];
 
 function resolveBinary(name) {
+	return lookupBinary(name).candidate;
+}
+
+function lookupBinary(name) {
+	let inaccessible = false;
 	const binDir = (process.env.SHADIBRAIN_BIN_DIR || "").trim();
 	const exts =
 		process.platform === "win32" ? [".exe", ".cmd", ".bat", ""] : [""];
-	if (binDir) {
-		for (const ext of exts) {
-			const cand = path.join(binDir, name + ext);
-			try {
-				if (fs.statSync(cand).isFile()) return cand;
-			} catch (err) {
-				void err;
-			}
-		}
-	}
-	const dirs = String(process.env.PATH || "")
-		.split(path.delimiter)
+	const dirs = [binDir, ...String(process.env.PATH || "").split(path.delimiter)]
 		.filter(Boolean);
 	for (const d of dirs) {
 		for (const ext of exts) {
 			const cand = path.join(d, name + ext);
 			try {
-				if (fs.statSync(cand).isFile()) return cand;
+				if (fs.statSync(cand).isFile()) return { candidate: cand };
 			} catch (err) {
-				void err;
+				if (err.code !== "ENOENT" && err.code !== "ENOTDIR") inaccessible = true;
 			}
 		}
 	}
-	return null;
+	return { candidate: null, inaccessible };
+}
+
+function toolFailure(name, reason) {
+	return name === "semgrep" ? { failure: reason } : null;
 }
 
 function execTool(name, args, deadline) {
 	const rem = deadline - Date.now();
-	if (rem < 150) return null;
-	const candidate = resolveBinary(name);
-	if (!candidate) return null;
+	const { candidate, inaccessible } = lookupBinary(name);
+	if (!candidate) return inaccessible ? toolFailure(name, "tool inaccessible") : null;
+	if (rem < 150) return toolFailure(name, "timeout");
 	const r = spawnSync(candidate, args, {
 		encoding: "utf8",
 		timeout: Math.min(TOOL_TIMEOUT_MS, rem),
 		windowsHide: true,
 		maxBuffer: MAX_BUFFER,
 	});
-	return r.error ? null : r;
+	if (!r.error) return r;
+	return toolFailure(name, r.error.code === "ETIMEDOUT" ? "timeout" : "execution failed");
 }
 
 function execToolAsync(name, args, deadline) {
 	const rem = deadline - Date.now();
-	if (rem < 150) return Promise.resolve(null);
-	const candidate = resolveBinary(name);
-	if (!candidate) return Promise.resolve(null);
+	const { candidate, inaccessible } = lookupBinary(name);
+	if (!candidate) return Promise.resolve(inaccessible ? toolFailure(name, "tool inaccessible") : null);
+	if (rem < 150) return Promise.resolve(toolFailure(name, "timeout"));
 	const timeoutMs = Math.min(TOOL_TIMEOUT_MS, rem);
 
 	return new Promise((resolve) => {
 		let stdout = "";
 		let stderr = "";
 		let settled = false;
+		let timer;
 		const finish = (val) => {
 			if (settled) return;
 			settled = true;
@@ -128,15 +128,15 @@ function execToolAsync(name, args, deadline) {
 				windowsHide: true,
 			});
 		} catch {
-			return finish(null);
+			return finish(toolFailure(name, "execution failed"));
 		}
-		const timer = setTimeout(() => {
+		timer = setTimeout(() => {
 			try {
 				child.kill();
 			} catch (err) {
 				void err;
 			}
-			finish(null);
+			finish(toolFailure(name, "timeout"));
 		}, timeoutMs);
 		child.stdout.on("data", (chunk) => {
 			if (stdout.length < MAX_BUFFER) stdout += chunk.toString("utf8");
@@ -144,7 +144,7 @@ function execToolAsync(name, args, deadline) {
 		child.stderr.on("data", (chunk) => {
 			if (stderr.length < MAX_BUFFER) stderr += chunk.toString("utf8");
 		});
-		child.on("error", () => finish(null));
+		child.on("error", () => finish(toolFailure(name, "execution failed")));
 		child.on("close", (status) => finish({ status, stdout, stderr }));
 	});
 }
@@ -275,20 +275,42 @@ function parseAstGrepOutput(r, base) {
 }
 
 function parseSemgrepOutput(r, base) {
-	if (!r || !r.stdout) return [];
+	if (!r) return [];
+	const incomplete = (reason) => [
+		`[semgrep] ${base}:1: [semgrep-incomplete] Scan incomplete: ${reason}`,
+	];
+	if (r.failure) return incomplete(r.failure);
+	const failure = r.status !== 0 ? "execution failed" : undefined;
 	let parsed;
 	try {
 		parsed = JSON.parse(r.stdout);
 	} catch {
-		return [];
+		return incomplete(failure ?? "invalid JSON");
 	}
-	const results = Array.isArray(parsed?.results) ? parsed.results : [];
-	return results.map((item) => {
-		const ln = item?.start?.line ?? 1;
-		const id = item?.check_id || "semgrep";
-		const msg = String(item?.extra?.message || "security finding").trim();
-		return `[semgrep] ${base}:${ln}: [${id}] ${msg}`;
-	});
+	if (!Array.isArray(parsed?.results)) return incomplete(failure ?? "invalid results");
+	const findings = [];
+	let reason = failure;
+	if (!reason && parsed.errors !== undefined) {
+		if (!Array.isArray(parsed.errors)) reason = "invalid diagnostics";
+		else if (parsed.errors.some((diagnostic) => {
+			const level = diagnostic?.level;
+			return typeof level !== "string" || !["warn", "warning", "info"].includes(level.toLowerCase());
+		})) reason = "scanner error";
+	}
+	for (const item of parsed.results) {
+		const line = item?.start?.line;
+		const id = item?.check_id;
+		const message = item?.extra?.message;
+		if (!Number.isSafeInteger(line) || line < 1 ||
+			typeof id !== "string" || !id.trim() || /[\]\r\n]/.test(id) ||
+			typeof message !== "string") {
+			reason ??= "invalid result";
+			continue;
+		}
+		const msg = message.trim() || "security finding";
+		findings.push(`[semgrep] ${base}:${line}: [${id}] ${msg}`);
+	}
+	return reason ? findings.concat(incomplete(reason)) : findings;
 }
 
 function runAstGrep(filePath, deadline) {

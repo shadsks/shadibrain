@@ -18,8 +18,16 @@ const SECRET_RULES: &[(&str, &str, &str)] = &[
     ("DLP003", "sk-ant-", "Anthropic API key literal detected"),
     ("DLP004", "sk-proj-", "OpenAI API key literal detected"),
     ("DLP005", "AIzaSy", "Google API key literal detected"),
-    ("DLP006", concat!("-----BEGIN ", "PRIVATE KEY-----"), "PEM private key block detected"),
-    ("DLP007", concat!("-----BEGIN ", "RSA PRIVATE KEY-----"), "RSA private key block detected"),
+    (
+        "DLP006",
+        concat!("-----BEGIN ", "PRIVATE KEY-----"),
+        "PEM private key block detected",
+    ),
+    (
+        "DLP007",
+        concat!("-----BEGIN ", "RSA PRIVATE KEY-----"),
+        "RSA private key block detected",
+    ),
 ];
 
 pub fn scan_text(file: &str, content: &str) -> Vec<Finding> {
@@ -61,7 +69,10 @@ fn walk_dir(dir: &Path, count: &mut usize, findings: &mut Vec<Finding>) {
     for entry in entries.flatten() {
         let p = entry.path();
         let name = entry.file_name().to_string_lossy().to_string();
-        if matches!(name.as_str(), ".git" | "node_modules" | "target" | "__pycache__") {
+        if matches!(
+            name.as_str(),
+            ".git" | "node_modules" | "target" | "__pycache__"
+        ) {
             continue;
         }
         if p.is_dir() {

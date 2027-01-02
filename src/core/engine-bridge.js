@@ -18,16 +18,28 @@ function findEngineBinary() {
   return candidates.find((p) => fs.existsSync(p)) || null;
 }
 
+function recordSucceeded(stdout) {
+  try {
+    return JSON.parse(stdout)?.ok === true;
+  } catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
+  }
+}
+
 function invokeEngine(args, timeoutMs = 5000) {
   const bin = findEngineBinary();
   if (!bin) return { available: false, ok: false, stdout: '', stderr: '' };
   const res = spawnSync(bin, args, { encoding: 'utf8', timeout: timeoutMs });
+  const record = args[0] === 'bandit' && args[1] === 'record';
+  const stdout = (res.stdout || '').trim();
+  const timedOut = record && res.error?.code === 'ETIMEDOUT';
   return {
     available: true,
-    ok: res.status === 0,
+    ok: res.status === 0 && (!record || (!res.error && recordSucceeded(stdout))),
     status: res.status,
-    stdout: (res.stdout || '').trim(),
-    stderr: (res.stderr || '').trim(),
+    stdout,
+    stderr: timedOut ? 'ETIMEDOUT' : (res.stderr || '').trim(),
   };
 }
 

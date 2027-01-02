@@ -1,0 +1,25 @@
+namespace policy
+
+@export("next_action")
+pub fn next_action(n: i32, limit: i32) -> i32 {
+    if n >= limit { return 1 }
+    0
+}
+
+// UTF-8 byte window, padded with zeros at EOF.
+@export("check_window")
+pub fn check_window(b0: i32, b1: i32, b2: i32, b3: i32, b4: i32, b5: i32, b6: i32, b7: i32, b8: i32, b9: i32, b10: i32, b11: i32, b12: i32, b13: i32, b14: i32, b15: i32, b16: i32) -> i32 {
+    // BEGIN PRIVATE KEY
+    if b0 == 66 && b1 == 69 && b2 == 71 && b3 == 73 && b4 == 78 && b5 == 32 && b6 == 80 && b7 == 82 && b8 == 73 && b9 == 86 && b10 == 65 && b11 == 84 && b12 == 69 && b13 == 32 && b14 == 75 && b15 == 69 && b16 == 89 { return 1 }
+    // ghp_
+    if b0 == 103 && b1 == 104 && b2 == 112 && b3 == 95 { return 1 }
+    // sk-ant-
+    if b0 == 115 && b1 == 107 && b2 == 45 && b3 == 97 && b4 == 110 && b5 == 116 && b6 == 45 { return 1 }
+    // AIzaSy
+    if b0 == 65 && b1 == 73 && b2 == 122 && b3 == 97 && b4 == 83 && b5 == 121 { return 1 }
+    // sk-proj-
+    if b0 == 115 && b1 == 107 && b2 == 45 && b3 == 112 && b4 == 114 && b5 == 111 && b6 == 106 && b7 == 45 { return 1 }
+    // xoxb-
+    if b0 == 120 && b1 == 111 && b2 == 120 && b3 == 98 && b4 == 45 { return 1 }
+    0
+}

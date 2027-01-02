@@ -39,8 +39,8 @@ npx shadibrain doctor
 npx shadibrain doctor --install   # optional: auto-provision rtk, ast-grep, semgrep, blood-browser
 npx shadibrain budget
 
-# 3. Optional: build and test the native Rust + Blood engine (26 tests in 0.04s)
-cd engine && cargo test && cargo build --release
+# 3. Optional. For a local npm install, build the bundled sources. No native binary ships.
+cargo build --release --locked --manifest-path node_modules/shadibrain/engine/Cargo.toml
 ```
 
 Preview without touching any files (`--dry-run`) or remove every hook cleanly anytime (`npx shadibrain init --uninstall`).

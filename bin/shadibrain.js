@@ -123,6 +123,12 @@ function parseFlags(args) {
 	return flags;
 }
 
+function pythonExitCode(result) {
+	if (result.error) throw result.error;
+	if (result.signal) throw new Error(`Python terminated by ${result.signal}`);
+	return result.status ?? 1;
+}
+
 async function main() {
 	const argv = process.argv.slice(2);
 	const cmd = argv[0];
@@ -435,7 +441,7 @@ async function main() {
 			[boostScript, ...rest],
 			{ stdio: "inherit" },
 		);
-		process.exitCode = r.status ?? 0;
+		process.exitCode = pythonExitCode(r);
 		return;
 	}
 
@@ -445,7 +451,7 @@ async function main() {
 		const r = spawnSync(cfg.boosters.pythonBin || "python", [mcpScript], {
 			stdio: "inherit",
 		});
-		process.exitCode = r.status ?? 0;
+		process.exitCode = pythonExitCode(r);
 		return;
 	}
 

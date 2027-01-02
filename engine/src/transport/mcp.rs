@@ -283,9 +283,13 @@ fn handle_tool_call_with_db(params: &Value, db_slot: &mut Option<Connection>) ->
         },
         _ => json!({ "error": format!("unknown tool: {name}") }),
     };
-    json!({
+    let mut result = json!({
         "content": [{ "type": "text", "text": data.to_string() }]
-    })
+    });
+    if name == "sb_engine_bandit_record" && data["ok"] == false {
+        result["isError"] = json!(true);
+    }
+    result
 }
 
 #[cfg(test)]
@@ -303,14 +307,20 @@ mod tests {
             &mut slot,
         );
         let text1 = r1["content"][0]["text"].as_str().unwrap_or("");
-        assert!(text1.contains("cached_lookup"), "expected symbol hit, got: {text1}");
+        assert!(
+            text1.contains("cached_lookup"),
+            "expected symbol hit, got: {text1}"
+        );
 
         let r2 = handle_tool_call_with_db(
             &json!({ "name": "sb_engine_db_stats", "arguments": {} }),
             &mut slot,
         );
         let text2 = r2["content"][0]["text"].as_str().unwrap_or("");
-        assert!(text2.contains("\"symbols\":1"), "expected stats count 1, got: {text2}");
+        assert!(
+            text2.contains("\"symbols\":1"),
+            "expected stats count 1, got: {text2}"
+        );
         assert!(slot.is_some());
     }
 }

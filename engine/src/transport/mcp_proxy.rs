@@ -33,7 +33,13 @@ fn cache_path(name: &str) -> PathBuf {
     let _ = fs::create_dir_all(&dir);
     let safe: String = name
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect();
     dir.join(format!("{safe}.json"))
 }
@@ -80,7 +86,10 @@ fn send_and_read_response(
         buf.clear();
         let n = stdout.read_line(&mut buf)?;
         if n == 0 {
-            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "child closed stdout"));
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "child closed stdout",
+            ));
         }
         let trimmed = buf.trim();
         if trimmed.is_empty() {
@@ -92,7 +101,10 @@ fn send_and_read_response(
             }
         }
     }
-    Err(io::Error::new(io::ErrorKind::TimedOut, "no matching JSON-RPC response from child"))
+    Err(io::Error::new(
+        io::ErrorKind::TimedOut,
+        "no matching JSON-RPC response from child",
+    ))
 }
 
 fn ensure_child_running(st: &mut ChildState, cmd: &str, args: &[String]) -> io::Result<()> {

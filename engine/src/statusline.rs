@@ -1,6 +1,7 @@
 use crate::{db, ledger, router, telemetry};
 use std::time::Instant;
 
+#[cfg(test)]
 pub fn health_badge(healthy_accounts: usize, error_count: usize) -> &'static str {
     if healthy_accounts == 0 || error_count >= 5 {
         "CRIT"

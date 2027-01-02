@@ -91,6 +91,7 @@ fn is_ui_target(path: &str) -> bool {
 }
 
 fn check_dlp(raw: &str, event: &str, tool_name: &str) -> Option<GuardVerdict> {
+    let blood = crate::blood::guard_dlp(raw);
     for marker in DLP_MARKERS {
         if raw.contains(marker) {
             return Some(GuardVerdict {
@@ -100,7 +101,11 @@ fn check_dlp(raw: &str, event: &str, tool_name: &str) -> Option<GuardVerdict> {
             });
         }
     }
-    None
+    (blood == Some(true)).then(|| GuardVerdict {
+        decision: "block",
+        source: "guards:dlp",
+        reason: format!("Blood DLP block in {event}/{tool_name}"),
+    })
 }
 
 fn check_bash_safety(cmd: &str, event: &str, tool_name: &str) -> Option<GuardVerdict> {
